@@ -29,6 +29,9 @@ const EXTRAS: Record<string, ExtraSpec[]> = {
     { key: "platform", label: "Platform", required: true, options: ["Instagram","TikTok","Threads","X"] },
     { key: "country_focus", label: "Country of focus", required: true, options: ["Global audience", ...COUNTRIES.map((c) => c.name)] },
   ],
+  "human-tts": [
+    { key: "voice_gender", label: "Voice", required: true, options: ["Male","Female"] },
+  ],
 };
 
 export const Route = createFileRoute("/_authenticated/order/$slug")({
