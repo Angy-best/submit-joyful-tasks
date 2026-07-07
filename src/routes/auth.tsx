@@ -79,10 +79,10 @@ function AuthPage() {
     });
     if (!parsed.success) { toast.error(parsed.error.issues[0].message); return; }
     setBusy(true);
-    const { first_name, last_name, email, country, phone, password } = parsed.data;
+    const { first_name, last_name, email, country: c, phone, password } = parsed.data;
     const { error } = await supabase.auth.signUp({
       email, password,
-      options: { emailRedirectTo: window.location.origin, data: { first_name, last_name, country, phone } },
+      options: { emailRedirectTo: window.location.origin, data: { first_name, last_name, country: c, phone } },
     });
     if (error) { toast.error(error.message); setBusy(false); return; }
     toast.success("Welcome! Your account is ready.");
