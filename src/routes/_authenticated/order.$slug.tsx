@@ -189,20 +189,30 @@ function OrderPage() {
       if (f === "task_title" && !title.trim()) return toast.error("Task title is required");
       if (f === "brief_instructions" && !brief.trim()) return toast.error("Brief instructions are required");
       if (f === "input_text" && !inputText.trim()) return toast.error("Input text is required");
-      if (f === "length" && !(length > 0) && model !== "per_word" && model !== "per_minute") return toast.error("Please enter a quantity");
+      if (f === "length" && !(length > 0) && model !== "per_minute") return toast.error("Please enter a length / quantity");
       if (UPLOAD_FIELDS.has(f) && !attachments.some((a) => a.field === f)) {
         return toast.error(`${FIELD_LABEL[f]} is required`);
       }
     }
+    for (const e of extrasSpec) {
+      if (e.required && !extras[e.key]) return toast.error(`${e.label} is required`);
+    }
     if (price <= 0) return toast.error("Enter enough content to calculate a price");
     if (!canAfford) return toast.error("Insufficient wallet balance");
+
+    // Prepend extras selections into brief so the writer sees them.
+    const extrasPrefix = extrasSpec
+      .map((e) => extras[e.key] ? `${e.label}: ${extras[e.key]}` : null)
+      .filter(Boolean)
+      .join("\n");
+    const finalBrief = extrasPrefix ? `${extrasPrefix}\n\n${brief}` : brief;
 
     setBusy(true);
     try {
       const res = await create({ data: {
         serviceId: service.id,
         title: title.trim(),
-        brief,
+        brief: finalBrief,
         inputText,
         length: length || undefined,
         quantity: model === "per_project" ? 1 : quantity,
