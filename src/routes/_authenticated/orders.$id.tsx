@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
-import { formatUsd, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
+import { formatUsd, formatLongDate, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 import { useServerFn } from "@tanstack/react-start";
 import { requestRevision, sendMessage } from "@/lib/orders.functions";
 import { ArrowLeft, RefreshCcw } from "lucide-react";
