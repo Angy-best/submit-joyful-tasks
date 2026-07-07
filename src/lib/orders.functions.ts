@@ -43,6 +43,7 @@ export const createOrder = createServerFn({ method: "POST" })
     const { data: order, error: oErr } = await supabase
       .from("orders")
       .insert({
+        order_code: "",
         user_id: userId,
         service_id: service.id,
         service_name: service.name,
