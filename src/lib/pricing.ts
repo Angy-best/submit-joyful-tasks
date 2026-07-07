@@ -52,3 +52,8 @@ export function addBusinessDays(from: Date, days: number): Date {
   d.setDate(d.getDate() + days);
   return d;
 }
+
+export function formatLongDate(d: Date | null | undefined): string {
+  if (!d) return "";
+  return d.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+}
