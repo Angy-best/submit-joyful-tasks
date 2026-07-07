@@ -14,16 +14,346 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      messages: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          is_admin: boolean
+          order_id: string
+          sender_id: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          is_admin?: boolean
+          order_id: string
+          sender_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          is_admin?: boolean
+          order_id?: string
+          sender_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "messages_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      orders: {
+        Row: {
+          brief: string | null
+          category: string | null
+          completed_files: Json
+          created_at: string
+          delivery_days: number
+          expected_delivery: string
+          id: string
+          input_text: string | null
+          order_code: string
+          price: number
+          pricing_model: Database["public"]["Enums"]["pricing_model"]
+          quantity: number
+          revision_count: number
+          service_id: string | null
+          service_name: string
+          status: Database["public"]["Enums"]["order_status"]
+          submitted_files: Json
+          title: string
+          unit_price: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          brief?: string | null
+          category?: string | null
+          completed_files?: Json
+          created_at?: string
+          delivery_days: number
+          expected_delivery: string
+          id?: string
+          input_text?: string | null
+          order_code: string
+          price: number
+          pricing_model: Database["public"]["Enums"]["pricing_model"]
+          quantity: number
+          revision_count?: number
+          service_id?: string | null
+          service_name: string
+          status?: Database["public"]["Enums"]["order_status"]
+          submitted_files?: Json
+          title: string
+          unit_price: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          brief?: string | null
+          category?: string | null
+          completed_files?: Json
+          created_at?: string
+          delivery_days?: number
+          expected_delivery?: string
+          id?: string
+          input_text?: string | null
+          order_code?: string
+          price?: number
+          pricing_model?: Database["public"]["Enums"]["pricing_model"]
+          quantity?: number
+          revision_count?: number
+          service_id?: string | null
+          service_name?: string
+          status?: Database["public"]["Enums"]["order_status"]
+          submitted_files?: Json
+          title?: string
+          unit_price?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "orders_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          country: string | null
+          created_at: string
+          email: string | null
+          first_name: string | null
+          id: string
+          last_name: string | null
+          phone: string | null
+          updated_at: string
+          user_code: string
+          wallet_balance: number
+        }
+        Insert: {
+          country?: string | null
+          created_at?: string
+          email?: string | null
+          first_name?: string | null
+          id: string
+          last_name?: string | null
+          phone?: string | null
+          updated_at?: string
+          user_code: string
+          wallet_balance?: number
+        }
+        Update: {
+          country?: string | null
+          created_at?: string
+          email?: string | null
+          first_name?: string | null
+          id?: string
+          last_name?: string | null
+          phone?: string | null
+          updated_at?: string
+          user_code?: string
+          wallet_balance?: number
+        }
+        Relationships: []
+      }
+      revisions: {
+        Row: {
+          created_at: string
+          id: string
+          notes: string
+          order_id: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          notes: string
+          order_id: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          notes?: string
+          order_id?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "revisions_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      services: {
+        Row: {
+          active: boolean
+          category: string
+          created_at: string
+          delivery_days: number
+          description: string | null
+          id: string
+          max_upload_mb: number
+          min_price: number
+          name: string
+          pricing_model: Database["public"]["Enums"]["pricing_model"]
+          slug: string
+          sort_order: number
+          unit_price: number
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          category: string
+          created_at?: string
+          delivery_days: number
+          description?: string | null
+          id?: string
+          max_upload_mb?: number
+          min_price?: number
+          name: string
+          pricing_model: Database["public"]["Enums"]["pricing_model"]
+          slug: string
+          sort_order?: number
+          unit_price: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          category?: string
+          created_at?: string
+          delivery_days?: number
+          description?: string | null
+          id?: string
+          max_upload_mb?: number
+          min_price?: number
+          name?: string
+          pricing_model?: Database["public"]["Enums"]["pricing_model"]
+          slug?: string
+          sort_order?: number
+          unit_price?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      wallet_transactions: {
+        Row: {
+          amount: number
+          balance_after: number | null
+          created_at: string
+          description: string | null
+          id: string
+          order_id: string | null
+          type: Database["public"]["Enums"]["transaction_type"]
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          balance_after?: number | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          order_id?: string | null
+          type: Database["public"]["Enums"]["transaction_type"]
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          balance_after?: number | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          order_id?: string | null
+          type?: Database["public"]["Enums"]["transaction_type"]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wallet_transactions_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "user"
+      order_status:
+        | "ordered"
+        | "in_progress"
+        | "waiting_for_client"
+        | "completed"
+        | "revision_requested"
+        | "revision_in_progress"
+        | "cancelled"
+        | "archived"
+      pricing_model:
+        | "per_word"
+        | "per_minute"
+        | "per_slide"
+        | "per_page"
+        | "per_email"
+        | "per_design"
+        | "per_project"
+      transaction_type:
+        | "deposit"
+        | "payment"
+        | "refund"
+        | "withdrawal"
+        | "revision_payment"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +480,34 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "user"],
+      order_status: [
+        "ordered",
+        "in_progress",
+        "waiting_for_client",
+        "completed",
+        "revision_requested",
+        "revision_in_progress",
+        "cancelled",
+        "archived",
+      ],
+      pricing_model: [
+        "per_word",
+        "per_minute",
+        "per_slide",
+        "per_page",
+        "per_email",
+        "per_design",
+        "per_project",
+      ],
+      transaction_type: [
+        "deposit",
+        "payment",
+        "refund",
+        "withdrawal",
+        "revision_payment",
+      ],
+    },
   },
 } as const
