@@ -215,12 +215,14 @@ function OrderPage() {
             <FieldInput
               key={f}
               field={f}
+              slug={service.slug}
               required={isReq(f)}
               model={model}
               title={title} setTitle={setTitle}
               brief={brief} setBrief={setBrief}
               inputText={inputText} setInputText={setInputText}
               length={length} setLength={setLength}
+              detectedMinutes={detectedMinutes}
               attachments={attachments}
               onUpload={upload}
               onRemove={removeAttachment}
@@ -238,7 +240,7 @@ function OrderPage() {
               <div className="flex justify-between pt-2 text-lg font-display"><span>Total</span><span>{formatUsd(price)}</span></div>
             </div>
             <div className="text-xs text-muted-foreground">
-              Delivery: {service.delivery_days} days · Expected {expected?.toLocaleDateString()}
+              Delivery: {service.delivery_days} days · Expected {formatLongDate(expected)}
             </div>
           </Card>
           <Card className={`p-4 text-sm flex items-center justify-between ${canAfford ? "" : "border-destructive/60"}`}>
