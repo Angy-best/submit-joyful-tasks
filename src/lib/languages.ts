@@ -1,0 +1,27 @@
+// Common world languages (>200) used for translation target selection.
+export const LANGUAGES: string[] = [
+  "Afrikaans","Akan","Albanian","Amharic","Arabic","Aragonese","Armenian","Assamese","Asturian","Aymara",
+  "Azerbaijani","Balinese","Bambara","Bashkir","Basque","Belarusian","Bemba","Bengali","Bhojpuri","Bihari",
+  "Bislama","Bosnian","Breton","Bulgarian","Burmese","Cantonese","Catalan","Cebuano","Chamorro","Chechen",
+  "Chichewa","Chinese (Simplified)","Chinese (Traditional)","Chuvash","Cornish","Corsican","Cree","Croatian","Czech","Danish",
+  "Dari","Dhivehi","Dogri","Dutch","Dzongkha","English","Esperanto","Estonian","Ewe","Faroese",
+  "Fijian","Filipino","Finnish","Flemish","French","Frisian","Fula","Galician","Ganda","Georgian",
+  "German","Greek","Greenlandic","Guarani","Gujarati","Haitian Creole","Hakka","Hausa","Hawaiian","Hebrew",
+  "Herero","Hindi","Hiri Motu","Hmong","Hungarian","Icelandic","Igbo","Ilocano","Indonesian","Interlingua",
+  "Inuktitut","Irish","Italian","Japanese","Javanese","Kannada","Kanuri","Kashmiri","Kazakh","Khmer",
+  "Kikuyu","Kinyarwanda","Kirghiz","Komi","Kongo","Konkani","Korean","Kurdish","Lao","Latin",
+  "Latvian","Limburgish","Lingala","Lithuanian","Luba-Katanga","Luxembourgish","Macedonian","Maithili","Malagasy","Malay",
+  "Malayalam","Maltese","Mandarin","Manipuri","Manx","Maori","Marathi","Marshallese","Mixtec","Moldovan",
+  "Mongolian","Nauru","Navajo","Ndebele","Ndonga","Nepali","Northern Sami","Norwegian","Norwegian Bokmål","Norwegian Nynorsk",
+  "Nuer","Occitan","Odia","Ojibwe","Oromo","Ossetian","Pali","Papiamento","Pashto","Persian",
+  "Polish","Portuguese (Brazil)","Portuguese (Portugal)","Punjabi","Quechua","Rohingya","Romanian","Romansh","Rundi","Russian",
+  "Samoan","Sango","Sanskrit","Santali","Sardinian","Scottish Gaelic","Serbian","Sesotho","Setswana","Shona",
+  "Sicilian","Sindhi","Sinhala","Slovak","Slovenian","Somali","Sorbian","Spanish","Spanish (Latin America)","Sundanese",
+  "Swahili","Swati","Swedish","Syriac","Tagalog","Tahitian","Tajik","Tamil","Tatar","Telugu",
+  "Tetum","Thai","Tibetan","Tigrinya","Tok Pisin","Tongan","Tsonga","Turkish","Turkmen","Tuvaluan",
+  "Twi","Udmurt","Ukrainian","Urdu","Uyghur","Uzbek","Venda","Venetian","Vietnamese","Volapük",
+  "Walloon","Waray","Welsh","Wolof","Xhosa","Yiddish","Yoruba","Yucatec Maya","Zhuang","Zulu",
+  "Aceh","Akkadian","Balochi","Batak","Buginese","Chuukese","Fon","Fur","Gagauz","Garo",
+  "Gilbertese","Gorontalo","Ingush","Kabyle","Kalmyk","Karen","Khasi","Kirundi","Kpelle","Kurukh",
+  "Ladino","Lozi","Luo","Madurese","Mari","Minangkabau","Nyanja","Sranan Tongo","Sylheti","Tswana"
+];

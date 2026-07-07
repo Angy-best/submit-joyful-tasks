@@ -13,6 +13,23 @@ import { computePrice, countWords, formatUsd, addBusinessDays, formatLongDate, t
 import { createOrder } from "@/lib/orders.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { Clock, Wallet, X } from "lucide-react";
+import { LANGUAGES } from "@/lib/languages";
+import { COUNTRIES } from "@/lib/countries";
+
+// Per-slug extra selection fields (dropdowns) rendered alongside standard fields.
+type ExtraSpec = { key: string; label: string; required: boolean; options: string[] };
+const EXTRAS: Record<string, ExtraSpec[]> = {
+  "text-translation": [
+    { key: "target_language", label: "Target language", required: true, options: LANGUAGES },
+  ],
+  "ad-campaign-copy": [
+    { key: "ad_platform", label: "Ad platform", required: true, options: ["Meta ads","Instagram ads","Facebook ads","Google ads","TikTok ads"] },
+  ],
+  "content-strategy-plan": [
+    { key: "platform", label: "Platform", required: true, options: ["Instagram","TikTok","Threads","X"] },
+    { key: "country_focus", label: "Country of focus", required: true, options: ["Global audience", ...COUNTRIES.map((c) => c.name)] },
+  ],
+};
 
 export const Route = createFileRoute("/_authenticated/order/$slug")({
   head: () => ({ meta: [{ title: "Place an order — Submit Tasks" }] }),
@@ -94,6 +111,8 @@ function OrderPage() {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState<FieldKey | null>(null);
   const [busy, setBusy] = useState(false);
+  const [extras, setExtras] = useState<Record<string, string>>({});
+  const extrasSpec = EXTRAS[slug] ?? [];
 
   const model = (service?.pricing_model ?? "per_project") as PricingModel;
   const required = ((service?.required_fields ?? []) as string[]) as FieldKey[];
@@ -113,18 +132,21 @@ function OrderPage() {
     return attachments.reduce((sum, a) => sum + (a.durationMinutes ?? 0), 0);
   }, [attachments, model]);
 
+  const lengthRequired = required.includes("length" as FieldKey);
   const quantity = useMemo(() => {
     if (!service) return 0;
     if (model === "per_project") return 1;
+    if (model === "per_minute") return detectedMinutes;
     if (model === "per_word") {
+      // If length is a required field, it is authoritative for pricing.
+      if (lengthRequired) return Math.max(0, Math.round(length || 0));
       const w = countWords(inputText);
       if (w > 0) return w;
       return Math.max(0, Math.round(length || 0));
     }
-    if (model === "per_minute") return detectedMinutes;
     // per_page / per_slide / per_email / per_design — customer supplies via Length field.
     return Math.max(0, Math.round(length || 0));
-  }, [service, model, inputText, length, detectedMinutes]);
+  }, [service, model, inputText, length, detectedMinutes, lengthRequired]);
 
   const price = service ? computePrice(model, Number(service.unit_price), quantity) : 0;
   const balance = Number(profile?.wallet_balance ?? 0);
@@ -167,20 +189,30 @@ function OrderPage() {
       if (f === "task_title" && !title.trim()) return toast.error("Task title is required");
       if (f === "brief_instructions" && !brief.trim()) return toast.error("Brief instructions are required");
       if (f === "input_text" && !inputText.trim()) return toast.error("Input text is required");
-      if (f === "length" && !(length > 0) && model !== "per_word" && model !== "per_minute") return toast.error("Please enter a quantity");
+      if (f === "length" && !(length > 0) && model !== "per_minute") return toast.error("Please enter a length / quantity");
       if (UPLOAD_FIELDS.has(f) && !attachments.some((a) => a.field === f)) {
         return toast.error(`${FIELD_LABEL[f]} is required`);
       }
     }
+    for (const e of extrasSpec) {
+      if (e.required && !extras[e.key]) return toast.error(`${e.label} is required`);
+    }
     if (price <= 0) return toast.error("Enter enough content to calculate a price");
     if (!canAfford) return toast.error("Insufficient wallet balance");
+
+    // Prepend extras selections into brief so the writer sees them.
+    const extrasPrefix = extrasSpec
+      .map((e) => extras[e.key] ? `${e.label}: ${extras[e.key]}` : null)
+      .filter(Boolean)
+      .join("\n");
+    const finalBrief = extrasPrefix ? `${extrasPrefix}\n\n${brief}` : brief;
 
     setBusy(true);
     try {
       const res = await create({ data: {
         serviceId: service.id,
         title: title.trim(),
-        brief,
+        brief: finalBrief,
         inputText,
         length: length || undefined,
         quantity: model === "per_project" ? 1 : quantity,
@@ -211,6 +243,20 @@ function OrderPage() {
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_320px]">
         <Card className="p-6 space-y-5">
+          {extrasSpec.map((e) => (
+            <div key={e.key}>
+              <Label htmlFor={`x_${e.key}`}>{e.label}{e.required ? " *" : ""}</Label>
+              <select
+                id={`x_${e.key}`}
+                value={extras[e.key] ?? ""}
+                onChange={(ev) => setExtras((x) => ({ ...x, [e.key]: ev.target.value }))}
+                className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              >
+                <option value="">Select {e.label.toLowerCase()}…</option>
+                {e.options.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
+              </select>
+            </div>
+          ))}
           {allFields.map((f) => (
             <FieldInput
               key={f}
@@ -282,6 +328,7 @@ function FieldInput(props: {
             : props.model === "per_page" ? "Number of pages"
             : props.model === "per_email" ? "Number of emails / captions"
             : props.model === "per_design" ? "Number of designs"
+            : props.model === "per_word" ? "Word count"
             : FIELD_LABEL[f])
           : FIELD_LABEL[f]);
   const label = customLabel + (required ? " *" : " (optional)");
@@ -317,7 +364,7 @@ function FieldInput(props: {
   }
   if (f === "length") {
     const hint =
-      props.model === "per_word" ? "Target word count (used when no input text is provided)." :
+      props.model === "per_word" ? "Total words the piece should be. Pricing is calculated from this." :
       props.model === "per_page" ? "Total pages." :
       props.model === "per_slide" ? "Total slides." :
       props.model === "per_email" ? "How many emails or captions." :
