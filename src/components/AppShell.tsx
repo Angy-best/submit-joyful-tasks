@@ -56,6 +56,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-background">
+      <AppPreferences />
       <aside className={cn(
         "fixed inset-y-0 left-0 z-40 w-64 flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border transition-transform lg:flex lg:translate-x-0",
         open ? "flex translate-x-0" : "hidden -translate-x-full",
