@@ -7,6 +7,8 @@ import { lovable } from "@/integrations/lovable";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { COUNTRIES } from "@/lib/countries";
 
 const authSearchSchema = z.object({ mode: z.enum(["login", "signup"]).optional() });
 
@@ -41,6 +43,8 @@ function AuthPage() {
   const navigate = useNavigate();
   const [isSignup, setIsSignup] = useState(mode === "signup");
   const [busy, setBusy] = useState(false);
+  const [country, setCountry] = useState("");
+  const [dial, setDial] = useState("+1");
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -67,17 +71,18 @@ function AuthPage() {
   }
 
   async function handleSignup(fd: FormData) {
+    const phoneNumber = String(fd.get("phone_number") ?? "").trim();
     const parsed = signUpSchema.safeParse({
       first_name: fd.get("first_name"), last_name: fd.get("last_name"),
-      email: fd.get("email"), country: fd.get("country"), phone: fd.get("phone"),
+      email: fd.get("email"), country, phone: phoneNumber ? `${dial} ${phoneNumber}` : "",
       password: fd.get("password"), confirm: fd.get("confirm"),
     });
     if (!parsed.success) { toast.error(parsed.error.issues[0].message); return; }
     setBusy(true);
-    const { first_name, last_name, email, country, phone, password } = parsed.data;
+    const { first_name, last_name, email, country: c, phone, password } = parsed.data;
     const { error } = await supabase.auth.signUp({
       email, password,
-      options: { emailRedirectTo: window.location.origin, data: { first_name, last_name, country, phone } },
+      options: { emailRedirectTo: window.location.origin, data: { first_name, last_name, country: c, phone } },
     });
     if (error) { toast.error(error.message); setBusy(false); return; }
     toast.success("Welcome! Your account is ready.");
@@ -127,9 +132,26 @@ function AuthPage() {
               <div><Label htmlFor="last_name">Last name</Label><Input id="last_name" name="last_name" required /></div>
             </div>
             <div><Label htmlFor="email">Email</Label><Input id="email" name="email" type="email" required /></div>
-            <div className="grid grid-cols-2 gap-3">
-              <div><Label htmlFor="country">Country</Label><Input id="country" name="country" required /></div>
-              <div><Label htmlFor="phone">Phone (+code)</Label><Input id="phone" name="phone" placeholder="+1 555 000" required /></div>
+            <div>
+              <Label>Country</Label>
+              <Select value={country} onValueChange={setCountry}>
+                <SelectTrigger><SelectValue placeholder="Select country" /></SelectTrigger>
+                <SelectContent className="max-h-[50vh]">
+                  {COUNTRIES.map(c => <SelectItem key={c.code} value={c.name}>{c.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="phone_number">Phone</Label>
+              <div className="grid grid-cols-[130px_1fr] gap-2">
+                <Select value={dial} onValueChange={setDial}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent className="max-h-[50vh]">
+                    {COUNTRIES.map(c => <SelectItem key={c.code} value={c.dial}>{c.dial} {c.code}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <Input id="phone_number" name="phone_number" inputMode="tel" placeholder="555 000 1234" required />
+              </div>
             </div>
             <div><Label htmlFor="password">Password</Label><Input id="password" name="password" type="password" required /></div>
             <div><Label htmlFor="confirm">Confirm password</Label><Input id="confirm" name="confirm" type="password" required /></div>
