@@ -54,16 +54,22 @@ function ProfilePage() {
     if (!profile?.id) return;
     setBusy(true);
     const phone = form.phone_number ? `${form.dial} ${form.phone_number}`.trim() : "";
-    const { error } = await supabase.from("profiles").update({
-      first_name: form.first_name.trim() || null,
-      last_name: form.last_name.trim() || null,
-      country: form.country || null,
-      phone: phone || null,
-    }).eq("id", profile.id);
-    setBusy(false);
-    if (error) { toast.error(error.message); return; }
-    toast.success("Profile updated");
-    qc.invalidateQueries({ queryKey: ["profile"] });
+    try {
+      await saveProfile({
+        data: {
+          first_name: form.first_name.trim() || null,
+          last_name: form.last_name.trim() || null,
+          country: form.country || null,
+          phone: phone || null,
+        },
+      });
+      toast.success("Profile updated");
+      qc.invalidateQueries({ queryKey: ["profile"] });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not save profile");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
