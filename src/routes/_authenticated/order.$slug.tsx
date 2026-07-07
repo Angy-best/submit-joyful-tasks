@@ -364,7 +364,7 @@ function FieldInput(props: {
   }
   if (f === "length") {
     const hint =
-      props.model === "per_word" ? "Target word count (used when no input text is provided)." :
+      props.model === "per_word" ? "Total words the piece should be. Pricing is calculated from this." :
       props.model === "per_page" ? "Total pages." :
       props.model === "per_slide" ? "Total slides." :
       props.model === "per_email" ? "How many emails or captions." :
