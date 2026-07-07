@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
-import { formatUsd, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
+import { formatUsd, formatLongDate, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 import { useServerFn } from "@tanstack/react-start";
 import { requestRevision, sendMessage } from "@/lib/orders.functions";
 import { ArrowLeft, RefreshCcw } from "lucide-react";
@@ -125,7 +125,7 @@ function OrderDetail() {
             <Row k="Pricing" v={`${formatUsd(Number(order.unit_price))} ${PRICING_LABEL[model]}`} />
             {model !== "per_project" && <Row k="Quantity" v={Number(order.quantity).toLocaleString()} />}
             <Row k="Delivery" v={`${order.delivery_days} days`} />
-            <Row k="Expected" v={new Date(order.expected_delivery).toLocaleDateString()} />
+            <Row k="Expected" v={formatLongDate(new Date(order.expected_delivery))} />
             <Row k="Placed" v={new Date(order.created_at).toLocaleString()} />
             <Row k="Revisions used" v={`${order.revision_count ?? 0} / 1`} />
           </Card>

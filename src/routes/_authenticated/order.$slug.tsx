@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { computePrice, countWords, formatUsd, addBusinessDays, type PricingModel } from "@/lib/pricing";
+import { computePrice, countWords, formatUsd, addBusinessDays, formatLongDate, type PricingModel } from "@/lib/pricing";
 import { createOrder } from "@/lib/orders.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { Clock, Wallet, X } from "lucide-react";
@@ -51,7 +51,26 @@ const UPLOAD_FIELDS = new Set<FieldKey>([
   "file_upload","audio_upload","image_upload","document_upload","video_upload","spreadsheet_upload",
 ]);
 
-type Attachment = { field: FieldKey; path: string; name: string; size: number; mime: string };
+type Attachment = { field: FieldKey; path: string; name: string; size: number; mime: string; durationMinutes?: number };
+
+async function detectDurationMinutes(file: File, kind: "audio" | "video"): Promise<number | undefined> {
+  return new Promise((resolve) => {
+    try {
+      const el = document.createElement(kind);
+      el.preload = "metadata";
+      const url = URL.createObjectURL(file);
+      el.src = url;
+      const cleanup = () => URL.revokeObjectURL(url);
+      el.onloadedmetadata = () => {
+        const secs = el.duration;
+        cleanup();
+        if (!isFinite(secs) || secs <= 0) return resolve(undefined);
+        resolve(Math.ceil(secs / 60));
+      };
+      el.onerror = () => { cleanup(); resolve(undefined); };
+    } catch { resolve(undefined); }
+  });
+}
 
 function OrderPage() {
   const { slug } = Route.useParams();
@@ -88,6 +107,12 @@ function OrderPage() {
   }, [service?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const isReq = (k: FieldKey) => required.includes(k);
 
+  // For per_minute services, sum detected durations from all uploaded audio/video attachments (rounded up per file already).
+  const detectedMinutes = useMemo(() => {
+    if (model !== "per_minute") return 0;
+    return attachments.reduce((sum, a) => sum + (a.durationMinutes ?? 0), 0);
+  }, [attachments, model]);
+
   const quantity = useMemo(() => {
     if (!service) return 0;
     if (model === "per_project") return 1;
@@ -96,9 +121,10 @@ function OrderPage() {
       if (w > 0) return w;
       return Math.max(0, Math.round(length || 0));
     }
-    // per_minute / per_page / per_slide / per_email / per_design — customer supplies via Length field.
+    if (model === "per_minute") return detectedMinutes;
+    // per_page / per_slide / per_email / per_design — customer supplies via Length field.
     return Math.max(0, Math.round(length || 0));
-  }, [service, model, inputText, length]);
+  }, [service, model, inputText, length, detectedMinutes]);
 
   const price = service ? computePrice(model, Number(service.unit_price), quantity) : 0;
   const balance = Number(profile?.wallet_balance ?? 0);
@@ -116,7 +142,10 @@ function OrderPage() {
       const path = `${uid}/${service.slug}/${Date.now()}-${safe}`;
       const { error } = await supabase.storage.from("order-uploads").upload(path, file, { upsert: false });
       if (error) throw error;
-      setAttachments((a) => [...a, { field, path, name: file.name, size: file.size, mime: file.type || "" }]);
+      let durationMinutes: number | undefined;
+      if (field === "audio_upload") durationMinutes = await detectDurationMinutes(file, "audio");
+      else if (field === "video_upload") durationMinutes = await detectDurationMinutes(file, "video");
+      setAttachments((a) => [...a, { field, path, name: file.name, size: file.size, mime: file.type || "", durationMinutes }]);
     } catch (e: any) {
       toast.error(e?.message ?? "Upload failed");
     } finally {
@@ -138,7 +167,7 @@ function OrderPage() {
       if (f === "task_title" && !title.trim()) return toast.error("Task title is required");
       if (f === "brief_instructions" && !brief.trim()) return toast.error("Brief instructions are required");
       if (f === "input_text" && !inputText.trim()) return toast.error("Input text is required");
-      if (f === "length" && !(length > 0) && model !== "per_word") return toast.error("Length is required");
+      if (f === "length" && !(length > 0) && model !== "per_word" && model !== "per_minute") return toast.error("Please enter a quantity");
       if (UPLOAD_FIELDS.has(f) && !attachments.some((a) => a.field === f)) {
         return toast.error(`${FIELD_LABEL[f]} is required`);
       }
@@ -186,12 +215,14 @@ function OrderPage() {
             <FieldInput
               key={f}
               field={f}
+              slug={service.slug}
               required={isReq(f)}
               model={model}
               title={title} setTitle={setTitle}
               brief={brief} setBrief={setBrief}
               inputText={inputText} setInputText={setInputText}
               length={length} setLength={setLength}
+              detectedMinutes={detectedMinutes}
               attachments={attachments}
               onUpload={upload}
               onRemove={removeAttachment}
@@ -209,7 +240,7 @@ function OrderPage() {
               <div className="flex justify-between pt-2 text-lg font-display"><span>Total</span><span>{formatUsd(price)}</span></div>
             </div>
             <div className="text-xs text-muted-foreground">
-              Delivery: {service.delivery_days} days · Expected {expected?.toLocaleDateString()}
+              Delivery: {service.delivery_days} days · Expected {formatLongDate(expected)}
             </div>
           </Card>
           <Card className={`p-4 text-sm flex items-center justify-between ${canAfford ? "" : "border-destructive/60"}`}>
@@ -230,18 +261,33 @@ function OrderPage() {
 }
 
 function FieldInput(props: {
-  field: FieldKey; required: boolean; model: PricingModel;
+  field: FieldKey; slug: string; required: boolean; model: PricingModel;
   title: string; setTitle: (v: string) => void;
   brief: string; setBrief: (v: string) => void;
   inputText: string; setInputText: (v: string) => void;
   length: number; setLength: (v: number) => void;
+  detectedMinutes: number;
   attachments: Attachment[];
   onUpload: (f: FieldKey, file: File) => void;
   onRemove: (idx: number) => void;
   uploading: boolean;
 }) {
-  const { field: f, required } = props;
-  const label = FIELD_LABEL[f] + (required ? " *" : " (optional)");
+  const { field: f, required, slug } = props;
+  // Custom labels per (slug, field)
+  const customLabel =
+    (slug === "social-graphic-design" && f === "image_upload")
+      ? "Please upload your brand assets like logo"
+      : (f === "length"
+          ? (props.model === "per_slide" ? "Number of slides"
+            : props.model === "per_page" ? "Number of pages"
+            : props.model === "per_email" ? "Number of emails / captions"
+            : props.model === "per_design" ? "Number of designs"
+            : FIELD_LABEL[f])
+          : FIELD_LABEL[f]);
+  const label = customLabel + (required ? " *" : " (optional)");
+
+  // Auto-detected minutes: hide the length input entirely for per_minute services.
+  if (f === "length" && props.model === "per_minute") return null;
 
   if (f === "task_title") {
     return (
@@ -272,11 +318,10 @@ function FieldInput(props: {
   if (f === "length") {
     const hint =
       props.model === "per_word" ? "Target word count (used when no input text is provided)." :
-      props.model === "per_minute" ? "Total minutes." :
       props.model === "per_page" ? "Total pages." :
       props.model === "per_slide" ? "Total slides." :
-      props.model === "per_email" ? "Number of emails / captions." :
-      props.model === "per_design" ? "Number of designs." :
+      props.model === "per_email" ? "How many emails or captions." :
+      props.model === "per_design" ? "How many designs." :
       "Target length.";
     return (
       <div>
@@ -288,6 +333,7 @@ function FieldInput(props: {
   }
   // Upload fields
   const mine = props.attachments.map((a, i) => ({ a, i })).filter(({ a }) => a.field === f);
+  const showDuration = props.model === "per_minute" && (f === "audio_upload" || f === "video_upload");
   return (
     <div>
       <Label>{label}</Label>
@@ -298,11 +344,14 @@ function FieldInput(props: {
         className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium"
       />
       {props.uploading && <p className="mt-1 text-xs text-muted-foreground">Uploading…</p>}
+      {showDuration && props.detectedMinutes > 0 && (
+        <p className="mt-1 text-xs text-muted-foreground">Detected duration: {props.detectedMinutes} minute{props.detectedMinutes === 1 ? "" : "s"} — used to calculate price.</p>
+      )}
       {mine.length > 0 && (
         <ul className="mt-2 space-y-1">
           {mine.map(({ a, i }) => (
             <li key={a.path} className="flex items-center justify-between rounded border border-border bg-secondary/50 px-2 py-1 text-xs">
-              <span className="truncate">{a.name} <span className="text-muted-foreground">· {(a.size / 1024).toFixed(0)} KB</span></span>
+              <span className="truncate">{a.name} <span className="text-muted-foreground">· {(a.size / 1024).toFixed(0)} KB{a.durationMinutes ? ` · ${a.durationMinutes} min` : ""}</span></span>
               <button type="button" onClick={() => props.onRemove(i)} className="text-muted-foreground hover:text-destructive"><X className="h-3 w-3" /></button>
             </li>
           ))}
