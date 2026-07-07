@@ -4,14 +4,20 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { promoteSelfToAdmin } from "@/lib/admin.functions";
-import { updateMyProfile } from "@/lib/profile.functions";
+import { updateMyProfile, updateMyPreferences } from "@/lib/profile.functions";
+import { createSupportTicket } from "@/lib/support.functions";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { COUNTRIES } from "@/lib/countries";
+import { TRANSLATE_LANGUAGES } from "@/lib/translate-languages";
+import { supabase } from "@/integrations/supabase/client";
+import { Sun, Moon } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/profile")({
   head: () => ({ meta: [{ title: "Profile — Submit Tasks" }] }),
@@ -23,6 +29,9 @@ function ProfilePage() {
   const qc = useQueryClient();
   const promote = useServerFn(promoteSelfToAdmin);
   const saveProfile = useServerFn(updateMyProfile);
+  const savePrefs = useServerFn(updateMyPreferences);
+  const submitTicket = useServerFn(createSupportTicket);
+
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({
     first_name: "", last_name: "", country: "", dial: "+1", phone_number: "",
@@ -30,7 +39,6 @@ function ProfilePage() {
 
   useEffect(() => {
     if (!profile) return;
-    // Split existing phone into dial + number if possible
     const phone: string = profile.phone ?? "";
     let dial = "+1"; let number = phone;
     const match = COUNTRIES.map(c => c.dial).sort((a, b) => b.length - a.length).find(d => phone.startsWith(d));
@@ -43,6 +51,12 @@ function ProfilePage() {
       phone_number: number,
     });
   }, [profile]);
+
+  const lockedFirst = !!profile?.first_name;
+  const lockedLast = !!profile?.last_name;
+  const lockedCountry = !!profile?.country;
+  const lockedPhone = !!profile?.phone;
+  const allLocked = lockedFirst && lockedLast && lockedCountry && lockedPhone;
 
   async function claimAdmin() {
     try { await promote(); toast.success("You are now an admin"); qc.invalidateQueries(); }
@@ -57,13 +71,13 @@ function ProfilePage() {
     try {
       await saveProfile({
         data: {
-          first_name: form.first_name.trim() || null,
-          last_name: form.last_name.trim() || null,
-          country: form.country || null,
-          phone: phone || null,
+          first_name: lockedFirst ? null : (form.first_name.trim() || null),
+          last_name: lockedLast ? null : (form.last_name.trim() || null),
+          country: lockedCountry ? null : (form.country || null),
+          phone: lockedPhone ? null : (phone || null),
         },
       });
-      toast.success("Profile updated");
+      toast.success("Personal details saved. These are permanent.");
       qc.invalidateQueries({ queryKey: ["profile"] });
     } catch (e: any) {
       toast.error(e?.message ?? "Could not save profile");
@@ -76,16 +90,23 @@ function ProfilePage() {
     <AppShell>
       <h1 className="font-display text-4xl">Profile</h1>
 
+      {/* Personal details */}
       <Card className="mt-6 p-6">
-        <form className="grid gap-4" onSubmit={save}>
+        <h2 className="font-display text-xl">Personal details</h2>
+        <p className="text-sm text-muted-foreground">
+          These details are locked after you first save them and cannot be changed.
+        </p>
+        <form className="mt-4 grid gap-4" onSubmit={save}>
           <div className="grid gap-4 md:grid-cols-2">
             <div>
               <Label htmlFor="first_name">First name</Label>
-              <Input id="first_name" value={form.first_name} onChange={(e) => setForm(f => ({ ...f, first_name: e.target.value }))} />
+              <Input id="first_name" value={form.first_name} disabled={lockedFirst}
+                onChange={(e) => setForm(f => ({ ...f, first_name: e.target.value }))} />
             </div>
             <div>
               <Label htmlFor="last_name">Last name</Label>
-              <Input id="last_name" value={form.last_name} onChange={(e) => setForm(f => ({ ...f, last_name: e.target.value }))} />
+              <Input id="last_name" value={form.last_name} disabled={lockedLast}
+                onChange={(e) => setForm(f => ({ ...f, last_name: e.target.value }))} />
             </div>
           </div>
           <div>
@@ -94,7 +115,7 @@ function ProfilePage() {
           </div>
           <div>
             <Label>Country</Label>
-            <Select value={form.country} onValueChange={(v) => setForm(f => ({ ...f, country: v }))}>
+            <Select value={form.country} onValueChange={(v) => setForm(f => ({ ...f, country: v }))} disabled={lockedCountry}>
               <SelectTrigger><SelectValue placeholder="Select country" /></SelectTrigger>
               <SelectContent className="max-h-[60vh]">
                 {COUNTRIES.map(c => <SelectItem key={c.code} value={c.name}>{c.name}</SelectItem>)}
@@ -104,24 +125,32 @@ function ProfilePage() {
           <div>
             <Label>Phone</Label>
             <div className="grid grid-cols-[140px_1fr] gap-2">
-              <Select value={form.dial} onValueChange={(v) => setForm(f => ({ ...f, dial: v }))}>
+              <Select value={form.dial} onValueChange={(v) => setForm(f => ({ ...f, dial: v }))} disabled={lockedPhone}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent className="max-h-[60vh]">
                   {COUNTRIES.map(c => <SelectItem key={c.code} value={c.dial}>{c.dial} {c.code}</SelectItem>)}
                 </SelectContent>
               </Select>
-              <Input inputMode="tel" placeholder="555 000 1234" value={form.phone_number} onChange={(e) => setForm(f => ({ ...f, phone_number: e.target.value }))} />
+              <Input inputMode="tel" placeholder="555 000 1234" value={form.phone_number} disabled={lockedPhone}
+                onChange={(e) => setForm(f => ({ ...f, phone_number: e.target.value }))} />
             </div>
           </div>
           <div className="flex items-center justify-between pt-2 text-sm">
             <div className="text-muted-foreground">User ID: <span className="font-mono text-foreground">{profile?.user_code}</span></div>
             <div className="text-muted-foreground">Role: <span className="text-foreground">{profile?.is_admin ? "Administrator" : "Customer"}</span></div>
           </div>
-          <div className="flex justify-end">
-            <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save changes"}</Button>
-          </div>
+          {!allLocked && (
+            <div className="flex justify-end">
+              <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save details"}</Button>
+            </div>
+          )}
         </form>
       </Card>
+
+      <ChangePasswordCard email={profile?.email ?? ""} />
+      <LanguageCard current={profile?.language ?? "English"} save={savePrefs} qc={qc} />
+      <PersonalizationCard current={profile?.theme ?? "light"} save={savePrefs} qc={qc} />
+      <ReportBugCard submit={submitTicket} />
 
       {!profile?.is_admin && (
         <Card className="mt-6 p-6">
@@ -131,5 +160,157 @@ function ProfilePage() {
         </Card>
       )}
     </AppShell>
+  );
+}
+
+function ChangePasswordCard({ email }: { email: string }) {
+  const [oldPw, setOldPw] = useState("");
+  const [newPw, setNewPw] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!email) { toast.error("No email on file"); return; }
+    if (newPw.length < 6) { toast.error("New password must be at least 6 characters"); return; }
+    if (newPw !== confirm) { toast.error("New passwords do not match"); return; }
+    setBusy(true);
+    try {
+      const { error: aErr } = await supabase.auth.signInWithPassword({ email, password: oldPw });
+      if (aErr) throw new Error("Current password is incorrect");
+      const { error: uErr } = await supabase.auth.updateUser({ password: newPw });
+      if (uErr) throw new Error(uErr.message);
+      toast.success("Password changed. Use it next time you sign in.");
+      setOldPw(""); setNewPw(""); setConfirm("");
+    } catch (err: any) {
+      toast.error(err?.message ?? "Could not change password");
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <Card className="mt-6 p-6">
+      <h2 className="font-display text-xl">Change password</h2>
+      <p className="text-sm text-muted-foreground">Verify your current password, then set a new one.</p>
+      <form className="mt-4 grid gap-4 md:max-w-md" onSubmit={submit}>
+        <div>
+          <Label>Current password</Label>
+          <Input type="password" value={oldPw} onChange={(e) => setOldPw(e.target.value)} autoComplete="current-password" />
+        </div>
+        <div>
+          <Label>New password</Label>
+          <Input type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} autoComplete="new-password" />
+        </div>
+        <div>
+          <Label>Confirm new password</Label>
+          <Input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
+        </div>
+        <div className="flex justify-end">
+          <Button type="submit" disabled={busy}>{busy ? "Updating…" : "Update password"}</Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+function LanguageCard({ current, save, qc }: { current: string; save: any; qc: any }) {
+  const [value, setValue] = useState(current);
+  useEffect(() => { setValue(current); }, [current]);
+  const [busy, setBusy] = useState(false);
+
+  async function apply() {
+    setBusy(true);
+    try {
+      await save({ data: { language: value } });
+      qc.invalidateQueries({ queryKey: ["profile"] });
+      toast.success("Language updated");
+    } catch (e: any) { toast.error(e?.message ?? "Could not save"); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <Card className="mt-6 p-6">
+      <h2 className="font-display text-xl">App language</h2>
+      <p className="text-sm text-muted-foreground">Choose a language and every word in the app will translate automatically.</p>
+      <div className="mt-4 grid gap-3 md:max-w-md">
+        <Select value={value} onValueChange={setValue}>
+          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectContent className="max-h-[60vh]">
+            {TRANSLATE_LANGUAGES.map(l => <SelectItem key={l.code} value={l.name}>{l.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <div className="flex justify-end">
+          <Button onClick={apply} disabled={busy || value === current}>{busy ? "Applying…" : "Apply language"}</Button>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function PersonalizationCard({ current, save, qc }: { current: string; save: any; qc: any }) {
+  const [busy, setBusy] = useState(false);
+  async function pick(theme: "light" | "dark") {
+    if (theme === current) return;
+    setBusy(true);
+    try {
+      await save({ data: { theme } });
+      qc.invalidateQueries({ queryKey: ["profile"] });
+      toast.success(`${theme === "dark" ? "Dark" : "Light"} mode on`);
+    } catch (e: any) { toast.error(e?.message ?? "Could not save"); }
+    finally { setBusy(false); }
+  }
+  return (
+    <Card className="mt-6 p-6">
+      <h2 className="font-display text-xl">Personalization</h2>
+      <p className="text-sm text-muted-foreground">Pick your appearance.</p>
+      <div className="mt-4 grid grid-cols-2 gap-3 md:max-w-md">
+        <button type="button" disabled={busy} onClick={() => pick("light")}
+          className={cn("flex items-center gap-3 rounded-lg border-2 p-4 text-left transition",
+            current === "light" ? "border-primary bg-accent" : "border-border hover:bg-muted")}>
+          <Sun className="h-5 w-5" />
+          <div>
+            <div className="font-semibold">Light</div>
+            <div className="text-xs text-muted-foreground">Default bright theme</div>
+          </div>
+        </button>
+        <button type="button" disabled={busy} onClick={() => pick("dark")}
+          className={cn("flex items-center gap-3 rounded-lg border-2 p-4 text-left transition",
+            current === "dark" ? "border-primary bg-accent" : "border-border hover:bg-muted")}>
+          <Moon className="h-5 w-5" />
+          <div>
+            <div className="font-semibold">Dark</div>
+            <div className="text-xs text-muted-foreground">Neutral dark, logo stays red</div>
+          </div>
+        </button>
+      </div>
+    </Card>
+  );
+}
+
+function ReportBugCard({ submit }: { submit: any }) {
+  const [body, setBody] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    if (body.trim().length < 10) { toast.error("Please describe the issue (at least 10 characters)"); return; }
+    setBusy(true);
+    try {
+      await submit({ data: { subject: "Bug report", body: body.trim() } });
+      toast.success("Thanks — our team will look into it");
+      setBody("");
+    } catch (e: any) { toast.error(e?.message ?? "Could not send"); }
+    finally { setBusy(false); }
+  }
+  return (
+    <Card className="mt-6 p-6">
+      <h2 className="font-display text-xl">Report a bug</h2>
+      <p className="text-sm text-muted-foreground">Tell us about any issue you encountered.</p>
+      <form className="mt-4 grid gap-3" onSubmit={send}>
+        <Textarea rows={5} placeholder="Describe the bug — what happened, what you expected, and how to reproduce it."
+          value={body} onChange={(e) => setBody(e.target.value)} />
+        <div className="flex justify-end">
+          <Button type="submit" disabled={busy}>{busy ? "Sending…" : "Send bug report"}</Button>
+        </div>
+      </form>
+    </Card>
   );
 }
