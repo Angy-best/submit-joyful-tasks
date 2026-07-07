@@ -8,9 +8,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { promoteSelfToAdmin } from "@/lib/admin.functions";
+import { updateMyProfile } from "@/lib/profile.functions";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { COUNTRIES } from "@/lib/countries";
 
 export const Route = createFileRoute("/_authenticated/profile")({
@@ -22,6 +22,7 @@ function ProfilePage() {
   const { data: profile } = useProfile();
   const qc = useQueryClient();
   const promote = useServerFn(promoteSelfToAdmin);
+  const saveProfile = useServerFn(updateMyProfile);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({
     first_name: "", last_name: "", country: "", dial: "+1", phone_number: "",
@@ -53,16 +54,22 @@ function ProfilePage() {
     if (!profile?.id) return;
     setBusy(true);
     const phone = form.phone_number ? `${form.dial} ${form.phone_number}`.trim() : "";
-    const { error } = await supabase.from("profiles").update({
-      first_name: form.first_name.trim() || null,
-      last_name: form.last_name.trim() || null,
-      country: form.country || null,
-      phone: phone || null,
-    }).eq("id", profile.id);
-    setBusy(false);
-    if (error) { toast.error(error.message); return; }
-    toast.success("Profile updated");
-    qc.invalidateQueries({ queryKey: ["profile"] });
+    try {
+      await saveProfile({
+        data: {
+          first_name: form.first_name.trim() || null,
+          last_name: form.last_name.trim() || null,
+          country: form.country || null,
+          phone: phone || null,
+        },
+      });
+      toast.success("Profile updated");
+      qc.invalidateQueries({ queryKey: ["profile"] });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not save profile");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
