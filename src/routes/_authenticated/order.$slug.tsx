@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { computePrice, countWords, formatUsd, addBusinessDays, type PricingModel } from "@/lib/pricing";
+import { computePrice, countWords, formatUsd, addBusinessDays, formatLongDate, type PricingModel } from "@/lib/pricing";
 import { createOrder } from "@/lib/orders.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { Clock, Wallet, X } from "lucide-react";
