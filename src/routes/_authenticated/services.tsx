@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
-import { formatUsd, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 import { Clock, ArrowRight } from "lucide-react";
 import { useMemo } from "react";
 
