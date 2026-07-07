@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/AppShell";
@@ -6,7 +6,6 @@ import { Card } from "@/components/ui/card";
 import { formatUsd, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 import { Clock, ArrowRight } from "lucide-react";
 import { useMemo } from "react";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/services")({
   head: () => ({ meta: [{ title: "Order Now — Submit Tasks" }] }),
@@ -14,7 +13,6 @@ export const Route = createFileRoute("/_authenticated/services")({
 });
 
 function ServicesPage() {
-  const navigate = useNavigate();
   const { data: services } = useQuery({
     queryKey: ["services"],
     queryFn: async () => {
@@ -33,24 +31,7 @@ function ServicesPage() {
     <AppShell>
       <div>
         <h1 className="font-display text-4xl">What do you need done?</h1>
-        <p className="mt-2 text-muted-foreground">Pick a service and place your order. Every service has a fixed delivery window.</p>
-        <div className="mt-4 max-w-md">
-          <Select onValueChange={(slug) => navigate({ to: "/order/$slug", params: { slug } })}>
-            <SelectTrigger>
-              <SelectValue placeholder="Choose a service…" />
-            </SelectTrigger>
-            <SelectContent className="max-h-[60vh]">
-              {grouped.map(([cat, items]) => (
-                <SelectGroup key={cat}>
-                  <SelectLabel>{cat}</SelectLabel>
-                  {items.map(s => (
-                    <SelectItem key={s.id} value={s.slug}>{s.name}</SelectItem>
-                  ))}
-                </SelectGroup>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <p className="mt-2 text-muted-foreground">Browse every task by category. Click one to open its order form.</p>
       </div>
 
       <div className="mt-8 space-y-10">
