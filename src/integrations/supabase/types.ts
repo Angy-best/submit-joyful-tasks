@@ -51,6 +51,7 @@ export type Database = {
       }
       orders: {
         Row: {
+          attachments: Json
           brief: string | null
           category: string | null
           completed_files: Json
@@ -74,6 +75,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          attachments?: Json
           brief?: string | null
           category?: string | null
           completed_files?: Json
@@ -97,6 +99,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          attachments?: Json
           brief?: string | null
           category?: string | null
           completed_files?: Json
@@ -214,7 +217,9 @@ export type Database = {
           max_upload_mb: number
           min_price: number
           name: string
+          optional_fields: string[]
           pricing_model: Database["public"]["Enums"]["pricing_model"]
+          required_fields: string[]
           slug: string
           sort_order: number
           unit_price: number
@@ -230,7 +235,9 @@ export type Database = {
           max_upload_mb?: number
           min_price?: number
           name: string
+          optional_fields?: string[]
           pricing_model: Database["public"]["Enums"]["pricing_model"]
+          required_fields?: string[]
           slug: string
           sort_order?: number
           unit_price: number
@@ -246,7 +253,9 @@ export type Database = {
           max_upload_mb?: number
           min_price?: number
           name?: string
+          optional_fields?: string[]
           pricing_model?: Database["public"]["Enums"]["pricing_model"]
+          required_fields?: string[]
           slug?: string
           sort_order?: number
           unit_price?: number

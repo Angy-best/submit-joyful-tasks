@@ -9,15 +9,49 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { computePrice, countWords, formatUsd, QUANTITY_LABEL, addBusinessDays, type PricingModel } from "@/lib/pricing";
+import { computePrice, countWords, formatUsd, addBusinessDays, type PricingModel } from "@/lib/pricing";
 import { createOrder } from "@/lib/orders.functions";
 import { useServerFn } from "@tanstack/react-start";
-import { Clock, Wallet } from "lucide-react";
+import { Clock, Wallet, X } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/order/$slug")({
   head: () => ({ meta: [{ title: "Place an order — Submit Tasks" }] }),
   component: OrderPage,
 });
+
+// Every field the doc defines as a "standard order field".
+type FieldKey =
+  | "task_title" | "brief_instructions" | "length" | "input_text"
+  | "file_upload" | "audio_upload" | "image_upload"
+  | "document_upload" | "video_upload" | "spreadsheet_upload";
+
+const FIELD_LABEL: Record<FieldKey, string> = {
+  task_title: "Task title",
+  brief_instructions: "Brief instructions",
+  length: "Length",
+  input_text: "Input text",
+  file_upload: "File upload",
+  audio_upload: "Audio upload",
+  image_upload: "Image upload",
+  document_upload: "Document upload",
+  video_upload: "Video upload",
+  spreadsheet_upload: "Spreadsheet upload",
+};
+
+const UPLOAD_ACCEPT: Partial<Record<FieldKey, string>> = {
+  file_upload: "",
+  audio_upload: "audio/*",
+  image_upload: "image/*",
+  document_upload: ".pdf,.doc,.docx,.txt,.rtf,.odt",
+  video_upload: "video/*",
+  spreadsheet_upload: ".xls,.xlsx,.csv,.ods",
+};
+
+const UPLOAD_FIELDS = new Set<FieldKey>([
+  "file_upload","audio_upload","image_upload","document_upload","video_upload","spreadsheet_upload",
+]);
+
+type Attachment = { field: FieldKey; path: string; name: string; size: number; mime: string };
 
 function OrderPage() {
   const { slug } = Route.useParams();
@@ -37,35 +71,91 @@ function OrderPage() {
   const [title, setTitle] = useState("");
   const [brief, setBrief] = useState("");
   const [inputText, setInputText] = useState("");
-  const [manualQty, setManualQty] = useState<number>(0);
+  const [length, setLength] = useState<number>(0);
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [uploading, setUploading] = useState<FieldKey | null>(null);
   const [busy, setBusy] = useState(false);
 
   const model = (service?.pricing_model ?? "per_project") as PricingModel;
+  const required = ((service?.required_fields ?? []) as string[]) as FieldKey[];
+  const optional = ((service?.optional_fields ?? []) as string[]) as FieldKey[];
+  const allFields: FieldKey[] = useMemo(() => {
+    // Preserve doc order: required first, then optional, but always include the standard 10.
+    const seen = new Set<FieldKey>();
+    const out: FieldKey[] = [];
+    for (const f of [...required, ...optional]) if (!seen.has(f)) { seen.add(f); out.push(f); }
+    return out;
+  }, [service?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const isReq = (k: FieldKey) => required.includes(k);
 
   const quantity = useMemo(() => {
+    if (!service) return 0;
     if (model === "per_project") return 1;
     if (model === "per_word") {
-      const fromText = countWords(inputText);
-      return fromText > 0 ? fromText : Math.max(0, Math.round(manualQty || 0));
+      const w = countWords(inputText);
+      if (w > 0) return w;
+      return Math.max(0, Math.round(length || 0));
     }
-    return Math.max(0, manualQty || 0);
-  }, [model, inputText, manualQty]);
+    // per_minute / per_page / per_slide / per_email / per_design — customer supplies via Length field.
+    return Math.max(0, Math.round(length || 0));
+  }, [service, model, inputText, length]);
 
   const price = service ? computePrice(model, Number(service.unit_price), quantity) : 0;
   const balance = Number(profile?.wallet_balance ?? 0);
   const canAfford = price > 0 && balance >= price;
   const expected = service ? addBusinessDays(new Date(), service.delivery_days) : null;
 
+  async function upload(field: FieldKey, file: File) {
+    if (!service) return;
+    setUploading(field);
+    try {
+      const { data: user } = await supabase.auth.getUser();
+      const uid = user.user?.id;
+      if (!uid) throw new Error("Not signed in");
+      const safe = file.name.replace(/[^\w.\-]+/g, "_");
+      const path = `${uid}/${service.slug}/${Date.now()}-${safe}`;
+      const { error } = await supabase.storage.from("order-uploads").upload(path, file, { upsert: false });
+      if (error) throw error;
+      setAttachments((a) => [...a, { field, path, name: file.name, size: file.size, mime: file.type || "" }]);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Upload failed");
+    } finally {
+      setUploading(null);
+    }
+  }
+
+  async function removeAttachment(idx: number) {
+    const a = attachments[idx];
+    if (!a) return;
+    await supabase.storage.from("order-uploads").remove([a.path]).catch(() => {});
+    setAttachments((cur) => cur.filter((_, i) => i !== idx));
+  }
+
   async function submit() {
     if (!service) return;
-    if (!title.trim()) { toast.error("Task title is required"); return; }
-    if (price <= 0) { toast.error(`Enter ${QUANTITY_LABEL[model]}`); return; }
-    if (!canAfford) { toast.error("Insufficient wallet balance"); return; }
+    // Enforce required fields.
+    for (const f of required) {
+      if (f === "task_title" && !title.trim()) return toast.error("Task title is required");
+      if (f === "brief_instructions" && !brief.trim()) return toast.error("Brief instructions are required");
+      if (f === "input_text" && !inputText.trim()) return toast.error("Input text is required");
+      if (f === "length" && !(length > 0) && model !== "per_word") return toast.error("Length is required");
+      if (UPLOAD_FIELDS.has(f) && !attachments.some((a) => a.field === f)) {
+        return toast.error(`${FIELD_LABEL[f]} is required`);
+      }
+    }
+    if (price <= 0) return toast.error("Enter enough content to calculate a price");
+    if (!canAfford) return toast.error("Insufficient wallet balance");
+
     setBusy(true);
     try {
       const res = await create({ data: {
-        serviceId: service.id, title: title.trim(), brief, inputText,
+        serviceId: service.id,
+        title: title.trim(),
+        brief,
+        inputText,
+        length: length || undefined,
         quantity: model === "per_project" ? 1 : quantity,
+        attachments,
       }});
       toast.success(`Order ${res.orderCode} placed`);
       navigate({ to: "/orders/$id", params: { id: res.orderId } });
@@ -91,61 +181,31 @@ function OrderPage() {
       </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_320px]">
-        <Card className="p-6 space-y-4">
-          <div>
-            <Label htmlFor="title">Task title *</Label>
-            <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. 5-post SEO blog series about coffee brewing" />
-          </div>
-          <div>
-            <Label htmlFor="brief">Brief instructions</Label>
-            <Textarea id="brief" rows={5} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder="Tone, audience, goals, references…" />
-          </div>
-
-          {model === "per_word" && (
-            <>
-              <div>
-                <Label htmlFor="input-text">Paste text or content notes</Label>
-                <Textarea id="input-text" rows={8} value={inputText} onChange={(e) => setInputText(e.target.value)} placeholder="Paste your source text here — words are counted automatically." />
-                <p className="mt-1 text-xs text-muted-foreground">Detected: {countWords(inputText).toLocaleString()} words</p>
-              </div>
-              {countWords(inputText) === 0 && (
-                <div>
-                  <Label htmlFor="wc">Or enter target word count</Label>
-                  <Input id="wc" type="number" min={0} value={manualQty || ""} onChange={(e) => setManualQty(Number(e.target.value))} />
-                </div>
-              )}
-            </>
-          )}
-
-          {["per_minute","per_slide","per_page","per_email","per_design"].includes(model) && (
-            <div>
-              <Label htmlFor="qty">Number of {QUANTITY_LABEL[model]}</Label>
-              <Input id="qty" type="number" min={0} step={model === "per_minute" ? 0.1 : 1} value={manualQty || ""} onChange={(e) => setManualQty(Number(e.target.value))} />
-              <p className="mt-1 text-xs text-muted-foreground">
-                {model === "per_minute" ? "Rounded up to the nearest full minute." :
-                 model === "per_slide" ? "Enter the total number of slides." :
-                 model === "per_page" ? "Enter the total page count." :
-                 model === "per_email" ? "Enter the number of emails." :
-                 "Enter the number of designs."}
-              </p>
-            </div>
-          )}
-
-          {model === "per_project" && (
-            <p className="rounded-md border border-border bg-secondary/60 p-4 text-sm">
-              This is a fixed project fee — no quantity required.
-            </p>
-          )}
+        <Card className="p-6 space-y-5">
+          {allFields.map((f) => (
+            <FieldInput
+              key={f}
+              field={f}
+              required={isReq(f)}
+              model={model}
+              title={title} setTitle={setTitle}
+              brief={brief} setBrief={setBrief}
+              inputText={inputText} setInputText={setInputText}
+              length={length} setLength={setLength}
+              attachments={attachments}
+              onUpload={upload}
+              onRemove={removeAttachment}
+              uploading={uploading === f}
+            />
+          ))}
         </Card>
 
         <aside className="space-y-3">
           <Card className="p-5 space-y-3">
             <h3 className="font-display text-xl">Order Summary</h3>
             <Row k="Service" v={service.name} />
-            {model !== "per_project" && <Row k={`${QUANTITY_LABEL[model]}`.replace(/^./, c => c.toUpperCase())} v={quantity.toLocaleString()} />}
+            {model !== "per_project" && <Row k="Quantity" v={quantity.toLocaleString()} />}
             <div className="border-t border-border pt-3">
-              <Row k="Subtotal" v={formatUsd(price)} />
-              <Row k="Tax" v={formatUsd(0)} />
               <div className="flex justify-between pt-2 text-lg font-display"><span>Total</span><span>{formatUsd(price)}</span></div>
             </div>
             <div className="text-xs text-muted-foreground">
@@ -162,10 +222,93 @@ function OrderPage() {
           <Button className="w-full" onClick={submit} disabled={busy || price <= 0 || !canAfford}>
             {busy ? "Placing order…" : `Pay ${formatUsd(price)} & submit`}
           </Button>
-          <p className="text-center text-xs text-muted-foreground">Wallet is charged when you submit. No unpaid orders are created.</p>
+          <p className="text-center text-xs text-muted-foreground">Wallet is charged when you submit.</p>
         </aside>
       </div>
     </AppShell>
+  );
+}
+
+function FieldInput(props: {
+  field: FieldKey; required: boolean; model: PricingModel;
+  title: string; setTitle: (v: string) => void;
+  brief: string; setBrief: (v: string) => void;
+  inputText: string; setInputText: (v: string) => void;
+  length: number; setLength: (v: number) => void;
+  attachments: Attachment[];
+  onUpload: (f: FieldKey, file: File) => void;
+  onRemove: (idx: number) => void;
+  uploading: boolean;
+}) {
+  const { field: f, required } = props;
+  const label = FIELD_LABEL[f] + (required ? " *" : " (optional)");
+
+  if (f === "task_title") {
+    return (
+      <div>
+        <Label htmlFor="f_title">{label}</Label>
+        <Input id="f_title" value={props.title} onChange={(e) => props.setTitle(e.target.value)} placeholder="Short project title" />
+      </div>
+    );
+  }
+  if (f === "brief_instructions") {
+    return (
+      <div>
+        <Label htmlFor="f_brief">{label}</Label>
+        <Textarea id="f_brief" rows={4} value={props.brief} onChange={(e) => props.setBrief(e.target.value)} placeholder="Tone, audience, goals, references…" />
+      </div>
+    );
+  }
+  if (f === "input_text") {
+    const wc = countWords(props.inputText);
+    return (
+      <div>
+        <Label htmlFor="f_txt">{label}</Label>
+        <Textarea id="f_txt" rows={8} value={props.inputText} onChange={(e) => props.setInputText(e.target.value)} placeholder="Paste the source text here." />
+        {props.model === "per_word" && <p className="mt-1 text-xs text-muted-foreground">Detected: {wc.toLocaleString()} words</p>}
+      </div>
+    );
+  }
+  if (f === "length") {
+    const hint =
+      props.model === "per_word" ? "Target word count (used when no input text is provided)." :
+      props.model === "per_minute" ? "Total minutes." :
+      props.model === "per_page" ? "Total pages." :
+      props.model === "per_slide" ? "Total slides." :
+      props.model === "per_email" ? "Number of emails / captions." :
+      props.model === "per_design" ? "Number of designs." :
+      "Target length.";
+    return (
+      <div>
+        <Label htmlFor="f_len">{label}</Label>
+        <Input id="f_len" type="number" min={0} value={props.length || ""} onChange={(e) => props.setLength(Number(e.target.value))} />
+        <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
+      </div>
+    );
+  }
+  // Upload fields
+  const mine = props.attachments.map((a, i) => ({ a, i })).filter(({ a }) => a.field === f);
+  return (
+    <div>
+      <Label>{label}</Label>
+      <input
+        type="file"
+        accept={UPLOAD_ACCEPT[f] ?? ""}
+        onChange={(e) => { const file = e.target.files?.[0]; if (file) props.onUpload(f, file); e.currentTarget.value = ""; }}
+        className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium"
+      />
+      {props.uploading && <p className="mt-1 text-xs text-muted-foreground">Uploading…</p>}
+      {mine.length > 0 && (
+        <ul className="mt-2 space-y-1">
+          {mine.map(({ a, i }) => (
+            <li key={a.path} className="flex items-center justify-between rounded border border-border bg-secondary/50 px-2 py-1 text-xs">
+              <span className="truncate">{a.name} <span className="text-muted-foreground">· {(a.size / 1024).toFixed(0)} KB</span></span>
+              <button type="button" onClick={() => props.onRemove(i)} className="text-muted-foreground hover:text-destructive"><X className="h-3 w-3" /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

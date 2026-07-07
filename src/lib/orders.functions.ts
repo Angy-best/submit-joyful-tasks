@@ -5,12 +5,22 @@ import { computePrice, addBusinessDays } from "@/lib/pricing";
 
 const REVISION_PRICE = 5;
 
+const AttachmentSchema = z.object({
+  field: z.string().min(1).max(40),
+  path: z.string().min(1).max(500),
+  name: z.string().min(1).max(300),
+  size: z.number().nonnegative(),
+  mime: z.string().max(200).optional().default(""),
+});
+
 const CreateOrderInput = z.object({
   serviceId: z.string().uuid(),
   title: z.string().trim().min(1).max(200),
   brief: z.string().trim().max(5000).optional().default(""),
   inputText: z.string().max(200000).optional().default(""),
+  length: z.number().nonnegative().optional(),
   quantity: z.number().nonnegative(),
+  attachments: z.array(AttachmentSchema).max(20).optional().default([]),
 });
 
 export const createOrder = createServerFn({ method: "POST" })
@@ -57,6 +67,7 @@ export const createOrder = createServerFn({ method: "POST" })
         title: data.title,
         brief: data.brief,
         input_text: data.inputText,
+        attachments: data.attachments,
         status: "ordered",
       })
       .select("*")
