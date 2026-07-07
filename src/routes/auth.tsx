@@ -43,6 +43,8 @@ function AuthPage() {
   const navigate = useNavigate();
   const [isSignup, setIsSignup] = useState(mode === "signup");
   const [busy, setBusy] = useState(false);
+  const [country, setCountry] = useState("");
+  const [dial, setDial] = useState("+1");
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
