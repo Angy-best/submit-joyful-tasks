@@ -132,18 +132,21 @@ function OrderPage() {
     return attachments.reduce((sum, a) => sum + (a.durationMinutes ?? 0), 0);
   }, [attachments, model]);
 
+  const lengthRequired = required.includes("length" as FieldKey);
   const quantity = useMemo(() => {
     if (!service) return 0;
     if (model === "per_project") return 1;
+    if (model === "per_minute") return detectedMinutes;
     if (model === "per_word") {
+      // If length is a required field, it is authoritative for pricing.
+      if (lengthRequired) return Math.max(0, Math.round(length || 0));
       const w = countWords(inputText);
       if (w > 0) return w;
       return Math.max(0, Math.round(length || 0));
     }
-    if (model === "per_minute") return detectedMinutes;
     // per_page / per_slide / per_email / per_design — customer supplies via Length field.
     return Math.max(0, Math.round(length || 0));
-  }, [service, model, inputText, length, detectedMinutes]);
+  }, [service, model, inputText, length, detectedMinutes, lengthRequired]);
 
   const price = service ? computePrice(model, Number(service.unit_price), quantity) : 0;
   const balance = Number(profile?.wallet_balance ?? 0);
