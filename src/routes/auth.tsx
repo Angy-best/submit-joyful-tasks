@@ -132,9 +132,26 @@ function AuthPage() {
               <div><Label htmlFor="last_name">Last name</Label><Input id="last_name" name="last_name" required /></div>
             </div>
             <div><Label htmlFor="email">Email</Label><Input id="email" name="email" type="email" required /></div>
-            <div className="grid grid-cols-2 gap-3">
-              <div><Label htmlFor="country">Country</Label><Input id="country" name="country" required /></div>
-              <div><Label htmlFor="phone">Phone (+code)</Label><Input id="phone" name="phone" placeholder="+1 555 000" required /></div>
+            <div>
+              <Label>Country</Label>
+              <Select value={country} onValueChange={setCountry}>
+                <SelectTrigger><SelectValue placeholder="Select country" /></SelectTrigger>
+                <SelectContent className="max-h-[50vh]">
+                  {COUNTRIES.map(c => <SelectItem key={c.code} value={c.name}>{c.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="phone_number">Phone</Label>
+              <div className="grid grid-cols-[130px_1fr] gap-2">
+                <Select value={dial} onValueChange={setDial}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent className="max-h-[50vh]">
+                    {COUNTRIES.map(c => <SelectItem key={c.code} value={c.dial}>{c.dial} {c.code}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <Input id="phone_number" name="phone_number" inputMode="tel" placeholder="555 000 1234" required />
+              </div>
             </div>
             <div><Label htmlFor="password">Password</Label><Input id="password" name="password" type="password" required /></div>
             <div><Label htmlFor="confirm">Confirm password</Label><Input id="confirm" name="confirm" type="password" required /></div>
