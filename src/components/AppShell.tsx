@@ -1,9 +1,10 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { LayoutDashboard, Wallet, ShoppingBag, MessagesSquare, Settings, LifeBuoy, LogOut, Menu, ShieldCheck, Sparkles } from "lucide-react";
+import { LayoutDashboard, Wallet, ShoppingBag, MessagesSquare, Settings, LifeBuoy, LogOut, Menu, ShieldCheck, Sparkles, Bell } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
+import { Logo, LogoMark } from "@/components/Logo";
 
 export function useProfile() {
   return useQuery({
@@ -29,7 +30,7 @@ export function useProfile() {
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/services", label: "Order Now", icon: Sparkles },
-  { to: "/orders", label: "Order History", icon: ShoppingBag },
+  { to: "/orders", label: "My Orders", icon: ShoppingBag },
   { to: "/wallet", label: "Wallet", icon: Wallet },
   { to: "/messages", label: "Messages", icon: MessagesSquare },
   { to: "/support", label: "Support", icon: LifeBuoy },
@@ -50,15 +51,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     navigate({ to: "/auth", replace: true });
   }
 
+  const initials = `${profile?.first_name?.[0] ?? ""}${profile?.last_name?.[0] ?? ""}`.toUpperCase() || "U";
+
   return (
     <div className="min-h-screen bg-background">
       <aside className={cn(
-        "fixed inset-y-0 left-0 z-40 w-64 flex-col bg-sidebar text-sidebar-foreground transition-transform lg:flex lg:translate-x-0",
+        "fixed inset-y-0 left-0 z-40 w-64 flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border transition-transform lg:flex lg:translate-x-0",
         open ? "flex translate-x-0" : "hidden -translate-x-full",
       )}>
         <div className="flex items-center gap-2 px-6 py-6 border-b border-sidebar-border">
-          <span className="grid h-8 w-8 place-items-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground font-semibold">S</span>
-          <span className="font-display text-lg">Submit Tasks</span>
+          <Logo />
         </div>
         <nav className="flex-1 space-y-1 p-3">
           {NAV.map(({ to, label, icon: Icon }) => {
@@ -66,39 +68,54 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             return (
               <Link key={to} to={to} onClick={() => setOpen(false)}
                 className={cn(
-                  "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
-                  active ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
+                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                  active
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                    : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
                 )}>
-                <Icon className="h-4 w-4" /> {label}
+                <Icon className={cn("h-5 w-5", active && "text-primary")} /> {label}
               </Link>
             );
           })}
           {profile?.is_admin && (
             <Link to="/admin" onClick={() => setOpen(false)}
               className={cn(
-                "flex items-center gap-3 rounded-md px-3 py-2 text-sm mt-4 border-t border-sidebar-border pt-4",
-                pathname.startsWith("/admin") ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60",
+                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium mt-4 border-t border-sidebar-border pt-4",
+                pathname.startsWith("/admin") ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60",
               )}>
-              <ShieldCheck className="h-4 w-4" /> Admin Panel
+              <ShieldCheck className="h-5 w-5" /> Admin Panel
             </Link>
           )}
         </nav>
         <div className="border-t border-sidebar-border p-3">
-          <div className="mb-2 px-3 text-xs text-sidebar-foreground/60">
-            {profile?.first_name} {profile?.last_name}<br />
-            <span className="opacity-70">{profile?.user_code}</span>
-          </div>
-          <button onClick={signOut} className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent/60">
-            <LogOut className="h-4 w-4" /> Sign out
+          <button onClick={signOut} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground">
+            <LogOut className="h-5 w-5" /> Logout
           </button>
         </div>
       </aside>
 
       <div className="lg:pl-64">
-        <header className="flex items-center justify-between border-b border-border bg-card/60 px-4 py-3 lg:hidden">
-          <button onClick={() => setOpen(!open)} aria-label="Menu"><Menu className="h-5 w-5" /></button>
-          <span className="font-display">Submit Tasks</span>
-          <span className="text-sm text-muted-foreground">${Number(profile?.wallet_balance ?? 0).toFixed(2)}</span>
+        {/* Mobile top bar */}
+        <header className="flex items-center justify-between border-b border-border bg-primary px-4 py-3 text-primary-foreground lg:hidden">
+          <button onClick={() => setOpen(!open)} aria-label="Menu"><Menu className="h-6 w-6" /></button>
+          <div className="flex items-center gap-2">
+            <LogoMark className="h-6 w-6" />
+            <span className="font-bold">Submit Tasks</span>
+          </div>
+          <Bell className="h-6 w-6" />
+        </header>
+        {/* Desktop top bar */}
+        <header className="hidden lg:flex items-center justify-end gap-4 border-b border-border bg-card px-8 py-4">
+          <button className="relative rounded-full p-2 hover:bg-secondary" aria-label="Notifications">
+            <Bell className="h-5 w-5 text-foreground/70" />
+          </button>
+          <div className="flex items-center gap-3">
+            <div className="grid h-9 w-9 place-items-center rounded-full bg-primary text-primary-foreground text-sm font-semibold">{initials}</div>
+            <div className="text-sm">
+              <p className="font-medium leading-tight">{profile?.first_name} {profile?.last_name}</p>
+              <p className="text-xs text-muted-foreground">{profile?.user_code}</p>
+            </div>
+          </div>
         </header>
         <main className="mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-10">
           {children}
