@@ -101,9 +101,10 @@ export const addFunds = createServerFn({ method: "POST" })
       .maybeSingle();
     if (pErr) throw new Error(pErr.message);
     if (!profile) {
+      const userCode = `U${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
       const { data: created, error: cErr } = await supabase
         .from("profiles")
-        .insert({ id: userId, wallet_balance: 0 })
+        .insert({ id: userId, wallet_balance: 0, user_code: userCode })
         .select("wallet_balance")
         .single();
       if (cErr) throw new Error(cErr.message);
