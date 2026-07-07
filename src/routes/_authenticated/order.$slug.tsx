@@ -167,7 +167,7 @@ function OrderPage() {
       if (f === "task_title" && !title.trim()) return toast.error("Task title is required");
       if (f === "brief_instructions" && !brief.trim()) return toast.error("Brief instructions are required");
       if (f === "input_text" && !inputText.trim()) return toast.error("Input text is required");
-      if (f === "length" && !(length > 0) && model !== "per_word") return toast.error("Length is required");
+      if (f === "length" && !(length > 0) && model !== "per_word" && model !== "per_minute") return toast.error("Please enter a quantity");
       if (UPLOAD_FIELDS.has(f) && !attachments.some((a) => a.field === f)) {
         return toast.error(`${FIELD_LABEL[f]} is required`);
       }
