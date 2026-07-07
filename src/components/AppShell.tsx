@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { Logo, LogoMark } from "@/components/Logo";
+import { AppPreferences } from "@/components/AppPreferences";
 
 export function useProfile() {
   return useQuery({
