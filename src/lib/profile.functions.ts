@@ -9,6 +9,10 @@ const UpdateProfileInput = z.object({
   phone: z.string().trim().max(40).nullable().optional(),
 });
 
+/**
+ * Sets personal details ONCE at signup. Fields that already have a value
+ * cannot be changed afterwards — they become permanent.
+ */
 export const updateMyProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => UpdateProfileInput.parse(input))
@@ -16,10 +20,9 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // Ensure a profile row exists (users created before the trigger, or edge cases).
     const { data: existing } = await supabaseAdmin
       .from("profiles")
-      .select("id")
+      .select("id, first_name, last_name, country, phone")
       .eq("id", userId)
       .maybeSingle();
 
@@ -37,15 +40,37 @@ export const updateMyProfile = createServerFn({ method: "POST" })
       return { ok: true };
     }
 
-    const { error } = await supabaseAdmin
-      .from("profiles")
-      .update({
-        first_name: data.first_name ?? null,
-        last_name: data.last_name ?? null,
-        country: data.country ?? null,
-        phone: data.phone ?? null,
-      })
-      .eq("id", userId);
+    // Only allow setting fields that are currently empty; keep existing values otherwise.
+    const patch: Record<string, string | null> = {};
+    const e = existing as any;
+    if (!e.first_name && data.first_name) patch.first_name = data.first_name;
+    if (!e.last_name && data.last_name) patch.last_name = data.last_name;
+    if (!e.country && data.country) patch.country = data.country;
+    if (!e.phone && data.phone) patch.phone = data.phone;
+
+    if (Object.keys(patch).length === 0) return { ok: true };
+
+    const { error } = await supabaseAdmin.from("profiles").update(patch as any).eq("id", userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+const PreferencesInput = z.object({
+  language: z.string().trim().min(1).max(80).optional(),
+  theme: z.enum(["light", "dark"]).optional(),
+});
+
+export const updateMyPreferences = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => PreferencesInput.parse(i))
+  .handler(async ({ data, context }) => {
+    const { userId } = context;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const patch: Record<string, string> = {};
+    if (data.language) patch.language = data.language;
+    if (data.theme) patch.theme = data.theme;
+    if (Object.keys(patch).length === 0) return { ok: true };
+    const { error } = await supabaseAdmin.from("profiles").update(patch as any).eq("id", userId);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
