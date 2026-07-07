@@ -22,6 +22,7 @@ function ProfilePage() {
   const { data: profile } = useProfile();
   const qc = useQueryClient();
   const promote = useServerFn(promoteSelfToAdmin);
+  const saveProfile = useServerFn(updateMyProfile);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({
     first_name: "", last_name: "", country: "", dial: "+1", phone_number: "",
