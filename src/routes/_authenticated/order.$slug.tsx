@@ -107,6 +107,12 @@ function OrderPage() {
   }, [service?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const isReq = (k: FieldKey) => required.includes(k);
 
+  // For per_minute services, sum detected durations from all uploaded audio/video attachments (rounded up per file already).
+  const detectedMinutes = useMemo(() => {
+    if (model !== "per_minute") return 0;
+    return attachments.reduce((sum, a) => sum + (a.durationMinutes ?? 0), 0);
+  }, [attachments, model]);
+
   const quantity = useMemo(() => {
     if (!service) return 0;
     if (model === "per_project") return 1;
@@ -115,9 +121,10 @@ function OrderPage() {
       if (w > 0) return w;
       return Math.max(0, Math.round(length || 0));
     }
-    // per_minute / per_page / per_slide / per_email / per_design — customer supplies via Length field.
+    if (model === "per_minute") return detectedMinutes;
+    // per_page / per_slide / per_email / per_design — customer supplies via Length field.
     return Math.max(0, Math.round(length || 0));
-  }, [service, model, inputText, length]);
+  }, [service, model, inputText, length, detectedMinutes]);
 
   const price = service ? computePrice(model, Number(service.unit_price), quantity) : 0;
   const balance = Number(profile?.wallet_balance ?? 0);
@@ -135,7 +142,10 @@ function OrderPage() {
       const path = `${uid}/${service.slug}/${Date.now()}-${safe}`;
       const { error } = await supabase.storage.from("order-uploads").upload(path, file, { upsert: false });
       if (error) throw error;
-      setAttachments((a) => [...a, { field, path, name: file.name, size: file.size, mime: file.type || "" }]);
+      let durationMinutes: number | undefined;
+      if (field === "audio_upload") durationMinutes = await detectDurationMinutes(file, "audio");
+      else if (field === "video_upload") durationMinutes = await detectDurationMinutes(file, "video");
+      setAttachments((a) => [...a, { field, path, name: file.name, size: file.size, mime: file.type || "", durationMinutes }]);
     } catch (e: any) {
       toast.error(e?.message ?? "Upload failed");
     } finally {
