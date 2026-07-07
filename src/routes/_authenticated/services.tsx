@@ -1,12 +1,12 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
 import { formatUsd, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 import { Clock, ArrowRight } from "lucide-react";
-import { useMemo, useState } from "react";
-import { Input } from "@/components/ui/input";
+import { useMemo } from "react";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/services")({
   head: () => ({ meta: [{ title: "Order Now — Submit Tasks" }] }),
@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_authenticated/services")({
 });
 
 function ServicesPage() {
-  const [q, setQ] = useState("");
+  const navigate = useNavigate();
   const { data: services } = useQuery({
     queryKey: ["services"],
     queryFn: async () => {
@@ -23,19 +23,33 @@ function ServicesPage() {
     },
   });
   const grouped = useMemo(() => {
-    const list = (services ?? []).filter(s => !q || s.name.toLowerCase().includes(q.toLowerCase()) || s.category.toLowerCase().includes(q.toLowerCase()));
+    const list = services ?? [];
     const map = new Map<string, typeof list>();
     list.forEach(s => { const arr = map.get(s.category) ?? []; arr.push(s); map.set(s.category, arr); });
     return Array.from(map.entries());
-  }, [services, q]);
+  }, [services]);
 
   return (
     <AppShell>
       <div>
         <h1 className="font-display text-4xl">What do you need done?</h1>
         <p className="mt-2 text-muted-foreground">Pick a service and place your order. Every service has a fixed delivery window.</p>
-        <div className="mt-4 max-w-sm">
-          <Input placeholder="Search services…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="mt-4 max-w-md">
+          <Select onValueChange={(slug) => navigate({ to: "/order/$slug", params: { slug } })}>
+            <SelectTrigger>
+              <SelectValue placeholder="Choose a service…" />
+            </SelectTrigger>
+            <SelectContent className="max-h-[60vh]">
+              {grouped.map(([cat, items]) => (
+                <SelectGroup key={cat}>
+                  <SelectLabel>{cat}</SelectLabel>
+                  {items.map(s => (
+                    <SelectItem key={s.id} value={s.slug}>{s.name}</SelectItem>
+                  ))}
+                </SelectGroup>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
