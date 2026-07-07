@@ -1,0 +1,173 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { computePrice, addBusinessDays } from "@/lib/pricing";
+
+const REVISION_PRICE = 5;
+
+const CreateOrderInput = z.object({
+  serviceId: z.string().uuid(),
+  title: z.string().trim().min(1).max(200),
+  brief: z.string().trim().max(5000).optional().default(""),
+  inputText: z.string().max(200000).optional().default(""),
+  quantity: z.number().nonnegative(),
+});
+
+export const createOrder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => CreateOrderInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+
+    const { data: service, error: sErr } = await supabase
+      .from("services")
+      .select("*")
+      .eq("id", data.serviceId)
+      .eq("active", true)
+      .maybeSingle();
+    if (sErr || !service) throw new Error("Service unavailable");
+
+    const price = computePrice(service.pricing_model as any, Number(service.unit_price), data.quantity);
+    if (price <= 0) throw new Error("Order price must be greater than zero");
+
+    const { data: profile, error: pErr } = await supabase
+      .from("profiles")
+      .select("wallet_balance")
+      .eq("id", userId)
+      .maybeSingle();
+    if (pErr || !profile) throw new Error("Profile not found");
+    const balance = Number(profile.wallet_balance);
+    if (balance < price) throw new Error("Insufficient wallet balance");
+
+    const expected = addBusinessDays(new Date(), service.delivery_days);
+    const { data: order, error: oErr } = await supabase
+      .from("orders")
+      .insert({
+        order_code: "",
+        user_id: userId,
+        service_id: service.id,
+        service_name: service.name,
+        category: service.category,
+        pricing_model: service.pricing_model,
+        unit_price: service.unit_price,
+        quantity: data.quantity,
+        price,
+        delivery_days: service.delivery_days,
+        expected_delivery: expected.toISOString().slice(0, 10),
+        title: data.title,
+        brief: data.brief,
+        input_text: data.inputText,
+        status: "ordered",
+      })
+      .select("*")
+      .single();
+    if (oErr || !order) throw new Error(oErr?.message || "Could not create order");
+
+    const newBalance = Math.round((balance - price) * 100) / 100;
+    const { error: uErr } = await supabase
+      .from("profiles")
+      .update({ wallet_balance: newBalance })
+      .eq("id", userId);
+    if (uErr) throw new Error(uErr.message);
+
+    await supabase.from("wallet_transactions").insert({
+      user_id: userId,
+      amount: -price,
+      type: "payment",
+      description: `Payment for ${service.name} — ${order.order_code}`,
+      order_id: order.id,
+      balance_after: newBalance,
+    });
+
+    return { orderId: order.id, orderCode: order.order_code };
+  });
+
+const AddFundsInput = z.object({
+  amount: z.number().positive().max(10000),
+  method: z.string().min(1).max(50),
+});
+
+export const addFunds = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => AddFundsInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    // Payment gateways are modular — this is a simulated success path.
+    // Wire real Paddle/Stripe/PayPal/Paystack/Moniepoint/Flutterwave here.
+    const { data: profile, error: pErr } = await supabase
+      .from("profiles")
+      .select("wallet_balance")
+      .eq("id", userId)
+      .maybeSingle();
+    if (pErr || !profile) throw new Error("Profile not found");
+    const newBalance = Math.round((Number(profile.wallet_balance) + data.amount) * 100) / 100;
+    const { error: uErr } = await supabase
+      .from("profiles")
+      .update({ wallet_balance: newBalance })
+      .eq("id", userId);
+    if (uErr) throw new Error(uErr.message);
+    await supabase.from("wallet_transactions").insert({
+      user_id: userId,
+      amount: data.amount,
+      type: "deposit",
+      description: `Deposit via ${data.method}`,
+      balance_after: newBalance,
+    });
+    return { balance: newBalance };
+  });
+
+const RequestRevisionInput = z.object({
+  orderId: z.string().uuid(),
+  notes: z.string().trim().min(10).max(2000),
+});
+
+export const requestRevision = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => RequestRevisionInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: order, error: oErr } = await supabase
+      .from("orders")
+      .select("*")
+      .eq("id", data.orderId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (oErr || !order) throw new Error("Order not found");
+    if (order.status !== "completed") throw new Error("Only completed orders can be revised");
+    if ((order.revision_count ?? 0) >= 1) throw new Error("Your one allowed revision has already been used.");
+
+    const { data: profile } = await supabase
+      .from("profiles").select("wallet_balance").eq("id", userId).maybeSingle();
+    const balance = Number(profile?.wallet_balance ?? 0);
+    if (balance < REVISION_PRICE) throw new Error("Insufficient wallet balance for the $5 revision fee");
+
+    const newBalance = Math.round((balance - REVISION_PRICE) * 100) / 100;
+    await supabase.from("profiles").update({ wallet_balance: newBalance }).eq("id", userId);
+    await supabase.from("wallet_transactions").insert({
+      user_id: userId, amount: -REVISION_PRICE, type: "revision_payment",
+      description: `Revision fee for ${order.order_code}`, order_id: order.id, balance_after: newBalance,
+    });
+    await supabase.from("revisions").insert({ order_id: order.id, user_id: userId, notes: data.notes });
+    await supabase.from("orders").update({
+      status: "revision_requested",
+      revision_count: (order.revision_count ?? 0) + 1,
+    }).eq("id", order.id);
+    return { ok: true };
+  });
+
+const SendMessageInput = z.object({
+  orderId: z.string().uuid(),
+  body: z.string().trim().min(1).max(2000),
+});
+export const sendMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => SendMessageInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" as any });
+    const { error } = await supabase.from("messages").insert({
+      order_id: data.orderId, sender_id: userId, body: data.body, is_admin: !!isAdmin,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });

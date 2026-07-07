@@ -1,24 +1,69 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowRight, CheckCircle2, Clock, Wallet, Sparkles } from "lucide-react";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  component: Landing,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+function Landing() {
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="border-b border-border/60">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
+          <Link to="/" className="flex items-center gap-2">
+            <span className="grid h-8 w-8 place-items-center rounded-md bg-primary text-primary-foreground font-semibold">S</span>
+            <span className="font-display text-xl">Submit Tasks</span>
+          </Link>
+          <nav className="flex items-center gap-3 text-sm">
+            <Link to="/auth" className="text-muted-foreground hover:text-foreground">Sign in</Link>
+            <Link to="/auth" search={{ mode: "signup" }} className="rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground hover:bg-primary/90">
+              Get started
+            </Link>
+          </nav>
+        </div>
+      </header>
+
+      <section className="mx-auto max-w-6xl px-6 py-24">
+        <div className="mx-auto max-w-3xl text-center">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-3 py-1 text-xs text-muted-foreground">
+            <Sparkles className="h-3 w-3" /> Human-crafted work, delivered on time
+          </span>
+          <h1 className="mt-6 font-display text-6xl leading-[1.05] tracking-tight md:text-7xl">
+            Submit any task. <br />
+            <em className="text-accent">Get expert work back.</em>
+          </h1>
+          <p className="mt-6 text-lg text-muted-foreground">
+            Writing, translation, design, research, audio, video and more. Pay from your wallet,
+            track every order, request a revision — all in one clean workspace.
+          </p>
+          <div className="mt-10 flex flex-wrap justify-center gap-3">
+            <Link to="/auth" search={{ mode: "signup" }} className="inline-flex items-center gap-1.5 rounded-md bg-primary px-6 py-3 font-medium text-primary-foreground hover:bg-primary/90">
+              Create your account <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link to="/auth" className="inline-flex items-center rounded-md border border-border bg-card px-6 py-3 font-medium hover:bg-secondary">
+              Sign in
+            </Link>
+          </div>
+        </div>
+
+        <div className="mt-24 grid gap-6 md:grid-cols-3">
+          {[
+            { icon: Wallet, title: "Wallet-first checkout", body: "Top up once, then order services in one click. No forms per checkout." },
+            { icon: Clock, title: "Fixed delivery windows", body: "Every service has a set delivery time you see before you buy." },
+            { icon: CheckCircle2, title: "One free revision", body: "Not quite right? Request a revision on any completed order." },
+          ].map(({ icon: Icon, title, body }) => (
+            <div key={title} className="rounded-2xl border border-border bg-card p-6">
+              <Icon className="h-6 w-6 text-accent" />
+              <h3 className="mt-4 font-display text-2xl">{title}</h3>
+              <p className="mt-2 text-sm text-muted-foreground">{body}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <footer className="border-t border-border/60 py-8 text-center text-sm text-muted-foreground">
+        © {new Date().getFullYear()} Submit Tasks
+      </footer>
     </div>
   );
 }

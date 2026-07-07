@@ -1,0 +1,140 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { AppShell } from "@/components/AppShell";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { formatUsd, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
+import { useServerFn } from "@tanstack/react-start";
+import { requestRevision, sendMessage } from "@/lib/orders.functions";
+import { ArrowLeft, RefreshCcw } from "lucide-react";
+
+export const Route = createFileRoute("/_authenticated/orders/$id")({
+  head: () => ({ meta: [{ title: "Order — Submit Tasks" }] }),
+  component: OrderDetail,
+});
+
+function OrderDetail() {
+  const { id } = Route.useParams();
+  const qc = useQueryClient();
+  const revise = useServerFn(requestRevision);
+  const send = useServerFn(sendMessage);
+  const [revisionOpen, setRevisionOpen] = useState(false);
+  const [notes, setNotes] = useState("");
+  const [msg, setMsg] = useState("");
+
+  const { data: order } = useQuery({
+    queryKey: ["order", id],
+    queryFn: async () => {
+      const { data } = await supabase.from("orders").select("*").eq("id", id).maybeSingle();
+      return data;
+    },
+  });
+  const { data: messages } = useQuery({
+    queryKey: ["order-messages", id],
+    queryFn: async () => {
+      const { data } = await supabase.from("messages").select("*").eq("order_id", id).order("created_at");
+      return data ?? [];
+    },
+  });
+
+  async function submitRevision() {
+    try { await revise({ data: { orderId: id, notes } }); toast.success("Revision requested"); setRevisionOpen(false); setNotes(""); qc.invalidateQueries(); }
+    catch (e: any) { toast.error(e?.message ?? "Could not request revision"); }
+  }
+  async function submitMessage() {
+    if (!msg.trim()) return;
+    try { await send({ data: { orderId: id, body: msg.trim() } }); setMsg(""); qc.invalidateQueries({ queryKey: ["order-messages", id] }); }
+    catch (e: any) { toast.error(e?.message ?? "Could not send"); }
+  }
+
+  if (!order) return <AppShell><p>Loading…</p></AppShell>;
+  const model = order.pricing_model as PricingModel;
+
+  return (
+    <AppShell>
+      <Link to="/orders" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-3 w-3" /> All orders</Link>
+      <div className="mt-3 flex flex-wrap items-baseline justify-between gap-3">
+        <div>
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">{order.category}</p>
+          <h1 className="font-display text-4xl">{order.service_name}</h1>
+          <p className="text-sm text-muted-foreground font-mono">{order.order_code}</p>
+        </div>
+        <span className="rounded-full bg-secondary px-3 py-1 text-xs capitalize">{order.status.replaceAll("_", " ")}</span>
+      </div>
+
+      <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_320px]">
+        <div className="space-y-4">
+          <Card className="p-5">
+            <h2 className="font-display text-xl">{order.title}</h2>
+            {order.brief && <p className="mt-2 whitespace-pre-line text-sm text-muted-foreground">{order.brief}</p>}
+            {order.input_text && (
+              <div className="mt-4">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">Input text</p>
+                <p className="mt-1 whitespace-pre-line text-sm max-h-60 overflow-auto rounded-md border border-border bg-secondary/50 p-3">{order.input_text}</p>
+              </div>
+            )}
+          </Card>
+
+          <Card className="p-5">
+            <h3 className="font-display text-lg">Messages</h3>
+            <div className="mt-3 space-y-2 max-h-80 overflow-auto">
+              {(messages ?? []).map(m => (
+                <div key={m.id} className={`rounded-md p-3 text-sm ${m.is_admin ? "bg-primary/5 border border-primary/20" : "bg-secondary"}`}>
+                  <p className="text-xs text-muted-foreground mb-1">{m.is_admin ? "Support" : "You"} · {new Date(m.created_at).toLocaleString()}</p>
+                  <p className="whitespace-pre-line">{m.body}</p>
+                </div>
+              ))}
+              {(!messages || messages.length === 0) && <p className="text-sm text-muted-foreground">No messages yet.</p>}
+            </div>
+            <div className="mt-3 flex gap-2">
+              <Input placeholder="Write a message…" value={msg} onChange={(e) => setMsg(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submitMessage()} />
+              <Button onClick={submitMessage}>Send</Button>
+            </div>
+          </Card>
+
+          {order.status === "completed" && (order.revision_count ?? 0) < 1 && (
+            <Card className="p-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-display text-lg">Request Revision</h3>
+                  <p className="text-sm text-muted-foreground">One revision allowed per order · $5 fee</p>
+                </div>
+                <Button variant="outline" onClick={() => setRevisionOpen(!revisionOpen)}><RefreshCcw className="mr-1 h-4 w-4" /> Request</Button>
+              </div>
+              {revisionOpen && (
+                <div className="mt-4">
+                  <Textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Describe what needs to change (min 10 chars)…" />
+                  <Button className="mt-2" onClick={submitRevision} disabled={notes.trim().length < 10}>Pay $5 & submit revision</Button>
+                </div>
+              )}
+            </Card>
+          )}
+          {(order.revision_count ?? 0) >= 1 && order.status !== "revision_requested" && order.status !== "revision_in_progress" && (
+            <p className="text-sm text-muted-foreground">✓ Your one allowed revision has already been used.</p>
+          )}
+        </div>
+
+        <aside className="space-y-3">
+          <Card className="p-5 space-y-2 text-sm">
+            <Row k="Price" v={formatUsd(Number(order.price))} />
+            <Row k="Pricing" v={`${formatUsd(Number(order.unit_price))} ${PRICING_LABEL[model]}`} />
+            {model !== "per_project" && <Row k="Quantity" v={Number(order.quantity).toLocaleString()} />}
+            <Row k="Delivery" v={`${order.delivery_days} days`} />
+            <Row k="Expected" v={new Date(order.expected_delivery).toLocaleDateString()} />
+            <Row k="Placed" v={new Date(order.created_at).toLocaleString()} />
+            <Row k="Revisions used" v={`${order.revision_count ?? 0} / 1`} />
+          </Card>
+        </aside>
+      </div>
+    </AppShell>
+  );
+}
+
+function Row({ k, v }: { k: string; v: React.ReactNode }) {
+  return <div className="flex justify-between"><span className="text-muted-foreground">{k}</span><span>{v}</span></div>;
+}
