@@ -71,9 +71,10 @@ function AuthPage() {
   }
 
   async function handleSignup(fd: FormData) {
+    const phoneNumber = String(fd.get("phone_number") ?? "").trim();
     const parsed = signUpSchema.safeParse({
       first_name: fd.get("first_name"), last_name: fd.get("last_name"),
-      email: fd.get("email"), country: fd.get("country"), phone: fd.get("phone"),
+      email: fd.get("email"), country, phone: phoneNumber ? `${dial} ${phoneNumber}` : "",
       password: fd.get("password"), confirm: fd.get("confirm"),
     });
     if (!parsed.success) { toast.error(parsed.error.issues[0].message); return; }
