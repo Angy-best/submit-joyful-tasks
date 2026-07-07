@@ -111,6 +111,8 @@ function OrderPage() {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState<FieldKey | null>(null);
   const [busy, setBusy] = useState(false);
+  const [extras, setExtras] = useState<Record<string, string>>({});
+  const extrasSpec = EXTRAS[slug] ?? [];
 
   const model = (service?.pricing_model ?? "per_project") as PricingModel;
   const required = ((service?.required_fields ?? []) as string[]) as FieldKey[];
