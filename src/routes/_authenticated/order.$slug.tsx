@@ -29,6 +29,9 @@ const EXTRAS: Record<string, ExtraSpec[]> = {
     { key: "platform", label: "Platform", required: true, options: ["Instagram","TikTok","Threads","X"] },
     { key: "country_focus", label: "Country of focus", required: true, options: ["Global audience", ...COUNTRIES.map((c) => c.name)] },
   ],
+  "human-tts": [
+    { key: "voice_gender", label: "Voice", required: true, options: ["Male","Female"] },
+  ],
 };
 
 export const Route = createFileRoute("/_authenticated/order/$slug")({
@@ -328,8 +331,7 @@ function FieldInput(props: {
             : props.model === "per_page" ? "Number of pages"
             : props.model === "per_email" ? "Number of emails / captions"
             : props.model === "per_design" ? "Number of designs"
-            : props.model === "per_word" ? "Word count"
-            : FIELD_LABEL[f])
+            : "Length")
           : FIELD_LABEL[f]);
   const label = customLabel + (required ? " *" : " (optional)");
 
@@ -353,28 +355,18 @@ function FieldInput(props: {
     );
   }
   if (f === "input_text") {
-    const wc = countWords(props.inputText);
     return (
       <div>
         <Label htmlFor="f_txt">{label}</Label>
         <Textarea id="f_txt" rows={8} value={props.inputText} onChange={(e) => props.setInputText(e.target.value)} placeholder="Paste the source text here." />
-        {props.model === "per_word" && <p className="mt-1 text-xs text-muted-foreground">Detected: {wc.toLocaleString()} words</p>}
       </div>
     );
   }
   if (f === "length") {
-    const hint =
-      props.model === "per_word" ? "Total words the piece should be. Pricing is calculated from this." :
-      props.model === "per_page" ? "Total pages." :
-      props.model === "per_slide" ? "Total slides." :
-      props.model === "per_email" ? "How many emails or captions." :
-      props.model === "per_design" ? "How many designs." :
-      "Target length.";
     return (
       <div>
         <Label htmlFor="f_len">{label}</Label>
         <Input id="f_len" type="number" min={0} value={props.length || ""} onChange={(e) => props.setLength(Number(e.target.value))} />
-        <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
       </div>
     );
   }
