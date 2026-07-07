@@ -94,12 +94,21 @@ export const addFunds = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     // Payment gateways are modular — this is a simulated success path.
     // Wire real Paddle/Stripe/PayPal/Paystack/Moniepoint/Flutterwave here.
-    const { data: profile, error: pErr } = await supabase
+    let { data: profile, error: pErr } = await supabase
       .from("profiles")
       .select("wallet_balance")
       .eq("id", userId)
       .maybeSingle();
-    if (pErr || !profile) throw new Error("Profile not found");
+    if (pErr) throw new Error(pErr.message);
+    if (!profile) {
+      const { data: created, error: cErr } = await supabase
+        .from("profiles")
+        .insert({ id: userId, wallet_balance: 0 })
+        .select("wallet_balance")
+        .single();
+      if (cErr) throw new Error(cErr.message);
+      profile = created;
+    }
     const newBalance = Math.round((Number(profile.wallet_balance) + data.amount) * 100) / 100;
     const { error: uErr } = await supabase
       .from("profiles")
