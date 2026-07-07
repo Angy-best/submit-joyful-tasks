@@ -243,6 +243,20 @@ function OrderPage() {
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_320px]">
         <Card className="p-6 space-y-5">
+          {extrasSpec.map((e) => (
+            <div key={e.key}>
+              <Label htmlFor={`x_${e.key}`}>{e.label}{e.required ? " *" : ""}</Label>
+              <select
+                id={`x_${e.key}`}
+                value={extras[e.key] ?? ""}
+                onChange={(ev) => setExtras((x) => ({ ...x, [e.key]: ev.target.value }))}
+                className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              >
+                <option value="">Select {e.label.toLowerCase()}…</option>
+                {e.options.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
+              </select>
+            </div>
+          ))}
           {allFields.map((f) => (
             <FieldInput
               key={f}
