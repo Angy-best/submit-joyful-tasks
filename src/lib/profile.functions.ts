@@ -50,7 +50,7 @@ export const updateMyProfile = createServerFn({ method: "POST" })
 
     if (Object.keys(patch).length === 0) return { ok: true };
 
-    const { error } = await supabaseAdmin.from("profiles").update(patch).eq("id", userId);
+    const { error } = await supabaseAdmin.from("profiles").update(patch as any).eq("id", userId);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -70,7 +70,7 @@ export const updateMyPreferences = createServerFn({ method: "POST" })
     if (data.language) patch.language = data.language;
     if (data.theme) patch.theme = data.theme;
     if (Object.keys(patch).length === 0) return { ok: true };
-    const { error } = await supabaseAdmin.from("profiles").update(patch).eq("id", userId);
+    const { error } = await supabaseAdmin.from("profiles").update(patch as any).eq("id", userId);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
