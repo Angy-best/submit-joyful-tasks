@@ -13,6 +13,23 @@ import { computePrice, countWords, formatUsd, addBusinessDays, formatLongDate, t
 import { createOrder } from "@/lib/orders.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { Clock, Wallet, X } from "lucide-react";
+import { LANGUAGES } from "@/lib/languages";
+import { COUNTRIES } from "@/lib/countries";
+
+// Per-slug extra selection fields (dropdowns) rendered alongside standard fields.
+type ExtraSpec = { key: string; label: string; required: boolean; options: string[] };
+const EXTRAS: Record<string, ExtraSpec[]> = {
+  "text-translation": [
+    { key: "target_language", label: "Target language", required: true, options: LANGUAGES },
+  ],
+  "ad-campaign-copy": [
+    { key: "ad_platform", label: "Ad platform", required: true, options: ["Meta ads","Instagram ads","Facebook ads","Google ads","TikTok ads"] },
+  ],
+  "content-strategy-plan": [
+    { key: "platform", label: "Platform", required: true, options: ["Instagram","TikTok","Threads","X"] },
+    { key: "country_focus", label: "Country of focus", required: true, options: ["Global audience", ...COUNTRIES.map((c) => c.name)] },
+  ],
+};
 
 export const Route = createFileRoute("/_authenticated/order/$slug")({
   head: () => ({ meta: [{ title: "Place an order — Submit Tasks" }] }),
