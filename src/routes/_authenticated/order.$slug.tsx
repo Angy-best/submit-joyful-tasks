@@ -142,7 +142,6 @@ function OrderPage() {
           <Card className="p-5 space-y-3">
             <h3 className="font-display text-xl">Order Summary</h3>
             <Row k="Service" v={service.name} />
-            <Row k="Pricing" v={`${formatUsd(Number(service.unit_price))} ${PRICING_LABEL[model]}`} />
             {model !== "per_project" && <Row k={`${QUANTITY_LABEL[model]}`.replace(/^./, c => c.toUpperCase())} v={quantity.toLocaleString()} />}
             <div className="border-t border-border pt-3">
               <Row k="Subtotal" v={formatUsd(price)} />
