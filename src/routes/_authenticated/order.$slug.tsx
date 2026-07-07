@@ -328,6 +328,7 @@ function FieldInput(props: {
             : props.model === "per_page" ? "Number of pages"
             : props.model === "per_email" ? "Number of emails / captions"
             : props.model === "per_design" ? "Number of designs"
+            : props.model === "per_word" ? "Word count"
             : FIELD_LABEL[f])
           : FIELD_LABEL[f]);
   const label = customLabel + (required ? " *" : " (optional)");
