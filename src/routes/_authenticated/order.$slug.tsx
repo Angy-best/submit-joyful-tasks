@@ -51,7 +51,26 @@ const UPLOAD_FIELDS = new Set<FieldKey>([
   "file_upload","audio_upload","image_upload","document_upload","video_upload","spreadsheet_upload",
 ]);
 
-type Attachment = { field: FieldKey; path: string; name: string; size: number; mime: string };
+type Attachment = { field: FieldKey; path: string; name: string; size: number; mime: string; durationMinutes?: number };
+
+async function detectDurationMinutes(file: File, kind: "audio" | "video"): Promise<number | undefined> {
+  return new Promise((resolve) => {
+    try {
+      const el = document.createElement(kind);
+      el.preload = "metadata";
+      const url = URL.createObjectURL(file);
+      el.src = url;
+      const cleanup = () => URL.revokeObjectURL(url);
+      el.onloadedmetadata = () => {
+        const secs = el.duration;
+        cleanup();
+        if (!isFinite(secs) || secs <= 0) return resolve(undefined);
+        resolve(Math.ceil(secs / 60));
+      };
+      el.onerror = () => { cleanup(); resolve(undefined); };
+    } catch { resolve(undefined); }
+  });
+}
 
 function OrderPage() {
   const { slug } = Route.useParams();
