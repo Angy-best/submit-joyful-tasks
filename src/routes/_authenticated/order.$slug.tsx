@@ -86,7 +86,6 @@ function OrderPage() {
           <p className="mt-2 text-muted-foreground max-w-xl">{service.description}</p>
         </div>
         <div className="text-right text-sm">
-          <p className="text-accent font-medium">{formatUsd(Number(service.unit_price))} <span className="text-muted-foreground">{PRICING_LABEL[model]}</span></p>
           <p className="inline-flex items-center gap-1 text-muted-foreground"><Clock className="h-3 w-3" /> {service.delivery_days} day delivery</p>
         </div>
       </div>
