@@ -139,8 +139,10 @@ export type Database = {
           email: string | null
           first_name: string | null
           id: string
+          language: string | null
           last_name: string | null
           phone: string | null
+          theme: string | null
           updated_at: string
           user_code: string
           wallet_balance: number
@@ -151,8 +153,10 @@ export type Database = {
           email?: string | null
           first_name?: string | null
           id: string
+          language?: string | null
           last_name?: string | null
           phone?: string | null
+          theme?: string | null
           updated_at?: string
           user_code: string
           wallet_balance?: number
@@ -163,8 +167,10 @@ export type Database = {
           email?: string | null
           first_name?: string | null
           id?: string
+          language?: string | null
           last_name?: string | null
           phone?: string | null
+          theme?: string | null
           updated_at?: string
           user_code?: string
           wallet_balance?: number
