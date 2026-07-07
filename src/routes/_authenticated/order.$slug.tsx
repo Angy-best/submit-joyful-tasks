@@ -261,18 +261,33 @@ function OrderPage() {
 }
 
 function FieldInput(props: {
-  field: FieldKey; required: boolean; model: PricingModel;
+  field: FieldKey; slug: string; required: boolean; model: PricingModel;
   title: string; setTitle: (v: string) => void;
   brief: string; setBrief: (v: string) => void;
   inputText: string; setInputText: (v: string) => void;
   length: number; setLength: (v: number) => void;
+  detectedMinutes: number;
   attachments: Attachment[];
   onUpload: (f: FieldKey, file: File) => void;
   onRemove: (idx: number) => void;
   uploading: boolean;
 }) {
-  const { field: f, required } = props;
-  const label = FIELD_LABEL[f] + (required ? " *" : " (optional)");
+  const { field: f, required, slug } = props;
+  // Custom labels per (slug, field)
+  const customLabel =
+    (slug === "social-graphic-design" && f === "image_upload")
+      ? "Please upload your brand assets like logo"
+      : (f === "length"
+          ? (props.model === "per_slide" ? "Number of slides"
+            : props.model === "per_page" ? "Number of pages"
+            : props.model === "per_email" ? "Number of emails / captions"
+            : props.model === "per_design" ? "Number of designs"
+            : FIELD_LABEL[f])
+          : FIELD_LABEL[f]);
+  const label = customLabel + (required ? " *" : " (optional)");
+
+  // Auto-detected minutes: hide the length input entirely for per_minute services.
+  if (f === "length" && props.model === "per_minute") return null;
 
   if (f === "task_title") {
     return (
@@ -303,11 +318,10 @@ function FieldInput(props: {
   if (f === "length") {
     const hint =
       props.model === "per_word" ? "Target word count (used when no input text is provided)." :
-      props.model === "per_minute" ? "Total minutes." :
       props.model === "per_page" ? "Total pages." :
       props.model === "per_slide" ? "Total slides." :
-      props.model === "per_email" ? "Number of emails / captions." :
-      props.model === "per_design" ? "Number of designs." :
+      props.model === "per_email" ? "How many emails or captions." :
+      props.model === "per_design" ? "How many designs." :
       "Target length.";
     return (
       <div>
@@ -319,6 +333,7 @@ function FieldInput(props: {
   }
   // Upload fields
   const mine = props.attachments.map((a, i) => ({ a, i })).filter(({ a }) => a.field === f);
+  const showDuration = props.model === "per_minute" && (f === "audio_upload" || f === "video_upload");
   return (
     <div>
       <Label>{label}</Label>
@@ -329,11 +344,14 @@ function FieldInput(props: {
         className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium"
       />
       {props.uploading && <p className="mt-1 text-xs text-muted-foreground">Uploading…</p>}
+      {showDuration && props.detectedMinutes > 0 && (
+        <p className="mt-1 text-xs text-muted-foreground">Detected duration: {props.detectedMinutes} minute{props.detectedMinutes === 1 ? "" : "s"} — used to calculate price.</p>
+      )}
       {mine.length > 0 && (
         <ul className="mt-2 space-y-1">
           {mine.map(({ a, i }) => (
             <li key={a.path} className="flex items-center justify-between rounded border border-border bg-secondary/50 px-2 py-1 text-xs">
-              <span className="truncate">{a.name} <span className="text-muted-foreground">· {(a.size / 1024).toFixed(0)} KB</span></span>
+              <span className="truncate">{a.name} <span className="text-muted-foreground">· {(a.size / 1024).toFixed(0)} KB{a.durationMinutes ? ` · ${a.durationMinutes} min` : ""}</span></span>
               <button type="button" onClick={() => props.onRemove(i)} className="text-muted-foreground hover:text-destructive"><X className="h-3 w-3" /></button>
             </li>
           ))}
