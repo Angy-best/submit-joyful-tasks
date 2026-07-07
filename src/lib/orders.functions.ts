@@ -67,6 +67,7 @@ export const createOrder = createServerFn({ method: "POST" })
         title: data.title,
         brief: data.brief,
         input_text: data.inputText,
+        attachments: data.attachments,
         status: "ordered",
       })
       .select("*")
