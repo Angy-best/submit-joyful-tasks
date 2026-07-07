@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { computePrice, countWords, formatUsd, PRICING_LABEL, QUANTITY_LABEL, addBusinessDays, type PricingModel } from "@/lib/pricing";
+import { computePrice, countWords, formatUsd, QUANTITY_LABEL, addBusinessDays, type PricingModel } from "@/lib/pricing";
 import { createOrder } from "@/lib/orders.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { Clock, Wallet } from "lucide-react";
@@ -86,7 +86,6 @@ function OrderPage() {
           <p className="mt-2 text-muted-foreground max-w-xl">{service.description}</p>
         </div>
         <div className="text-right text-sm">
-          <p className="text-accent font-medium">{formatUsd(Number(service.unit_price))} <span className="text-muted-foreground">{PRICING_LABEL[model]}</span></p>
           <p className="inline-flex items-center gap-1 text-muted-foreground"><Clock className="h-3 w-3" /> {service.delivery_days} day delivery</p>
         </div>
       </div>
@@ -143,7 +142,6 @@ function OrderPage() {
           <Card className="p-5 space-y-3">
             <h3 className="font-display text-xl">Order Summary</h3>
             <Row k="Service" v={service.name} />
-            <Row k="Pricing" v={`${formatUsd(Number(service.unit_price))} ${PRICING_LABEL[model]}`} />
             {model !== "per_project" && <Row k={`${QUANTITY_LABEL[model]}`.replace(/^./, c => c.toUpperCase())} v={quantity.toLocaleString()} />}
             <div className="border-t border-border pt-3">
               <Row k="Subtotal" v={formatUsd(price)} />

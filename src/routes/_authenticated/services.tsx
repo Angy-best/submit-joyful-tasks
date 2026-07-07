@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
-import { formatUsd, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 import { Clock, ArrowRight } from "lucide-react";
 import { useMemo } from "react";
 
@@ -44,9 +43,8 @@ function ServicesPage() {
                   <Card className="h-full p-5 transition-all hover:border-accent hover:shadow-md">
                     <p className="font-medium">{s.name}</p>
                     <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{s.description}</p>
-                    <div className="mt-4 flex items-center justify-between text-sm">
-                      <span className="font-medium text-accent">{formatUsd(Number(s.unit_price))} <span className="text-muted-foreground text-xs">{PRICING_LABEL[s.pricing_model as PricingModel]}</span></span>
-                      <span className="inline-flex items-center gap-1 text-muted-foreground text-xs"><Clock className="h-3 w-3" />{s.delivery_days}d</span>
+                    <div className="mt-4 flex items-center justify-end text-sm">
+                      <span className="inline-flex items-center gap-1 text-muted-foreground text-xs"><Clock className="h-3 w-3" />{s.delivery_days} day delivery</span>
                     </div>
                     <div className="mt-3 inline-flex items-center gap-1 text-xs text-muted-foreground">Order now <ArrowRight className="h-3 w-3" /></div>
                   </Card>
