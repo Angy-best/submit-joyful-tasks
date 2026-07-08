@@ -222,6 +222,15 @@ function OrderPage() {
     setAttachments((cur) => cur.filter((_, i) => i !== idx));
   }
 
+  async function replaceAttachment(idx: number, file: File) {
+    const a = attachments[idx];
+    if (!a) return;
+    // Delete old, then upload new into the same field slot.
+    await supabase.storage.from("order-uploads").remove([a.path]).catch(() => {});
+    setAttachments((cur) => cur.filter((_, i) => i !== idx));
+    await upload(a.field, file);
+  }
+
   async function submit() {
     if (!service) return;
     // Enforce required fields.
