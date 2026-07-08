@@ -85,7 +85,8 @@ function ProfilePage() {
     e.preventDefault();
     if (!profile?.id) return;
     setBusy(true);
-    const phone = form.phone_number ? `${form.dial} ${form.phone_number}`.trim() : "";
+    const dialValue = form.dial.split("|")[0];
+    const phone = form.phone_number ? `${dialValue} ${form.phone_number}`.trim() : "";
     try {
       await saveProfile({
         data: {
