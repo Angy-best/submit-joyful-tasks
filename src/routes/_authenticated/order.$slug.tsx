@@ -116,6 +116,28 @@ async function detectPdfPageCount(file: File): Promise<number | undefined> {
   }
 }
 
+async function detectDocxPageCount(file: File): Promise<number | undefined> {
+  try {
+    const { unzipSync, strFromU8 } = await import("fflate");
+    const buf = new Uint8Array(await file.arrayBuffer());
+    const zip = unzipSync(buf, { filter: (f) => f.name === "docProps/app.xml" });
+    const xml = zip["docProps/app.xml"];
+    if (!xml) return undefined;
+    const text = strFromU8(xml);
+    const m = text.match(/<Pages>(\d+)<\/Pages>/);
+    return m ? Math.max(1, parseInt(m[1], 10)) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function detectDocumentPageCount(file: File): Promise<number | undefined> {
+  const name = file.name.toLowerCase();
+  if (file.type === "application/pdf" || name.endsWith(".pdf")) return detectPdfPageCount(file);
+  if (name.endsWith(".docx")) return detectDocxPageCount(file);
+  return undefined;
+}
+
 
 function OrderPage() {
   const { slug } = Route.useParams();
