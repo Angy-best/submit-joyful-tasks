@@ -109,8 +109,8 @@ function WalletPage() {
                   ))}
                 </div>
               </div>
-              <Button className="w-full" onClick={handleAdd} disabled={busy || amount <= 0}>
-                {busy ? "Processing…" : `Add ${formatUsd(amount)}`}
+              <Button className="w-full" onClick={handleAdd} disabled={busy || !Number(amount) || Number(amount) <= 0}>
+                {busy ? "Processing…" : `Add ${Number(amount) > 0 ? formatUsd(Number(amount)) : "Funds"}`}
               </Button>
             </div>
           </Card>
