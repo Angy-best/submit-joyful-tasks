@@ -4,6 +4,24 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { computePrice, addBusinessDays } from "@/lib/pricing";
 
 const REVISION_PRICE = 5;
+const ADMIN_INBOX = "thehoneywriter1@gmail.com";
+
+async function notifyAdmin(subject: string, html: string) {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return;
+  try {
+    await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: "Submit Tasks <orders@resend.dev>",
+        to: [ADMIN_INBOX],
+        subject,
+        html,
+      }),
+    });
+  } catch { /* non-blocking */ }
+}
 
 const AttachmentSchema = z.object({
   field: z.string().min(1).max(40),
