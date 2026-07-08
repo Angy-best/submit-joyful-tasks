@@ -34,23 +34,41 @@ function ProfilePage() {
 
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({
-    first_name: "", last_name: "", country: "", dial: "+1", phone_number: "",
+    first_name: "", last_name: "", country: "", dial: "", phone_number: "",
   });
+
+  const countryOptions = useMemo(
+    () => COUNTRIES.map(c => ({ value: c.name, label: c.name, keywords: `${c.code} ${c.dial}` })),
+    [],
+  );
+  const dialOptions = useMemo(
+    () => COUNTRIES.map(c => ({ value: `${c.dial}|${c.code}`, label: `${c.dial} ${c.code}`, keywords: c.name })),
+    [],
+  );
 
   useEffect(() => {
     if (!profile) return;
     const phone: string = profile.phone ?? "";
-    let dial = "+1"; let number = phone;
+    let dialStr = ""; let number = phone;
     const match = COUNTRIES.map(c => c.dial).sort((a, b) => b.length - a.length).find(d => phone.startsWith(d));
-    if (match) { dial = match; number = phone.slice(match.length).trim(); }
+    if (match) { dialStr = match; number = phone.slice(match.length).trim(); }
+    const countryEntry = COUNTRIES.find(c => c.name === (profile.country ?? ""));
+    const dialCompound = dialStr && countryEntry && countryEntry.dial === dialStr
+      ? `${dialStr}|${countryEntry.code}`
+      : (dialStr ? (COUNTRIES.find(c => c.dial === dialStr)?.code ? `${dialStr}|${COUNTRIES.find(c => c.dial === dialStr)!.code}` : "") : "");
     setForm({
       first_name: profile.first_name ?? "",
       last_name: profile.last_name ?? "",
       country: profile.country ?? "",
-      dial,
+      dial: dialCompound,
       phone_number: number,
     });
   }, [profile]);
+
+  function pickCountry(name: string) {
+    const c = COUNTRIES.find(c => c.name === name);
+    setForm(f => ({ ...f, country: name, dial: c ? `${c.dial}|${c.code}` : f.dial }));
+  }
 
   const lockedFirst = !!profile?.first_name;
   const lockedLast = !!profile?.last_name;
