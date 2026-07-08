@@ -24,7 +24,7 @@ function WalletPage() {
   const { data: profile } = useProfile();
   const qc = useQueryClient();
   const add = useServerFn(addFunds);
-  const [amount, setAmount] = useState<number>(50);
+  const [amount, setAmount] = useState<string>("");
   const [method, setMethod] = useState<string>("PayPal");
   const [busy, setBusy] = useState(false);
 
@@ -37,11 +37,13 @@ function WalletPage() {
   });
 
   async function handleAdd() {
-    if (amount <= 0) return;
+    const amt = Number(amount);
+    if (!amt || amt <= 0) return;
     setBusy(true);
     try {
-      await add({ data: { amount, method } });
-      toast.success(`Added ${formatUsd(amount)} via ${method}`);
+      await add({ data: { amount: amt, method } });
+      toast.success(`Added ${formatUsd(amt)} via ${method}`);
+      setAmount("");
       qc.invalidateQueries();
     } catch (e: any) { toast.error(e?.message ?? "Payment failed"); }
     finally { setBusy(false); }
@@ -94,7 +96,7 @@ function WalletPage() {
             <div className="mt-4 space-y-3">
               <div>
                 <Label htmlFor="amt">Amount (USD)</Label>
-                <Input id="amt" type="number" min={1} value={amount} onChange={(e) => setAmount(Number(e.target.value))} />
+                <Input id="amt" type="number" min={1} placeholder="Enter amount" value={amount} onChange={(e) => setAmount(e.target.value)} />
               </div>
               <div>
                 <Label>Payment method</Label>
@@ -107,8 +109,8 @@ function WalletPage() {
                   ))}
                 </div>
               </div>
-              <Button className="w-full" onClick={handleAdd} disabled={busy || amount <= 0}>
-                {busy ? "Processing…" : `Add ${formatUsd(amount)}`}
+              <Button className="w-full" onClick={handleAdd} disabled={busy || !Number(amount) || Number(amount) <= 0}>
+                {busy ? "Processing…" : `Add ${Number(amount) > 0 ? formatUsd(Number(amount)) : "Funds"}`}
               </Button>
             </div>
           </Card>
