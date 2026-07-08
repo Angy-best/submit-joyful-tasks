@@ -99,13 +99,13 @@ function WalletPage() {
               <div>
                 <Label>Payment method</Label>
                 <div className="mt-1 grid grid-cols-2 gap-2">
+                  {METHODS.map(m => (
                     <button key={m} type="button" onClick={() => setMethod(m)}
                       className={`rounded-md border px-3 py-2 text-sm ${method === m ? "border-accent bg-accent/10" : "border-border hover:bg-secondary"}`}>
                       {m}
                     </button>
                   ))}
                 </div>
-                <p className="mt-2 text-xs text-muted-foreground">Each provider is modular. Configure merchant credentials to enable real payments.</p>
               </div>
               <Button className="w-full" onClick={handleAdd} disabled={busy || amount <= 0}>
                 {busy ? "Processing…" : `Add ${formatUsd(amount)}`}
