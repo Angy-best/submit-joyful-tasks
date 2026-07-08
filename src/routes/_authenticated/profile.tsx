@@ -134,22 +134,26 @@ function ProfilePage() {
           </div>
           <div>
             <Label>Country</Label>
-            <Select value={form.country} onValueChange={(v) => setForm(f => ({ ...f, country: v }))} disabled={lockedCountry}>
-              <SelectTrigger><SelectValue placeholder="Select country" /></SelectTrigger>
-              <SelectContent className="max-h-[60vh]">
-                {COUNTRIES.map(c => <SelectItem key={c.code} value={c.name}>{c.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <SearchableSelect
+              value={form.country}
+              onChange={pickCountry}
+              options={countryOptions}
+              placeholder="Select country"
+              searchPlaceholder="Search country"
+              disabled={lockedCountry}
+            />
           </div>
           <div>
             <Label>Phone</Label>
             <div className="grid grid-cols-[140px_1fr] gap-2">
-              <Select value={form.dial} onValueChange={(v) => setForm(f => ({ ...f, dial: v }))} disabled={lockedPhone}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent className="max-h-[60vh]">
-                  {COUNTRIES.map(c => <SelectItem key={c.code} value={c.dial}>{c.dial} {c.code}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <SearchableSelect
+                value={form.dial}
+                onChange={(v) => setForm(f => ({ ...f, dial: v }))}
+                options={dialOptions}
+                placeholder="Code"
+                searchPlaceholder="Search code"
+                disabled={lockedPhone}
+              />
               <Input inputMode="tel" placeholder="555 000 1234" value={form.phone_number} disabled={lockedPhone}
                 onChange={(e) => setForm(f => ({ ...f, phone_number: e.target.value }))} />
             </div>
