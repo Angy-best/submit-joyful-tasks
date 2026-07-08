@@ -14,7 +14,7 @@ type ServiceRow = {
   unit_price: number;
 };
 
-// Slugs whose per_page quantity comes from uploaded PDF pages — reflect that in the pricing label.
+// Slugs whose per_page quantity comes from uploaded PDF pages, reflect that in the pricing label.
 const UPLOADED_PAGES_SLUGS = new Set<string>([
   "ebook-formatting",
   "survey-to-report",
@@ -23,9 +23,17 @@ const UPLOADED_PAGES_SLUGS = new Set<string>([
   "spreadsheet-narrative",
 ]);
 
+// Per-slug label overrides for flat-fee services that the pricing sheet expresses in different units.
+const PER_PROJECT_LABEL_OVERRIDES: Record<string, string> = {
+  "infographic-creation": "per design",
+  "social-graphic-design": "per design",
+  "social-caption-hashtags": "per caption",
+};
+
 function priceLabel(s: ServiceRow) {
   if (s.pricing_model === "per_project") {
-    return `${formatUsd(Number(s.unit_price))} flat fee`;
+    const override = PER_PROJECT_LABEL_OVERRIDES[s.slug];
+    return `${formatUsd(Number(s.unit_price))} ${override ?? "flat fee"}`;
   }
   const unit = UPLOADED_PAGES_SLUGS.has(s.slug) && s.pricing_model === "per_page"
     ? "per uploaded page"
