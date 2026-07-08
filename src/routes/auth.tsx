@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,8 +7,10 @@ import { lovable } from "@/integrations/lovable";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { COUNTRIES } from "@/lib/countries";
+import { SearchableSelect } from "@/components/SearchableSelect";
+import { Logo } from "@/components/Logo";
+import { Check, X } from "lucide-react";
 
 const authSearchSchema = z.object({ mode: z.enum(["login", "signup"]).optional() });
 
@@ -16,27 +18,24 @@ export const Route = createFileRoute("/auth")({
   validateSearch: (s) => authSearchSchema.parse(s),
   head: () => ({
     meta: [
-      { title: "Sign in — Submit Tasks" },
+      { title: "Sign in to Submit Tasks" },
       { name: "description", content: "Sign in or create an account to submit tasks and manage your orders." },
     ],
   }),
   component: AuthPage,
 });
 
-const signUpSchema = z.object({
-  first_name: z.string().trim().min(1, "Required"),
-  last_name: z.string().trim().min(1, "Required"),
-  email: z.string().trim().email("Invalid email"),
-  country: z.string().trim().min(1, "Required"),
-  phone: z.string().trim().min(6, "Include country code"),
-  password: z.string()
-    .min(8, "Minimum 8 characters")
-    .regex(/[A-Z]/, "One uppercase letter required")
-    .regex(/[a-z]/, "One lowercase letter required")
-    .regex(/[0-9]/, "One number required")
-    .regex(/[^A-Za-z0-9]/, "One special character required"),
-  confirm: z.string(),
-}).refine((d) => d.password === d.confirm, { message: "Passwords do not match", path: ["confirm"] });
+type PwChecks = { length: boolean; upper: boolean; lower: boolean; number: boolean; special: boolean };
+function checkPw(pw: string): PwChecks {
+  return {
+    length: pw.length >= 8,
+    upper: /[A-Z]/.test(pw),
+    lower: /[a-z]/.test(pw),
+    number: /[0-9]/.test(pw),
+    special: /[^A-Za-z0-9]/.test(pw),
+  };
+}
+const pwAllOk = (c: PwChecks) => c.length && c.upper && c.lower && c.number && c.special;
 
 function AuthPage() {
   const { mode } = Route.useSearch();
@@ -44,13 +43,31 @@ function AuthPage() {
   const [isSignup, setIsSignup] = useState(mode === "signup");
   const [busy, setBusy] = useState(false);
   const [country, setCountry] = useState("");
-  const [dial, setDial] = useState("+1");
+  const [dial, setDial] = useState("");
+  const [password, setPassword] = useState("");
+
+  const countryOptions = useMemo(
+    () => COUNTRIES.map(c => ({ value: c.name, label: c.name, keywords: `${c.code} ${c.dial}` })),
+    [],
+  );
+  const dialOptions = useMemo(
+    () => COUNTRIES.map(c => ({ value: c.dial + "|" + c.code, label: `${c.dial} ${c.code}`, keywords: c.name })),
+    [],
+  );
+  const pwChecks = checkPw(password);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
       if (data.user) navigate({ to: "/dashboard", replace: true });
     });
   }, [navigate]);
+
+  // Country picked, sync dial to that country's dial code automatically.
+  function pickCountry(name: string) {
+    setCountry(name);
+    const c = COUNTRIES.find(c => c.name === name);
+    if (c) setDial(c.dial + "|" + c.code);
+  }
 
   async function handleGoogle() {
     setBusy(true);
@@ -63,26 +80,41 @@ function AuthPage() {
   async function handleLogin(fd: FormData) {
     setBusy(true);
     const email = String(fd.get("email") ?? "");
-    const password = String(fd.get("password") ?? "");
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const pw = String(fd.get("password") ?? "");
+    const { error } = await supabase.auth.signInWithPassword({ email, password: pw });
     if (error) { toast.error("Incorrect email or password."); setBusy(false); return; }
     toast.success("Welcome back");
     navigate({ to: "/dashboard", replace: true });
   }
 
   async function handleSignup(fd: FormData) {
+    const first_name = String(fd.get("first_name") ?? "").trim();
+    const last_name = String(fd.get("last_name") ?? "").trim();
+    const email = String(fd.get("email") ?? "").trim();
     const phoneNumber = String(fd.get("phone_number") ?? "").trim();
-    const parsed = signUpSchema.safeParse({
-      first_name: fd.get("first_name"), last_name: fd.get("last_name"),
-      email: fd.get("email"), country, phone: phoneNumber ? `${dial} ${phoneNumber}` : "",
-      password: fd.get("password"), confirm: fd.get("confirm"),
-    });
-    if (!parsed.success) { toast.error(parsed.error.issues[0].message); return; }
+    const confirm = String(fd.get("confirm") ?? "");
+
+    if (!first_name) return toast.error("First name is required");
+    if (!last_name) return toast.error("Last name is required");
+    if (!email) return toast.error("Email is required");
+    if (!country) return toast.error("Country is required");
+    if (!dial) return toast.error("Country code is required");
+    if (!phoneNumber) return toast.error("Phone number is required");
+
+    const selectedCountry = COUNTRIES.find(c => c.name === country);
+    const dialValue = dial.split("|")[0];
+    if (!selectedCountry || selectedCountry.dial !== dialValue) {
+      return toast.error("Country code must match the selected country");
+    }
+
+    if (!pwAllOk(pwChecks)) return toast.error("Password does not meet all requirements");
+    if (password !== confirm) return toast.error("Passwords do not match");
+
     setBusy(true);
-    const { first_name, last_name, email, country: c, phone, password } = parsed.data;
+    const phone = `${dialValue} ${phoneNumber}`;
     const { error } = await supabase.auth.signUp({
       email, password,
-      options: { emailRedirectTo: window.location.origin, data: { first_name, last_name, country: c, phone } },
+      options: { emailRedirectTo: window.location.origin, data: { first_name, last_name, country, phone } },
     });
     if (error) { toast.error(error.message); setBusy(false); return; }
     toast.success("Welcome! Your account is ready.");
@@ -103,8 +135,7 @@ function AuthPage() {
       <header className="border-b border-border/60">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <Link to="/" className="flex items-center gap-2">
-            <span className="grid h-8 w-8 place-items-center rounded-md bg-primary text-primary-foreground font-semibold">S</span>
-            <span className="font-display text-xl">Submit Tasks</span>
+            <Logo />
           </Link>
         </div>
       </header>
@@ -134,26 +165,39 @@ function AuthPage() {
             <div><Label htmlFor="email">Email</Label><Input id="email" name="email" type="email" required /></div>
             <div>
               <Label>Country</Label>
-              <Select value={country} onValueChange={setCountry}>
-                <SelectTrigger><SelectValue placeholder="Select country" /></SelectTrigger>
-                <SelectContent className="max-h-[50vh]">
-                  {COUNTRIES.map(c => <SelectItem key={c.code} value={c.name}>{c.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <SearchableSelect
+                value={country}
+                onChange={pickCountry}
+                options={countryOptions}
+                placeholder="Select country"
+                searchPlaceholder="Search country"
+              />
             </div>
             <div>
               <Label htmlFor="phone_number">Phone</Label>
-              <div className="grid grid-cols-[130px_1fr] gap-2">
-                <Select value={dial} onValueChange={setDial}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent className="max-h-[50vh]">
-                    {COUNTRIES.map(c => <SelectItem key={c.code} value={c.dial}>{c.dial} {c.code}</SelectItem>)}
-                  </SelectContent>
-                </Select>
+              <div className="grid grid-cols-[140px_1fr] gap-2">
+                <SearchableSelect
+                  value={dial}
+                  onChange={setDial}
+                  options={dialOptions}
+                  placeholder="Code"
+                  searchPlaceholder="Search code"
+                />
                 <Input id="phone_number" name="phone_number" inputMode="tel" placeholder="555 000 1234" required />
               </div>
             </div>
-            <div><Label htmlFor="password">Password</Label><Input id="password" name="password" type="password" required /></div>
+            <div>
+              <Label htmlFor="password">Password</Label>
+              <Input id="password" name="password" type="password" required
+                value={password} onChange={(e) => setPassword(e.target.value)} />
+              <ul className="mt-2 space-y-1 text-xs">
+                <PwRow ok={pwChecks.length} text="At least 8 characters" />
+                <PwRow ok={pwChecks.upper} text="At least one uppercase letter" />
+                <PwRow ok={pwChecks.lower} text="At least one lowercase letter" />
+                <PwRow ok={pwChecks.number} text="At least one number" />
+                <PwRow ok={pwChecks.special} text="At least one special character" />
+              </ul>
+            </div>
             <div><Label htmlFor="confirm">Confirm password</Label><Input id="confirm" name="confirm" type="password" required /></div>
             <Button type="submit" disabled={busy} className="mt-2">Create account</Button>
           </form>
@@ -178,5 +222,14 @@ function AuthPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+function PwRow({ ok, text }: { ok: boolean; text: string }) {
+  return (
+    <li className="flex items-center gap-2">
+      {ok ? <Check className="h-3.5 w-3.5 text-green-600" /> : <X className="h-3.5 w-3.5 text-red-600" />}
+      <span className={ok ? "text-muted-foreground" : "text-red-600"}>{text}</span>
+    </li>
   );
 }
