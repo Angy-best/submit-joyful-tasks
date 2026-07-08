@@ -14,7 +14,7 @@ import { requestRevision, sendMessage } from "@/lib/orders.functions";
 import { ArrowLeft, RefreshCcw } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/orders/$id")({
-  head: () => ({ meta: [{ title: "Order — Submit Tasks" }] }),
+  head: () => ({ meta: [{ title: "Order · Submit Tasks" }] }),
   component: OrderDetail,
 });
 
