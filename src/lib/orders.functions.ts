@@ -108,6 +108,17 @@ export const createOrder = createServerFn({ method: "POST" })
       balance_after: newBalance,
     });
 
+    await notifyAdmin(
+      `[New order] ${order.order_code} · ${service.name}`,
+      `<p><strong>Order:</strong> ${order.order_code}</p>
+       <p><strong>Service:</strong> ${service.name} (${service.category})</p>
+       <p><strong>Customer:</strong> ${userId}</p>
+       <p><strong>Title:</strong> ${data.title}</p>
+       <p><strong>Total:</strong> $${price.toFixed(2)}</p>
+       <p><strong>Delivery:</strong> ${expected.toISOString().slice(0, 10)}</p>
+       <hr/><p>${(data.brief || "").replace(/\n/g, "<br/>")}</p>`,
+    );
+
     return { orderId: order.id, orderCode: order.order_code };
   });
 
