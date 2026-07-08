@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { computePrice, countWords, formatUsd, addBusinessDays, formatLongDate, type PricingModel } from "@/lib/pricing";
 import { createOrder } from "@/lib/orders.functions";
 import { useServerFn } from "@tanstack/react-start";
-import { Clock, Wallet, X } from "lucide-react";
+import { Clock, Wallet, X, RefreshCw } from "lucide-react";
 import { LANGUAGES } from "@/lib/languages";
 import { COUNTRIES } from "@/lib/countries";
 
@@ -222,6 +222,15 @@ function OrderPage() {
     setAttachments((cur) => cur.filter((_, i) => i !== idx));
   }
 
+  async function replaceAttachment(idx: number, file: File) {
+    const a = attachments[idx];
+    if (!a) return;
+    // Delete old, then upload new into the same field slot.
+    await supabase.storage.from("order-uploads").remove([a.path]).catch(() => {});
+    setAttachments((cur) => cur.filter((_, i) => i !== idx));
+    await upload(a.field, file);
+  }
+
   async function submit() {
     if (!service) return;
     // Enforce required fields.
@@ -259,7 +268,7 @@ function OrderPage() {
         attachments,
       }});
       toast.success(`Order ${res.orderCode} placed`);
-      navigate({ to: "/orders/$id", params: { id: res.orderId } });
+      navigate({ to: "/order-success/$id", params: { id: res.orderId } });
     } catch (e: any) {
       toast.error(e?.message ?? "Could not place order");
     } finally { setBusy(false); }
@@ -314,6 +323,7 @@ function OrderPage() {
               attachments={attachments}
               onUpload={upload}
               onRemove={removeAttachment}
+              onReplace={replaceAttachment}
               uploading={uploading === f}
             />
           ))}
@@ -361,6 +371,7 @@ function FieldInput(props: {
   attachments: Attachment[];
   onUpload: (f: FieldKey, file: File) => void;
   onRemove: (idx: number) => void;
+  onReplace: (idx: number, file: File) => void;
   uploading: boolean;
 }) {
 
@@ -418,16 +429,19 @@ function FieldInput(props: {
   const showDuration = props.model === "per_minute" && (f === "audio_upload" || f === "video_upload");
   const isPdfPagesUpload = props.usesUploadedPages && f === "document_upload";
   const accept = isPdfPagesUpload ? ".pdf,application/pdf" : (UPLOAD_ACCEPT[f] ?? "");
+  const hasFile = mine.length > 0;
   return (
     <div>
       <Label>{label}</Label>
-      <input
-        type="file"
-        accept={accept}
-        onChange={(e) => { const file = e.target.files?.[0]; if (file) props.onUpload(f, file); e.currentTarget.value = ""; }}
-        className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium"
-      />
-      {isPdfPagesUpload && (
+      {!hasFile && (
+        <input
+          type="file"
+          accept={accept}
+          onChange={(e) => { const file = e.target.files?.[0]; if (file) props.onUpload(f, file); e.currentTarget.value = ""; }}
+          className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium"
+        />
+      )}
+      {isPdfPagesUpload && !hasFile && (
         <p className="mt-1 text-xs text-muted-foreground">Upload a PDF. Price is calculated from its detected page count.</p>
       )}
       {props.uploading && <p className="mt-1 text-xs text-muted-foreground">Uploading…</p>}
@@ -437,13 +451,23 @@ function FieldInput(props: {
       {isPdfPagesUpload && props.detectedPages > 0 && (
         <p className="mt-1 text-xs text-muted-foreground">Detected pages: {props.detectedPages}, used to calculate price.</p>
       )}
-      {mine.length > 0 && (
+      {hasFile && (
         <ul className="mt-2 space-y-1">
-
           {mine.map(({ a, i }) => (
-            <li key={a.path} className="flex items-center justify-between rounded border border-border bg-secondary/50 px-2 py-1 text-xs">
-              <span className="truncate">{a.name} <span className="text-muted-foreground">· {(a.size / 1024).toFixed(0)} KB{a.durationMinutes ? ` · ${a.durationMinutes} min` : ""}{a.pageCount ? ` · ${a.pageCount} page${a.pageCount === 1 ? "" : "s"}` : ""}</span></span>
-              <button type="button" onClick={() => props.onRemove(i)} className="text-muted-foreground hover:text-destructive"><X className="h-3 w-3" /></button>
+            <li key={a.path} className="flex items-center justify-between gap-2 rounded border border-border bg-secondary/50 px-2 py-1 text-xs">
+              <span className="truncate min-w-0">{a.name} <span className="text-muted-foreground">· {(a.size / 1024).toFixed(0)} KB{a.durationMinutes ? ` · ${a.durationMinutes} min` : ""}{a.pageCount ? ` · ${a.pageCount} page${a.pageCount === 1 ? "" : "s"}` : ""}</span></span>
+              <div className="flex shrink-0 items-center gap-2">
+                <label className="inline-flex items-center gap-1 cursor-pointer text-primary hover:underline">
+                  <RefreshCw className="h-3 w-3" /> Replace
+                  <input
+                    type="file"
+                    accept={accept}
+                    className="hidden"
+                    onChange={(e) => { const file = e.target.files?.[0]; if (file) props.onReplace(i, file); e.currentTarget.value = ""; }}
+                  />
+                </label>
+                <button type="button" onClick={() => props.onRemove(i)} className="text-muted-foreground hover:text-destructive" aria-label="Remove file"><X className="h-3 w-3" /></button>
+              </div>
             </li>
           ))}
         </ul>

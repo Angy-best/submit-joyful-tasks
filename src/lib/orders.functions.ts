@@ -4,6 +4,24 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { computePrice, addBusinessDays } from "@/lib/pricing";
 
 const REVISION_PRICE = 5;
+const ADMIN_INBOX = "thehoneywriter1@gmail.com";
+
+async function notifyAdmin(subject: string, html: string) {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return;
+  try {
+    await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: "Submit Tasks <orders@resend.dev>",
+        to: [ADMIN_INBOX],
+        subject,
+        html,
+      }),
+    });
+  } catch { /* non-blocking */ }
+}
 
 const AttachmentSchema = z.object({
   field: z.string().min(1).max(40),
@@ -89,6 +107,17 @@ export const createOrder = createServerFn({ method: "POST" })
       order_id: order.id,
       balance_after: newBalance,
     });
+
+    await notifyAdmin(
+      `[New order] ${order.order_code} · ${service.name}`,
+      `<p><strong>Order:</strong> ${order.order_code}</p>
+       <p><strong>Service:</strong> ${service.name} (${service.category})</p>
+       <p><strong>Customer:</strong> ${userId}</p>
+       <p><strong>Title:</strong> ${data.title}</p>
+       <p><strong>Total:</strong> $${price.toFixed(2)}</p>
+       <p><strong>Delivery:</strong> ${expected.toISOString().slice(0, 10)}</p>
+       <hr/><p>${(data.brief || "").replace(/\n/g, "<br/>")}</p>`,
+    );
 
     return { orderId: order.id, orderCode: order.order_code };
   });
