@@ -330,7 +330,7 @@ function ReportBugCard({ submit }: { submit: any }) {
       <h2 className="font-display text-xl">Report a bug</h2>
       <p className="text-sm text-muted-foreground">Tell us about any issue you encountered.</p>
       <form className="mt-4 grid gap-3" onSubmit={send}>
-        <Textarea rows={5} placeholder="Describe the bug: what happened, what you expected, and how to reproduce it."
+        <Textarea rows={5} placeholder="What happened and what you expected."
           value={body} onChange={(e) => setBody(e.target.value)} />
         <div className="flex justify-end">
           <Button type="submit" disabled={busy}>{busy ? "Sending…" : "Send bug report"}</Button>

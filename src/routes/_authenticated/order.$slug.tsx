@@ -372,7 +372,7 @@ function FieldInput(props: {
       : (f === "length"
           ? (props.model === "per_slide" ? "Number of slides"
             : props.model === "per_page" ? "Number of pages"
-            : props.model === "per_email" ? "Number of emails / captions"
+            : props.model === "per_email" ? "Number of emails"
             : props.model === "per_design" ? "Number of designs"
             : "Length")
           : FIELD_LABEL[f]);
@@ -393,7 +393,7 @@ function FieldInput(props: {
     return (
       <div>
         <Label htmlFor="f_brief">{label}</Label>
-        <Textarea id="f_brief" rows={4} value={props.brief} onChange={(e) => props.setBrief(e.target.value)} placeholder="Tone, audience, goals, references…" />
+        <Textarea id="f_brief" rows={4} value={props.brief} onChange={(e) => props.setBrief(e.target.value)} placeholder="Talk about your task brief, what you want, tone, audience, goals and reference." />
       </div>
     );
   }
