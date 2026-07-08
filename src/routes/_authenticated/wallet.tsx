@@ -77,7 +77,7 @@ function WalletPage() {
                       <p className="text-[11px] text-muted-foreground">{new Date(t.created_at).toLocaleString()}</p>
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5 font-semibold ${isCredit ? "text-success" : "text-destructive"}">
+                  <div className={`flex shrink-0 items-center gap-1.5 font-semibold ${isCredit ? "text-success" : "text-destructive"}`}>
                     {isCredit ? <Plus size={14} strokeWidth={3} /> : <Minus size={14} strokeWidth={3} />}
                     {formatUsd(Math.abs(amt))}
                   </div>
