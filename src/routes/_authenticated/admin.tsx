@@ -20,8 +20,10 @@ const TABS = [
   { to: "/admin/orders", label: "Orders" },
   { to: "/admin/users", label: "Users" },
   { to: "/admin/services", label: "Services & Pricing" },
+  { to: "/admin/broadcast", label: "Broadcast" },
   { to: "/admin/support", label: "Support" },
 ];
+
 
 function AdminLayout() {
   const { pathname } = useLocation();
