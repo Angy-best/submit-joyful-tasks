@@ -309,12 +309,15 @@ function OrderPage() {
               inputText={inputText} setInputText={setInputText}
               length={length} setLength={setLength}
               detectedMinutes={detectedMinutes}
+              detectedPages={detectedPages}
+              usesUploadedPages={usesUploadedPages}
               attachments={attachments}
               onUpload={upload}
               onRemove={removeAttachment}
               uploading={uploading === f}
             />
           ))}
+
         </Card>
 
         <aside className="space-y-3">
