@@ -5,7 +5,7 @@ import { AppShell } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
 
 export const Route = createFileRoute("/_authenticated/messages")({
-  head: () => ({ meta: [{ title: "Messages — Submit Tasks" }] }),
+  head: () => ({ meta: [{ title: "Messages · Submit Tasks" }] }),
   component: MessagesPage,
 });
 

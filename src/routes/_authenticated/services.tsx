@@ -7,7 +7,7 @@ import { Clock, ArrowRight } from "lucide-react";
 import { useMemo } from "react";
 
 export const Route = createFileRoute("/_authenticated/services")({
-  head: () => ({ meta: [{ title: "Order Now — Submit Tasks" }] }),
+  head: () => ({ meta: [{ title: "Order Now · Submit Tasks" }] }),
   component: ServicesPage,
 });
 

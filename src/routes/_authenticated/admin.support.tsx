@@ -13,7 +13,7 @@ import {
 } from "@/lib/support.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/support")({
-  head: () => ({ meta: [{ title: "Admin — Support" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Admin · Support" }, { name: "robots", content: "noindex" }] }),
   component: AdminSupportPage,
 });
 
