@@ -371,6 +371,7 @@ function FieldInput(props: {
   attachments: Attachment[];
   onUpload: (f: FieldKey, file: File) => void;
   onRemove: (idx: number) => void;
+  onReplace: (idx: number, file: File) => void;
   uploading: boolean;
 }) {
 
