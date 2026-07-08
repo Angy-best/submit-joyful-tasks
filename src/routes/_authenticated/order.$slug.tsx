@@ -452,7 +452,7 @@ function FieldInput(props: {
   const mine = props.attachments.map((a, i) => ({ a, i })).filter(({ a }) => a.field === f);
   const showDuration = props.model === "per_minute" && (f === "audio_upload" || f === "video_upload");
   const isPdfPagesUpload = props.usesUploadedPages && f === "document_upload";
-  const accept = isPdfPagesUpload ? ".pdf,application/pdf" : (UPLOAD_ACCEPT[f] ?? "");
+  const accept = isPdfPagesUpload ? ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" : (UPLOAD_ACCEPT[f] ?? "");
   const hasFile = mine.length > 0;
   return (
     <div>
@@ -466,7 +466,7 @@ function FieldInput(props: {
         />
       )}
       {isPdfPagesUpload && !hasFile && (
-        <p className="mt-1 text-xs text-muted-foreground">Upload a PDF. Price is calculated from its detected page count.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Upload a PDF or Word (.docx) file. Price is calculated from its detected page count.</p>
       )}
       {props.uploading && <p className="mt-1 text-xs text-muted-foreground">Uploading…</p>}
       {showDuration && props.detectedMinutes > 0 && (
