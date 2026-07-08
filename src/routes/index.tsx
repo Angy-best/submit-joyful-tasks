@@ -34,7 +34,7 @@ function Landing() {
           </h1>
           <p className="mt-6 text-lg text-muted-foreground">
             Writing, translation, design, research, audio, video and more. Pay from your wallet,
-            track every order, request a revision — all in one clean workspace.
+            track every order, request a revision, all in one clean workspace.
           </p>
           <div className="mt-10 flex flex-wrap justify-center gap-3">
             <Link to="/auth" search={{ mode: "signup" }} className="inline-flex items-center gap-1.5 rounded-md bg-primary px-6 py-3 font-medium text-primary-foreground hover:bg-primary/90">

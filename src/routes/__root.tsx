@@ -57,7 +57,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Submit Tasks — Get expert work done, on-demand" },
+      { title: "Submit Tasks · Get expert work done, on-demand" },
       { name: "description", content: "Submit writing, design, translation, research, video and creative tasks. Pay from your wallet, track delivery, and request revisions in one place." },
       { property: "og:title", content: "Submit Tasks" },
       { property: "og:description", content: "Submit writing, design, translation and creative tasks. Pay, track, and revise in one place." },

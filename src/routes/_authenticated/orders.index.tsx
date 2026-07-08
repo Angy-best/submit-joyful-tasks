@@ -10,7 +10,7 @@ import { FileText, Download, RefreshCcw, Lock, CheckCircle2, Clock, AlertCircle 
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/orders/")({
-  head: () => ({ meta: [{ title: "My Orders — Submit Tasks" }] }),
+  head: () => ({ meta: [{ title: "My Orders · Submit Tasks" }] }),
   component: OrdersList,
 });
 

@@ -5,14 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { promoteSelfToAdmin } from "@/lib/admin.functions";
 import { updateMyProfile, updateMyPreferences } from "@/lib/profile.functions";
 import { createSupportTicket } from "@/lib/support.functions";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { COUNTRIES } from "@/lib/countries";
 import { TRANSLATE_LANGUAGES } from "@/lib/translate-languages";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,7 +20,7 @@ import { Sun, Moon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/profile")({
-  head: () => ({ meta: [{ title: "Profile — Submit Tasks" }] }),
+  head: () => ({ meta: [{ title: "Profile · Submit Tasks" }] }),
   component: ProfilePage,
 });
 
@@ -34,23 +34,41 @@ function ProfilePage() {
 
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({
-    first_name: "", last_name: "", country: "", dial: "+1", phone_number: "",
+    first_name: "", last_name: "", country: "", dial: "", phone_number: "",
   });
+
+  const countryOptions = useMemo(
+    () => COUNTRIES.map(c => ({ value: c.name, label: c.name, keywords: `${c.code} ${c.dial}` })),
+    [],
+  );
+  const dialOptions = useMemo(
+    () => COUNTRIES.map(c => ({ value: `${c.dial}|${c.code}`, label: `${c.dial} ${c.code}`, keywords: c.name })),
+    [],
+  );
 
   useEffect(() => {
     if (!profile) return;
     const phone: string = profile.phone ?? "";
-    let dial = "+1"; let number = phone;
+    let dialStr = ""; let number = phone;
     const match = COUNTRIES.map(c => c.dial).sort((a, b) => b.length - a.length).find(d => phone.startsWith(d));
-    if (match) { dial = match; number = phone.slice(match.length).trim(); }
+    if (match) { dialStr = match; number = phone.slice(match.length).trim(); }
+    const countryEntry = COUNTRIES.find(c => c.name === (profile.country ?? ""));
+    const dialCompound = dialStr && countryEntry && countryEntry.dial === dialStr
+      ? `${dialStr}|${countryEntry.code}`
+      : (dialStr ? (COUNTRIES.find(c => c.dial === dialStr)?.code ? `${dialStr}|${COUNTRIES.find(c => c.dial === dialStr)!.code}` : "") : "");
     setForm({
       first_name: profile.first_name ?? "",
       last_name: profile.last_name ?? "",
       country: profile.country ?? "",
-      dial,
+      dial: dialCompound,
       phone_number: number,
     });
   }, [profile]);
+
+  function pickCountry(name: string) {
+    const c = COUNTRIES.find(c => c.name === name);
+    setForm(f => ({ ...f, country: name, dial: c ? `${c.dial}|${c.code}` : f.dial }));
+  }
 
   const lockedFirst = !!profile?.first_name;
   const lockedLast = !!profile?.last_name;
@@ -67,7 +85,8 @@ function ProfilePage() {
     e.preventDefault();
     if (!profile?.id) return;
     setBusy(true);
-    const phone = form.phone_number ? `${form.dial} ${form.phone_number}`.trim() : "";
+    const dialValue = form.dial.split("|")[0];
+    const phone = form.phone_number ? `${dialValue} ${form.phone_number}`.trim() : "";
     try {
       await saveProfile({
         data: {
@@ -115,22 +134,26 @@ function ProfilePage() {
           </div>
           <div>
             <Label>Country</Label>
-            <Select value={form.country} onValueChange={(v) => setForm(f => ({ ...f, country: v }))} disabled={lockedCountry}>
-              <SelectTrigger><SelectValue placeholder="Select country" /></SelectTrigger>
-              <SelectContent className="max-h-[60vh]">
-                {COUNTRIES.map(c => <SelectItem key={c.code} value={c.name}>{c.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <SearchableSelect
+              value={form.country}
+              onChange={pickCountry}
+              options={countryOptions}
+              placeholder="Select country"
+              searchPlaceholder="Search country"
+              disabled={lockedCountry}
+            />
           </div>
           <div>
             <Label>Phone</Label>
             <div className="grid grid-cols-[140px_1fr] gap-2">
-              <Select value={form.dial} onValueChange={(v) => setForm(f => ({ ...f, dial: v }))} disabled={lockedPhone}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent className="max-h-[60vh]">
-                  {COUNTRIES.map(c => <SelectItem key={c.code} value={c.dial}>{c.dial} {c.code}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <SearchableSelect
+                value={form.dial}
+                onChange={(v) => setForm(f => ({ ...f, dial: v }))}
+                options={dialOptions}
+                placeholder="Code"
+                searchPlaceholder="Search code"
+                disabled={lockedPhone}
+              />
               <Input inputMode="tel" placeholder="555 000 1234" value={form.phone_number} disabled={lockedPhone}
                 onChange={(e) => setForm(f => ({ ...f, phone_number: e.target.value }))} />
             </div>
@@ -232,12 +255,13 @@ function LanguageCard({ current, save, qc }: { current: string; save: any; qc: a
       <h2 className="font-display text-xl">App language</h2>
       <p className="text-sm text-muted-foreground">Choose a language and every word in the app will translate automatically.</p>
       <div className="mt-4 grid gap-3 md:max-w-md">
-        <Select value={value} onValueChange={setValue}>
-          <SelectTrigger><SelectValue /></SelectTrigger>
-          <SelectContent className="max-h-[60vh]">
-            {TRANSLATE_LANGUAGES.map(l => <SelectItem key={l.code} value={l.name}>{l.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
+        <SearchableSelect
+          value={value}
+          onChange={setValue}
+          options={TRANSLATE_LANGUAGES.map(l => ({ value: l.name, label: l.name, keywords: l.code }))}
+          placeholder="Select language"
+          searchPlaceholder="Search language"
+        />
         <div className="flex justify-end">
           <Button onClick={apply} disabled={busy || value === current}>{busy ? "Applying…" : "Apply language"}</Button>
         </div>
@@ -295,7 +319,7 @@ function ReportBugCard({ submit }: { submit: any }) {
     setBusy(true);
     try {
       await submit({ data: { subject: "Bug report", body: body.trim() } });
-      toast.success("Thanks — our team will look into it");
+      toast.success("Thanks, our team will look into it");
       setBody("");
     } catch (e: any) { toast.error(e?.message ?? "Could not send"); }
     finally { setBusy(false); }
@@ -305,7 +329,7 @@ function ReportBugCard({ submit }: { submit: any }) {
       <h2 className="font-display text-xl">Report a bug</h2>
       <p className="text-sm text-muted-foreground">Tell us about any issue you encountered.</p>
       <form className="mt-4 grid gap-3" onSubmit={send}>
-        <Textarea rows={5} placeholder="Describe the bug — what happened, what you expected, and how to reproduce it."
+        <Textarea rows={5} placeholder="Describe the bug: what happened, what you expected, and how to reproduce it."
           value={body} onChange={(e) => setBody(e.target.value)} />
         <div className="flex justify-end">
           <Button type="submit" disabled={busy}>{busy ? "Sending…" : "Send bug report"}</Button>

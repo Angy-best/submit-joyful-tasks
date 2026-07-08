@@ -18,7 +18,7 @@ import {
 } from "@/lib/support.functions";
 
 export const Route = createFileRoute("/_authenticated/support")({
-  head: () => ({ meta: [{ title: "Support — Submit Tasks" }] }),
+  head: () => ({ meta: [{ title: "Support · Submit Tasks" }] }),
   component: SupportPage,
 });
 
@@ -38,7 +38,7 @@ function SupportPage() {
   const createMut = useMutation({
     mutationFn: async () => await create({ data: { subject, body } }),
     onSuccess: () => {
-      toast.success("Ticket created — we'll be in touch shortly.");
+      toast.success("Ticket created, we will be in touch shortly.");
       setSubject(""); setBody("");
       qc.invalidateQueries({ queryKey: ["my-tickets"] });
     },

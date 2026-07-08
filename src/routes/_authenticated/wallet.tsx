@@ -13,7 +13,7 @@ import { addFunds } from "@/lib/orders.functions";
 import { useServerFn } from "@tanstack/react-start";
 
 export const Route = createFileRoute("/_authenticated/wallet")({
-  head: () => ({ meta: [{ title: "Wallet — Submit Tasks" }] }),
+  head: () => ({ meta: [{ title: "Wallet · Submit Tasks" }] }),
   component: WalletPage,
 });
 
@@ -91,7 +91,7 @@ function WalletPage() {
                     </button>
                   ))}
                 </div>
-                <p className="mt-2 text-xs text-muted-foreground">Each provider is modular — configure merchant credentials to enable real payments.</p>
+                <p className="mt-2 text-xs text-muted-foreground">Each provider is modular. Configure merchant credentials to enable real payments.</p>
               </div>
               <Button className="w-full" onClick={handleAdd} disabled={busy || amount <= 0}>
                 {busy ? "Processing…" : `Add ${formatUsd(amount)}`}

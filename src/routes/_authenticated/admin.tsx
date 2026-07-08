@@ -11,7 +11,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
     const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", uid);
     if (!(roles ?? []).some(r => r.role === "admin")) throw redirect({ to: "/dashboard" });
   },
-  head: () => ({ meta: [{ title: "Admin — Submit Tasks" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Admin · Submit Tasks" }, { name: "robots", content: "noindex" }] }),
   component: AdminLayout,
 });
 

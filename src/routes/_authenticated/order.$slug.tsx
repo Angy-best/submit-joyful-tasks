@@ -35,7 +35,7 @@ const EXTRAS: Record<string, ExtraSpec[]> = {
 };
 
 export const Route = createFileRoute("/_authenticated/order/$slug")({
-  head: () => ({ meta: [{ title: "Place an order — Submit Tasks" }] }),
+  head: () => ({ meta: [{ title: "Place an order · Submit Tasks" }] }),
   component: OrderPage,
 });
 
@@ -384,7 +384,7 @@ function FieldInput(props: {
       />
       {props.uploading && <p className="mt-1 text-xs text-muted-foreground">Uploading…</p>}
       {showDuration && props.detectedMinutes > 0 && (
-        <p className="mt-1 text-xs text-muted-foreground">Detected duration: {props.detectedMinutes} minute{props.detectedMinutes === 1 ? "" : "s"} — used to calculate price.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Detected duration: {props.detectedMinutes} minute{props.detectedMinutes === 1 ? "" : "s"}, used to calculate price.</p>
       )}
       {mine.length > 0 && (
         <ul className="mt-2 space-y-1">

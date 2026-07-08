@@ -85,7 +85,7 @@ export const createOrder = createServerFn({ method: "POST" })
       user_id: userId,
       amount: -price,
       type: "payment",
-      description: `Payment for ${service.name} — ${order.order_code}`,
+      description: `Payment for ${service.name}, order ${order.order_code}`,
       order_id: order.id,
       balance_after: newBalance,
     });

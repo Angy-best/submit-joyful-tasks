@@ -8,7 +8,7 @@ import { formatUsd } from "@/lib/pricing";
 import { ArrowRight, Plus, ShoppingBag, Clock, CheckCircle2, RefreshCcw } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  head: () => ({ meta: [{ title: "Dashboard — Submit Tasks" }] }),
+  head: () => ({ meta: [{ title: "Dashboard · Submit Tasks" }] }),
   component: Dashboard,
 });
 
