@@ -71,7 +71,16 @@ const UPLOAD_FIELDS = new Set<FieldKey>([
   "file_upload","audio_upload","image_upload","document_upload","video_upload","spreadsheet_upload",
 ]);
 
-type Attachment = { field: FieldKey; path: string; name: string; size: number; mime: string; durationMinutes?: number };
+// Services that derive their per_page quantity from the page count of uploaded PDF documents.
+const UPLOADED_PAGES_SLUGS = new Set<string>([
+  "ebook-formatting",
+  "survey-to-report",
+  "key-findings-doc",
+  "research-insights-summary",
+  "spreadsheet-narrative",
+]);
+
+type Attachment = { field: FieldKey; path: string; name: string; size: number; mime: string; durationMinutes?: number; pageCount?: number };
 
 async function detectDurationMinutes(file: File, kind: "audio" | "video"): Promise<number | undefined> {
   return new Promise((resolve) => {
@@ -91,6 +100,20 @@ async function detectDurationMinutes(file: File, kind: "audio" | "video"): Promi
     } catch { resolve(undefined); }
   });
 }
+
+async function detectPdfPageCount(file: File): Promise<number | undefined> {
+  try {
+    const pdfjs: any = await import("pdfjs-dist");
+    // Disable worker to avoid needing a separate worker asset in bundled builds.
+    pdfjs.GlobalWorkerOptions.workerSrc = "";
+    const buf = await file.arrayBuffer();
+    const doc = await pdfjs.getDocument({ data: buf, disableWorker: true, isEvalSupported: false }).promise;
+    return doc.numPages;
+  } catch {
+    return undefined;
+  }
+}
+
 
 function OrderPage() {
   const { slug } = Route.useParams();
