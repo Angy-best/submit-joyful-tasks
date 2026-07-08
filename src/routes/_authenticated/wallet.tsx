@@ -37,11 +37,13 @@ function WalletPage() {
   });
 
   async function handleAdd() {
-    if (amount <= 0) return;
+    const amt = Number(amount);
+    if (!amt || amt <= 0) return;
     setBusy(true);
     try {
-      await add({ data: { amount, method } });
-      toast.success(`Added ${formatUsd(amount)} via ${method}`);
+      await add({ data: { amount: amt, method } });
+      toast.success(`Added ${formatUsd(amt)} via ${method}`);
+      setAmount("");
       qc.invalidateQueries();
     } catch (e: any) { toast.error(e?.message ?? "Payment failed"); }
     finally { setBusy(false); }
