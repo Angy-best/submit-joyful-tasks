@@ -158,11 +158,19 @@ function OrderPage() {
     return attachments.reduce((sum, a) => sum + (a.durationMinutes ?? 0), 0);
   }, [attachments, model]);
 
+  // For services whose quantity comes from uploaded PDF pages.
+  const usesUploadedPages = !!service && UPLOADED_PAGES_SLUGS.has(service.slug);
+  const detectedPages = useMemo(() => {
+    if (!usesUploadedPages) return 0;
+    return attachments.reduce((sum, a) => sum + (a.field === "document_upload" ? (a.pageCount ?? 0) : 0), 0);
+  }, [attachments, usesUploadedPages]);
+
   const lengthRequired = required.includes("length" as FieldKey);
   const quantity = useMemo(() => {
     if (!service) return 0;
     if (model === "per_project") return 1;
     if (model === "per_minute") return detectedMinutes;
+    if (usesUploadedPages) return detectedPages;
     if (model === "per_word") {
       // If length is a required field, it is authoritative for pricing.
       if (lengthRequired) return Math.max(0, Math.round(length || 0));
@@ -172,7 +180,8 @@ function OrderPage() {
     }
     // per_page / per_slide / per_email / per_design — customer supplies via Length field.
     return Math.max(0, Math.round(length || 0));
-  }, [service, model, inputText, length, detectedMinutes, lengthRequired]);
+  }, [service, model, inputText, length, detectedMinutes, detectedPages, usesUploadedPages, lengthRequired]);
+
 
   const price = service ? computePrice(model, Number(service.unit_price), quantity) : 0;
   const balance = Number(profile?.wallet_balance ?? 0);
