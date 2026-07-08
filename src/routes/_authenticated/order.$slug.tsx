@@ -356,11 +356,14 @@ function FieldInput(props: {
   inputText: string; setInputText: (v: string) => void;
   length: number; setLength: (v: number) => void;
   detectedMinutes: number;
+  detectedPages: number;
+  usesUploadedPages: boolean;
   attachments: Attachment[];
   onUpload: (f: FieldKey, file: File) => void;
   onRemove: (idx: number) => void;
   uploading: boolean;
 }) {
+
   const { field: f, required, slug } = props;
   // Custom labels per (slug, field)
   const customLabel =
