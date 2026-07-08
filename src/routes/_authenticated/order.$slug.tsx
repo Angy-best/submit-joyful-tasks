@@ -58,13 +58,15 @@ const FIELD_LABEL: Record<FieldKey, string> = {
   spreadsheet_upload: "Spreadsheet upload",
 };
 
+// Documents & general files: everything EXCEPT audio and video.
+const DOC_ACCEPT = ".pdf,.doc,.docx,.txt,.rtf,.odt,.ppt,.pptx,.odp,.key,.pages,.xls,.xlsx,.csv,.ods,.numbers,.md,.markdown,.tex,.epub,.zip,.rar,.7z,.json,.xml,.yaml,.yml,image/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/*";
 const UPLOAD_ACCEPT: Partial<Record<FieldKey, string>> = {
-  file_upload: "",
-  audio_upload: "",
-  image_upload: "",
-  document_upload: "",
-  video_upload: "",
-  spreadsheet_upload: "",
+  file_upload: DOC_ACCEPT,
+  audio_upload: "audio/*",
+  image_upload: "image/*",
+  document_upload: DOC_ACCEPT,
+  video_upload: "video/*",
+  spreadsheet_upload: DOC_ACCEPT,
 };
 
 const UPLOAD_FIELDS = new Set<FieldKey>([
@@ -112,6 +114,28 @@ async function detectPdfPageCount(file: File): Promise<number | undefined> {
   } catch {
     return undefined;
   }
+}
+
+async function detectDocxPageCount(file: File): Promise<number | undefined> {
+  try {
+    const { unzipSync, strFromU8 } = await import("fflate");
+    const buf = new Uint8Array(await file.arrayBuffer());
+    const zip = unzipSync(buf, { filter: (f) => f.name === "docProps/app.xml" });
+    const xml = zip["docProps/app.xml"];
+    if (!xml) return undefined;
+    const text = strFromU8(xml);
+    const m = text.match(/<Pages>(\d+)<\/Pages>/);
+    return m ? Math.max(1, parseInt(m[1], 10)) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function detectDocumentPageCount(file: File): Promise<number | undefined> {
+  const name = file.name.toLowerCase();
+  if (file.type === "application/pdf" || name.endsWith(".pdf")) return detectPdfPageCount(file);
+  if (name.endsWith(".docx")) return detectDocxPageCount(file);
+  return undefined;
 }
 
 
@@ -203,8 +227,8 @@ function OrderPage() {
       let pageCount: number | undefined;
       if (field === "audio_upload") durationMinutes = await detectDurationMinutes(file, "audio");
       else if (field === "video_upload") durationMinutes = await detectDurationMinutes(file, "video");
-      else if (field === "document_upload" && UPLOADED_PAGES_SLUGS.has(service.slug) && file.type === "application/pdf") {
-        pageCount = await detectPdfPageCount(file);
+      else if (field === "document_upload" && UPLOADED_PAGES_SLUGS.has(service.slug)) {
+        pageCount = await detectDocumentPageCount(file);
       }
       setAttachments((a) => [...a, { field, path, name: file.name, size: file.size, mime: file.type || "", durationMinutes, pageCount }]);
 
@@ -428,7 +452,7 @@ function FieldInput(props: {
   const mine = props.attachments.map((a, i) => ({ a, i })).filter(({ a }) => a.field === f);
   const showDuration = props.model === "per_minute" && (f === "audio_upload" || f === "video_upload");
   const isPdfPagesUpload = props.usesUploadedPages && f === "document_upload";
-  const accept = isPdfPagesUpload ? ".pdf,application/pdf" : (UPLOAD_ACCEPT[f] ?? "");
+  const accept = isPdfPagesUpload ? ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" : (UPLOAD_ACCEPT[f] ?? "");
   const hasFile = mine.length > 0;
   return (
     <div>
@@ -442,7 +466,7 @@ function FieldInput(props: {
         />
       )}
       {isPdfPagesUpload && !hasFile && (
-        <p className="mt-1 text-xs text-muted-foreground">Upload a PDF. Price is calculated from its detected page count.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Upload a PDF or Word (.docx) file. Price is calculated from its detected page count.</p>
       )}
       {props.uploading && <p className="mt-1 text-xs text-muted-foreground">Uploading…</p>}
       {showDuration && props.detectedMinutes > 0 && (
