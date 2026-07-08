@@ -68,8 +68,8 @@ function WalletPage() {
               return (
                 <div key={t.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4">
                   <div className="flex min-w-0 items-start gap-3">
-                    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-base font-bold ${isCredit ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>
-                      {isCredit ? "+" : "−"}
+                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${isCredit ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>
+                      {isCredit ? <Plus size={18} strokeWidth={3} /> : <Minus size={18} strokeWidth={3} />}
                     </span>
                     <div className="min-w-0">
                       <p className="text-sm font-medium">{label}</p>
@@ -77,8 +77,9 @@ function WalletPage() {
                       <p className="text-[11px] text-muted-foreground">{new Date(t.created_at).toLocaleString()}</p>
                     </div>
                   </div>
-                  <div className={`shrink-0 font-semibold ${isCredit ? "text-success" : "text-destructive"}`}>
-                    {isCredit ? "+" : "−"}{formatUsd(Math.abs(amt))}
+                  <div className="flex shrink-0 items-center gap-1.5 font-semibold ${isCredit ? "text-success" : "text-destructive"}">
+                    {isCredit ? <Plus size={14} strokeWidth={3} /> : <Minus size={14} strokeWidth={3} />}
+                    {formatUsd(Math.abs(amt))}
                   </div>
                 </div>
               );
