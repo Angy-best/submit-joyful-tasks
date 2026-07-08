@@ -48,10 +48,10 @@ function SupportPage() {
   return (
     <AppShell>
       <div className="flex items-center gap-3">
-        <LifeBuoy className="h-6 w-6 text-accent" />
-        <h1 className="font-display text-4xl">Support</h1>
+        <LifeBuoy className="h-5 w-5 shrink-0 text-accent sm:h-6 sm:w-6" />
+        <h1 className="font-display text-2xl sm:text-4xl">Support</h1>
       </div>
-      <p className="mt-2 text-muted-foreground">Open a ticket and our team will reply here.</p>
+      <p className="mt-2 text-sm text-muted-foreground sm:text-base">Open a ticket and our team will reply here.</p>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_360px]">
         <Card className="p-6">
