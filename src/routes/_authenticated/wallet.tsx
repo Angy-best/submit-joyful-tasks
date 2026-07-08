@@ -58,17 +58,30 @@ function WalletPage() {
 
           <h2 className="mt-8 font-display text-2xl">Transaction History</h2>
           <Card className="mt-3 divide-y divide-border">
-            {(txs ?? []).map(t => (
-              <div key={t.id} className="flex items-center justify-between p-4">
-                <div>
-                  <p className="text-sm font-medium capitalize">{t.type.replaceAll("_", " ")}</p>
-                  <p className="text-xs text-muted-foreground">{t.description ?? ""} · {new Date(t.created_at).toLocaleString()}</p>
+            {(txs ?? []).map(t => {
+              const amt = Number(t.amount);
+              const isCredit = amt >= 0;
+              const label = isCredit
+                ? "Funds added"
+                : t.type === "revision_payment" ? "Revision fee" : "Order placed";
+              return (
+                <div key={t.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-base font-bold ${isCredit ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>
+                      {isCredit ? "+" : "−"}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium">{label}</p>
+                      <p className="truncate text-xs text-muted-foreground">{t.description ?? ""}</p>
+                      <p className="text-[11px] text-muted-foreground">{new Date(t.created_at).toLocaleString()}</p>
+                    </div>
+                  </div>
+                  <div className={`shrink-0 font-semibold ${isCredit ? "text-success" : "text-destructive"}`}>
+                    {isCredit ? "+" : "−"}{formatUsd(Math.abs(amt))}
+                  </div>
                 </div>
-                <div className={`font-medium ${Number(t.amount) < 0 ? "text-destructive" : "text-success"}`}>
-                  {Number(t.amount) < 0 ? "-" : "+"}{formatUsd(Math.abs(Number(t.amount)))}
-                </div>
-              </div>
-            ))}
+              );
+            })}
             {(!txs || txs.length === 0) && <div className="p-10 text-center text-sm text-muted-foreground">No transactions yet.</div>}
           </Card>
         </div>

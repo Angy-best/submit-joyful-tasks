@@ -48,14 +48,14 @@ function SupportPage() {
   return (
     <AppShell>
       <div className="flex items-center gap-3">
-        <LifeBuoy className="h-6 w-6 text-accent" />
-        <h1 className="font-display text-4xl">Support</h1>
+        <LifeBuoy className="h-5 w-5 shrink-0 text-accent sm:h-6 sm:w-6" />
+        <h1 className="font-display text-2xl sm:text-4xl">Support</h1>
       </div>
-      <p className="mt-2 text-muted-foreground">Open a ticket and our team will reply here.</p>
+      <p className="mt-2 text-sm text-muted-foreground sm:text-base">Open a ticket and our team will reply here.</p>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_360px]">
-        <Card className="p-6">
-          <h2 className="font-display text-2xl">New ticket</h2>
+        <Card className="p-4 sm:p-6">
+          <h2 className="font-display text-xl sm:text-2xl">New ticket</h2>
           <form
             className="mt-4 grid gap-3"
             onSubmit={(e) => { e.preventDefault(); if (!createMut.isPending) createMut.mutate(); }}
@@ -67,7 +67,7 @@ function SupportPage() {
             </div>
             <div>
               <Label htmlFor="body">Message</Label>
-              <Textarea id="body" required minLength={10} maxLength={5000} rows={8}
+              <Textarea id="body" required minLength={10} maxLength={5000} rows={6}
                 value={body} onChange={(e) => setBody(e.target.value)} placeholder="Describe your question or issue in detail." />
             </div>
             <div className="flex justify-end">
