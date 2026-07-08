@@ -6,6 +6,9 @@ import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { Logo, LogoMark } from "@/components/Logo";
 import { AppPreferences } from "@/components/AppPreferences";
+import { useServerFn } from "@tanstack/react-start";
+import { unreadCount } from "@/lib/messages.functions";
+
 
 export function useProfile() {
   return useQuery({
