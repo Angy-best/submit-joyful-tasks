@@ -255,12 +255,13 @@ function LanguageCard({ current, save, qc }: { current: string; save: any; qc: a
       <h2 className="font-display text-xl">App language</h2>
       <p className="text-sm text-muted-foreground">Choose a language and every word in the app will translate automatically.</p>
       <div className="mt-4 grid gap-3 md:max-w-md">
-        <Select value={value} onValueChange={setValue}>
-          <SelectTrigger><SelectValue /></SelectTrigger>
-          <SelectContent className="max-h-[60vh]">
-            {TRANSLATE_LANGUAGES.map(l => <SelectItem key={l.code} value={l.name}>{l.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
+        <SearchableSelect
+          value={value}
+          onChange={setValue}
+          options={TRANSLATE_LANGUAGES.map(l => ({ value: l.name, label: l.name, keywords: l.code }))}
+          placeholder="Select language"
+          searchPlaceholder="Search language"
+        />
         <div className="flex justify-end">
           <Button onClick={apply} disabled={busy || value === current}>{busy ? "Applying…" : "Apply language"}</Button>
         </div>
