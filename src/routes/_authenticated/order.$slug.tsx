@@ -466,14 +466,11 @@ function FieldInput(props: {
         />
       )}
       {isPdfPagesUpload && !hasFile && (
-        <p className="mt-1 text-xs text-muted-foreground">Upload a PDF or Word (.docx) file. Price is calculated from its detected page count.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Upload a PDF or Word (.docx) file.</p>
       )}
       {props.uploading && <p className="mt-1 text-xs text-muted-foreground">Uploading…</p>}
       {showDuration && props.detectedMinutes > 0 && (
-        <p className="mt-1 text-xs text-muted-foreground">Detected duration: {props.detectedMinutes} minute{props.detectedMinutes === 1 ? "" : "s"}, used to calculate price.</p>
-      )}
-      {isPdfPagesUpload && props.detectedPages > 0 && (
-        <p className="mt-1 text-xs text-muted-foreground">Detected pages: {props.detectedPages}, used to calculate price.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Detected duration: {props.detectedMinutes} minute{props.detectedMinutes === 1 ? "" : "s"}.</p>
       )}
       {hasFile && (
         <ul className="mt-2 space-y-1">
