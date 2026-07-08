@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, CheckCircle2, Clock, Wallet, Sparkles } from "lucide-react";
+import { Logo } from "@/components/Logo";
+
 
 export const Route = createFileRoute("/")({
   component: Landing,
@@ -11,9 +13,9 @@ function Landing() {
       <header className="border-b border-border/60">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
           <Link to="/" className="flex items-center gap-2">
-            <span className="grid h-8 w-8 place-items-center rounded-md bg-primary text-primary-foreground font-semibold">S</span>
-            <span className="font-display text-xl">Submit Tasks</span>
+            <Logo />
           </Link>
+
           <nav className="flex items-center gap-3 text-sm">
             <Link to="/auth" className="text-muted-foreground hover:text-foreground">Sign in</Link>
             <Link to="/auth" search={{ mode: "signup" }} className="rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground hover:bg-primary/90">
@@ -36,6 +38,7 @@ function Landing() {
             Writing, translation, design, research, audio, video and more. Pay from your wallet,
             track every order, request a revision, all in one clean workspace.
           </p>
+
           <div className="mt-10 flex flex-wrap justify-center gap-3">
             <Link to="/auth" search={{ mode: "signup" }} className="inline-flex items-center gap-1.5 rounded-md bg-primary px-6 py-3 font-medium text-primary-foreground hover:bg-primary/90">
               Create your account <ArrowRight className="h-4 w-4" />
