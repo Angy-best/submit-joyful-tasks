@@ -358,7 +358,7 @@ function FieldInput(props: {
     return (
       <div>
         <Label htmlFor="f_txt">{label}</Label>
-        <Textarea id="f_txt" rows={8} value={props.inputText} onChange={(e) => props.setInputText(e.target.value)} placeholder="Paste the source text here." />
+        <Textarea id="f_txt" rows={8} value={props.inputText} onChange={(e) => props.setInputText(e.target.value)} placeholder="Copy and paste your text here" />
       </div>
     );
   }
