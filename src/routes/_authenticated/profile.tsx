@@ -5,14 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { promoteSelfToAdmin } from "@/lib/admin.functions";
 import { updateMyProfile, updateMyPreferences } from "@/lib/profile.functions";
 import { createSupportTicket } from "@/lib/support.functions";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { COUNTRIES } from "@/lib/countries";
 import { TRANSLATE_LANGUAGES } from "@/lib/translate-languages";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,7 +20,7 @@ import { Sun, Moon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/profile")({
-  head: () => ({ meta: [{ title: "Profile — Submit Tasks" }] }),
+  head: () => ({ meta: [{ title: "Profile · Submit Tasks" }] }),
   component: ProfilePage,
 });
 
