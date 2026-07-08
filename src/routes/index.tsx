@@ -13,9 +13,9 @@ function Landing() {
       <header className="border-b border-border/60">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
           <Link to="/" className="flex items-center gap-2">
-            <span className="grid h-8 w-8 place-items-center rounded-md bg-primary text-primary-foreground font-semibold">S</span>
-            <span className="font-display text-xl">Submit Tasks</span>
+            <Logo />
           </Link>
+
           <nav className="flex items-center gap-3 text-sm">
             <Link to="/auth" className="text-muted-foreground hover:text-foreground">Sign in</Link>
             <Link to="/auth" search={{ mode: "signup" }} className="rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground hover:bg-primary/90">
