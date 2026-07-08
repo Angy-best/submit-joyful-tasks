@@ -227,8 +227,8 @@ function OrderPage() {
       let pageCount: number | undefined;
       if (field === "audio_upload") durationMinutes = await detectDurationMinutes(file, "audio");
       else if (field === "video_upload") durationMinutes = await detectDurationMinutes(file, "video");
-      else if (field === "document_upload" && UPLOADED_PAGES_SLUGS.has(service.slug) && file.type === "application/pdf") {
-        pageCount = await detectPdfPageCount(file);
+      else if (field === "document_upload" && UPLOADED_PAGES_SLUGS.has(service.slug)) {
+        pageCount = await detectDocumentPageCount(file);
       }
       setAttachments((a) => [...a, { field, path, name: file.name, size: file.size, mime: file.type || "", durationMinutes, pageCount }]);
 
