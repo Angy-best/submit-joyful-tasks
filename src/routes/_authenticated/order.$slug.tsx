@@ -58,13 +58,15 @@ const FIELD_LABEL: Record<FieldKey, string> = {
   spreadsheet_upload: "Spreadsheet upload",
 };
 
+// Documents & general files: everything EXCEPT audio and video.
+const DOC_ACCEPT = ".pdf,.doc,.docx,.txt,.rtf,.odt,.ppt,.pptx,.odp,.key,.pages,.xls,.xlsx,.csv,.ods,.numbers,.md,.markdown,.tex,.epub,.zip,.rar,.7z,.json,.xml,.yaml,.yml,image/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/*";
 const UPLOAD_ACCEPT: Partial<Record<FieldKey, string>> = {
-  file_upload: "",
-  audio_upload: "",
-  image_upload: "",
-  document_upload: "",
-  video_upload: "",
-  spreadsheet_upload: "",
+  file_upload: DOC_ACCEPT,
+  audio_upload: "audio/*",
+  image_upload: "image/*",
+  document_upload: DOC_ACCEPT,
+  video_upload: "video/*",
+  spreadsheet_upload: DOC_ACCEPT,
 };
 
 const UPLOAD_FIELDS = new Set<FieldKey>([
