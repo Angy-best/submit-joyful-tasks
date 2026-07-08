@@ -60,11 +60,11 @@ const FIELD_LABEL: Record<FieldKey, string> = {
 
 const UPLOAD_ACCEPT: Partial<Record<FieldKey, string>> = {
   file_upload: "",
-  audio_upload: "audio/*",
-  image_upload: "image/*",
-  document_upload: ".pdf,.doc,.docx,.txt,.rtf,.odt",
-  video_upload: "video/*",
-  spreadsheet_upload: ".xls,.xlsx,.csv,.ods",
+  audio_upload: "",
+  image_upload: "",
+  document_upload: "",
+  video_upload: "",
+  spreadsheet_upload: "",
 };
 
 const UPLOAD_FIELDS = new Set<FieldKey>([
