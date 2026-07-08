@@ -259,7 +259,7 @@ function OrderPage() {
         attachments,
       }});
       toast.success(`Order ${res.orderCode} placed`);
-      navigate({ to: "/orders/$id", params: { id: res.orderId } });
+      navigate({ to: "/order-success/$id", params: { id: res.orderId } });
     } catch (e: any) {
       toast.error(e?.message ?? "Could not place order");
     } finally { setBusy(false); }
