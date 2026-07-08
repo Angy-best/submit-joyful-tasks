@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, CheckCircle2, Clock, Wallet, Sparkles } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock, Wallet, Sparkles, Tag } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { PricingTableDialog } from "@/components/PricingTableDialog";
+
 
 
 export const Route = createFileRoute("/")({
@@ -17,6 +19,13 @@ function Landing() {
           </Link>
 
           <nav className="flex items-center gap-3 text-sm">
+            <PricingTableDialog
+              trigger={
+                <button className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground">
+                  <Tag className="h-3.5 w-3.5" /> Pricing
+                </button>
+              }
+            />
             <Link to="/auth" className="text-muted-foreground hover:text-foreground">Sign in</Link>
             <Link to="/auth" search={{ mode: "signup" }} className="rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground hover:bg-primary/90">
               Get started
@@ -24,6 +33,7 @@ function Landing() {
           </nav>
         </div>
       </header>
+
 
       <section className="mx-auto max-w-6xl px-6 py-24">
         <div className="mx-auto max-w-3xl text-center">

@@ -71,7 +71,16 @@ const UPLOAD_FIELDS = new Set<FieldKey>([
   "file_upload","audio_upload","image_upload","document_upload","video_upload","spreadsheet_upload",
 ]);
 
-type Attachment = { field: FieldKey; path: string; name: string; size: number; mime: string; durationMinutes?: number };
+// Services that derive their per_page quantity from the page count of uploaded PDF documents.
+const UPLOADED_PAGES_SLUGS = new Set<string>([
+  "ebook-formatting",
+  "survey-to-report",
+  "key-findings-doc",
+  "research-insights-summary",
+  "spreadsheet-narrative",
+]);
+
+type Attachment = { field: FieldKey; path: string; name: string; size: number; mime: string; durationMinutes?: number; pageCount?: number };
 
 async function detectDurationMinutes(file: File, kind: "audio" | "video"): Promise<number | undefined> {
   return new Promise((resolve) => {
@@ -91,6 +100,20 @@ async function detectDurationMinutes(file: File, kind: "audio" | "video"): Promi
     } catch { resolve(undefined); }
   });
 }
+
+async function detectPdfPageCount(file: File): Promise<number | undefined> {
+  try {
+    const pdfjs: any = await import("pdfjs-dist");
+    // Disable worker to avoid needing a separate worker asset in bundled builds.
+    pdfjs.GlobalWorkerOptions.workerSrc = "";
+    const buf = await file.arrayBuffer();
+    const doc = await pdfjs.getDocument({ data: buf, disableWorker: true, isEvalSupported: false }).promise;
+    return doc.numPages;
+  } catch {
+    return undefined;
+  }
+}
+
 
 function OrderPage() {
   const { slug } = Route.useParams();
@@ -135,11 +158,19 @@ function OrderPage() {
     return attachments.reduce((sum, a) => sum + (a.durationMinutes ?? 0), 0);
   }, [attachments, model]);
 
+  // For services whose quantity comes from uploaded PDF pages.
+  const usesUploadedPages = !!service && UPLOADED_PAGES_SLUGS.has(service.slug);
+  const detectedPages = useMemo(() => {
+    if (!usesUploadedPages) return 0;
+    return attachments.reduce((sum, a) => sum + (a.field === "document_upload" ? (a.pageCount ?? 0) : 0), 0);
+  }, [attachments, usesUploadedPages]);
+
   const lengthRequired = required.includes("length" as FieldKey);
   const quantity = useMemo(() => {
     if (!service) return 0;
     if (model === "per_project") return 1;
     if (model === "per_minute") return detectedMinutes;
+    if (usesUploadedPages) return detectedPages;
     if (model === "per_word") {
       // If length is a required field, it is authoritative for pricing.
       if (lengthRequired) return Math.max(0, Math.round(length || 0));
@@ -149,7 +180,8 @@ function OrderPage() {
     }
     // per_page / per_slide / per_email / per_design — customer supplies via Length field.
     return Math.max(0, Math.round(length || 0));
-  }, [service, model, inputText, length, detectedMinutes, lengthRequired]);
+  }, [service, model, inputText, length, detectedMinutes, detectedPages, usesUploadedPages, lengthRequired]);
+
 
   const price = service ? computePrice(model, Number(service.unit_price), quantity) : 0;
   const balance = Number(profile?.wallet_balance ?? 0);
@@ -168,9 +200,14 @@ function OrderPage() {
       const { error } = await supabase.storage.from("order-uploads").upload(path, file, { upsert: false });
       if (error) throw error;
       let durationMinutes: number | undefined;
+      let pageCount: number | undefined;
       if (field === "audio_upload") durationMinutes = await detectDurationMinutes(file, "audio");
       else if (field === "video_upload") durationMinutes = await detectDurationMinutes(file, "video");
-      setAttachments((a) => [...a, { field, path, name: file.name, size: file.size, mime: file.type || "", durationMinutes }]);
+      else if (field === "document_upload" && UPLOADED_PAGES_SLUGS.has(service.slug) && file.type === "application/pdf") {
+        pageCount = await detectPdfPageCount(file);
+      }
+      setAttachments((a) => [...a, { field, path, name: file.name, size: file.size, mime: file.type || "", durationMinutes, pageCount }]);
+
     } catch (e: any) {
       toast.error(e?.message ?? "Upload failed");
     } finally {
@@ -272,12 +309,15 @@ function OrderPage() {
               inputText={inputText} setInputText={setInputText}
               length={length} setLength={setLength}
               detectedMinutes={detectedMinutes}
+              detectedPages={detectedPages}
+              usesUploadedPages={usesUploadedPages}
               attachments={attachments}
               onUpload={upload}
               onRemove={removeAttachment}
               uploading={uploading === f}
             />
           ))}
+
         </Card>
 
         <aside className="space-y-3">
@@ -316,11 +356,14 @@ function FieldInput(props: {
   inputText: string; setInputText: (v: string) => void;
   length: number; setLength: (v: number) => void;
   detectedMinutes: number;
+  detectedPages: number;
+  usesUploadedPages: boolean;
   attachments: Attachment[];
   onUpload: (f: FieldKey, file: File) => void;
   onRemove: (idx: number) => void;
   uploading: boolean;
 }) {
+
   const { field: f, required, slug } = props;
   // Custom labels per (slug, field)
   const customLabel =
@@ -373,24 +416,33 @@ function FieldInput(props: {
   // Upload fields
   const mine = props.attachments.map((a, i) => ({ a, i })).filter(({ a }) => a.field === f);
   const showDuration = props.model === "per_minute" && (f === "audio_upload" || f === "video_upload");
+  const isPdfPagesUpload = props.usesUploadedPages && f === "document_upload";
+  const accept = isPdfPagesUpload ? ".pdf,application/pdf" : (UPLOAD_ACCEPT[f] ?? "");
   return (
     <div>
       <Label>{label}</Label>
       <input
         type="file"
-        accept={UPLOAD_ACCEPT[f] ?? ""}
+        accept={accept}
         onChange={(e) => { const file = e.target.files?.[0]; if (file) props.onUpload(f, file); e.currentTarget.value = ""; }}
         className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium"
       />
+      {isPdfPagesUpload && (
+        <p className="mt-1 text-xs text-muted-foreground">Upload a PDF. Price is calculated from its detected page count.</p>
+      )}
       {props.uploading && <p className="mt-1 text-xs text-muted-foreground">Uploading…</p>}
       {showDuration && props.detectedMinutes > 0 && (
         <p className="mt-1 text-xs text-muted-foreground">Detected duration: {props.detectedMinutes} minute{props.detectedMinutes === 1 ? "" : "s"}, used to calculate price.</p>
       )}
+      {isPdfPagesUpload && props.detectedPages > 0 && (
+        <p className="mt-1 text-xs text-muted-foreground">Detected pages: {props.detectedPages}, used to calculate price.</p>
+      )}
       {mine.length > 0 && (
         <ul className="mt-2 space-y-1">
+
           {mine.map(({ a, i }) => (
             <li key={a.path} className="flex items-center justify-between rounded border border-border bg-secondary/50 px-2 py-1 text-xs">
-              <span className="truncate">{a.name} <span className="text-muted-foreground">· {(a.size / 1024).toFixed(0)} KB{a.durationMinutes ? ` · ${a.durationMinutes} min` : ""}</span></span>
+              <span className="truncate">{a.name} <span className="text-muted-foreground">· {(a.size / 1024).toFixed(0)} KB{a.durationMinutes ? ` · ${a.durationMinutes} min` : ""}{a.pageCount ? ` · ${a.pageCount} page${a.pageCount === 1 ? "" : "s"}` : ""}</span></span>
               <button type="button" onClick={() => props.onRemove(i)} className="text-muted-foreground hover:text-destructive"><X className="h-3 w-3" /></button>
             </li>
           ))}
