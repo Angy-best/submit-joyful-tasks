@@ -6,11 +6,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/PasswordInput";
 import { Label } from "@/components/ui/label";
 import { COUNTRIES } from "@/lib/countries";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { Logo } from "@/components/Logo";
 import { Check, X } from "lucide-react";
+
 
 const authSearchSchema = z.object({ mode: z.enum(["login", "signup"]).optional() });
 
@@ -188,7 +190,7 @@ function AuthPage() {
             </div>
             <div>
               <Label htmlFor="password">Password</Label>
-              <Input id="password" name="password" type="password" required
+              <PasswordInput id="password" name="password" required
                 value={password} onChange={(e) => setPassword(e.target.value)} />
               <ul className="mt-2 space-y-1 text-xs">
                 <PwRow ok={pwChecks.length} text="At least 8 characters" />
@@ -198,13 +200,14 @@ function AuthPage() {
                 <PwRow ok={pwChecks.special} text="At least one special character" />
               </ul>
             </div>
-            <div><Label htmlFor="confirm">Confirm password</Label><Input id="confirm" name="confirm" type="password" required /></div>
+            <div><Label htmlFor="confirm">Confirm password</Label><PasswordInput id="confirm" name="confirm" required /></div>
+
             <Button type="submit" disabled={busy} className="mt-2">Create account</Button>
           </form>
         ) : (
           <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); handleLogin(new FormData(e.currentTarget)); }}>
             <div><Label htmlFor="email">Email</Label><Input id="email" name="email" type="email" required /></div>
-            <div><Label htmlFor="password">Password</Label><Input id="password" name="password" type="password" required /></div>
+            <div><Label htmlFor="password">Password</Label><PasswordInput id="password" name="password" required /></div>
             <div className="flex justify-end">
               <button type="button" onClick={handleForgot} className="text-xs text-muted-foreground hover:text-foreground">
                 Forgot password?
@@ -212,6 +215,7 @@ function AuthPage() {
             </div>
             <Button type="submit" disabled={busy}>Sign in</Button>
           </form>
+
         )}
 
         <p className="mt-6 text-center text-sm text-muted-foreground">
