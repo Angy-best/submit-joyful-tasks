@@ -1,0 +1,100 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+export const listInbox = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("user_messages")
+      .select("id, subject, body, cta_label, cta_href, read_at, created_at")
+      .eq("user_id", context.userId)
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });
+
+export const unreadCount = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { count, error } = await context.supabase
+      .from("user_messages")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", context.userId)
+      .is("read_at", null);
+    if (error) throw new Error(error.message);
+    return count ?? 0;
+  });
+
+export const markInboxRead = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { ids?: string[] }) => input)
+  .handler(async ({ data, context }) => {
+    let query = context.supabase
+      .from("user_messages")
+      .update({ read_at: new Date().toISOString() })
+      .eq("user_id", context.userId)
+      .is("read_at", null);
+    if (data.ids && data.ids.length > 0) query = query.in("id", data.ids);
+    const { error } = await query;
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const broadcastMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: {
+    subject?: string;
+    body: string;
+    cta_label?: string;
+    cta_href?: string;
+    target: "all" | "specific";
+    user_ids?: string[];
+  }) => input)
+  .handler(async ({ data, context }) => {
+    const { data: isAdmin } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (!isAdmin) throw new Error("Forbidden");
+    if (!data.body || data.body.trim().length < 1) throw new Error("Message body required");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    let recipients: string[] = [];
+    if (data.target === "all") {
+      const { data: rows, error } = await supabaseAdmin.from("profiles").select("id");
+      if (error) throw new Error(error.message);
+      recipients = (rows ?? []).map((r: any) => r.id);
+    } else {
+      recipients = (data.user_ids ?? []).filter(Boolean);
+    }
+    if (recipients.length === 0) throw new Error("No recipients selected");
+
+    const payload = recipients.map((uid) => ({
+      user_id: uid,
+      sender_id: context.userId,
+      subject: data.subject?.trim() || null,
+      body: data.body.trim(),
+      cta_label: data.cta_label?.trim() || null,
+      cta_href: data.cta_href?.trim() || null,
+    }));
+    const { error: insErr } = await supabaseAdmin.from("user_messages").insert(payload);
+    if (insErr) throw new Error(insErr.message);
+    return { sent: recipients.length };
+  });
+
+export const listUsersForBroadcast = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: isAdmin } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (!isAdmin) throw new Error("Forbidden");
+    const { data, error } = await context.supabase
+      .from("profiles")
+      .select("id, user_code, first_name, last_name, email")
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });

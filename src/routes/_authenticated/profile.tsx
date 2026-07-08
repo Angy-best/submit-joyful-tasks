@@ -112,9 +112,7 @@ function ProfilePage() {
       {/* Personal details */}
       <Card className="mt-6 p-6">
         <h2 className="font-display text-xl">Personal details</h2>
-        <p className="text-sm text-muted-foreground">
-          These details are locked after you first save them and cannot be changed.
-        </p>
+
         <form className="mt-4 grid gap-4" onSubmit={save}>
           <div className="grid gap-4 md:grid-cols-2">
             <div>

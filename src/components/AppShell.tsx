@@ -6,6 +6,9 @@ import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { Logo, LogoMark } from "@/components/Logo";
 import { AppPreferences } from "@/components/AppPreferences";
+import { useServerFn } from "@tanstack/react-start";
+import { unreadCount } from "@/lib/messages.functions";
+
 
 export function useProfile() {
   return useQuery({
@@ -44,6 +47,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const fetchUnread = useServerFn(unreadCount);
+  const { data: unread = 0 } = useQuery({
+    queryKey: ["inbox-unread"],
+    queryFn: () => fetchUnread(),
+    enabled: !!profile?.id,
+    refetchInterval: 30000,
+  });
 
   async function signOut() {
     await qc.cancelQueries();
@@ -67,6 +77,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <nav className="flex-1 space-y-1 p-3">
           {NAV.map(({ to, label, icon: Icon }) => {
             const active = pathname === to || pathname.startsWith(to + "/");
+            const showBadge = to === "/messages" && unread > 0;
             return (
               <Link key={to} to={to} onClick={() => setOpen(false)}
                 className={cn(
@@ -75,7 +86,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     ? "bg-sidebar-accent text-sidebar-accent-foreground"
                     : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
                 )}>
-                <Icon className={cn("h-5 w-5", active && "text-primary")} /> {label}
+                <Icon className={cn("h-5 w-5", active && "text-primary")} />
+                <span className="flex-1">{label}</span>
+                {showBadge && (
+                  <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1.5 py-0.5 text-xs font-semibold text-white">
+                    {unread > 99 ? "99+" : unread}
+                  </span>
+                )}
               </Link>
             );
           })}
@@ -104,13 +121,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <LogoMark className="h-6 w-6" />
             <span className="font-bold">Submit Tasks</span>
           </div>
-          <Bell className="h-6 w-6" />
+          <Link to="/messages" aria-label="Messages" className="relative">
+            <Bell className="h-6 w-6" />
+            {unread > 0 && (
+              <span className="absolute -right-2 -top-2 inline-flex min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1 py-0.5 text-[10px] font-semibold text-white">
+                {unread > 99 ? "99+" : unread}
+              </span>
+            )}
+          </Link>
         </header>
         {/* Desktop top bar */}
         <header className="hidden lg:flex items-center justify-end gap-4 border-b border-border bg-card px-8 py-4">
-          <button className="relative rounded-full p-2 hover:bg-secondary" aria-label="Notifications">
+          <Link to="/messages" className="relative rounded-full p-2 hover:bg-secondary" aria-label="Notifications">
             <Bell className="h-5 w-5 text-foreground/70" />
-          </button>
+            {unread > 0 && (
+              <span className="absolute -right-1 -top-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1 py-0.5 text-[10px] font-semibold text-white">
+                {unread > 99 ? "99+" : unread}
+              </span>
+            )}
+          </Link>
           <div className="flex items-center gap-3">
             <div className="grid h-9 w-9 place-items-center rounded-full bg-primary text-primary-foreground text-sm font-semibold">{initials}</div>
             <div className="text-sm">
@@ -126,3 +155,4 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     </div>
   );
 }
+
