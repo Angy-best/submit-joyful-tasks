@@ -24,7 +24,7 @@ function WalletPage() {
   const { data: profile } = useProfile();
   const qc = useQueryClient();
   const add = useServerFn(addFunds);
-  const [amount, setAmount] = useState<number>(50);
+  const [amount, setAmount] = useState<string>("");
   const [method, setMethod] = useState<string>("PayPal");
   const [busy, setBusy] = useState(false);
 
