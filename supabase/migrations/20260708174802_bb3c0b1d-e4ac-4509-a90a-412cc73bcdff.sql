@@ -1,0 +1,1 @@
+CREATE POLICY "Users insert own wallet transactions" ON public.wallet_transactions FOR INSERT TO authenticated WITH CHECK (user_id = auth.uid());
