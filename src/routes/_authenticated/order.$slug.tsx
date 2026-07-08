@@ -416,21 +416,30 @@ function FieldInput(props: {
   // Upload fields
   const mine = props.attachments.map((a, i) => ({ a, i })).filter(({ a }) => a.field === f);
   const showDuration = props.model === "per_minute" && (f === "audio_upload" || f === "video_upload");
+  const isPdfPagesUpload = props.usesUploadedPages && f === "document_upload";
+  const accept = isPdfPagesUpload ? ".pdf,application/pdf" : (UPLOAD_ACCEPT[f] ?? "");
   return (
     <div>
       <Label>{label}</Label>
       <input
         type="file"
-        accept={UPLOAD_ACCEPT[f] ?? ""}
+        accept={accept}
         onChange={(e) => { const file = e.target.files?.[0]; if (file) props.onUpload(f, file); e.currentTarget.value = ""; }}
         className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium"
       />
+      {isPdfPagesUpload && (
+        <p className="mt-1 text-xs text-muted-foreground">Upload a PDF. Price is calculated from its detected page count.</p>
+      )}
       {props.uploading && <p className="mt-1 text-xs text-muted-foreground">Uploading…</p>}
       {showDuration && props.detectedMinutes > 0 && (
         <p className="mt-1 text-xs text-muted-foreground">Detected duration: {props.detectedMinutes} minute{props.detectedMinutes === 1 ? "" : "s"}, used to calculate price.</p>
       )}
+      {isPdfPagesUpload && props.detectedPages > 0 && (
+        <p className="mt-1 text-xs text-muted-foreground">Detected pages: {props.detectedPages}, used to calculate price.</p>
+      )}
       {mine.length > 0 && (
         <ul className="mt-2 space-y-1">
+
           {mine.map(({ a, i }) => (
             <li key={a.path} className="flex items-center justify-between rounded border border-border bg-secondary/50 px-2 py-1 text-xs">
               <span className="truncate">{a.name} <span className="text-muted-foreground">· {(a.size / 1024).toFixed(0)} KB{a.durationMinutes ? ` · ${a.durationMinutes} min` : ""}</span></span>
