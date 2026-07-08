@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, CheckCircle2, Clock, Wallet, Sparkles } from "lucide-react";
+import { Logo } from "@/components/Logo";
+
 
 export const Route = createFileRoute("/")({
   component: Landing,
