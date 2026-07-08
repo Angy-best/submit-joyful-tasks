@@ -99,7 +99,6 @@ function WalletPage() {
               <div>
                 <Label>Payment method</Label>
                 <div className="mt-1 grid grid-cols-2 gap-2">
-                  {METHODS.map(m => (
                     <button key={m} type="button" onClick={() => setMethod(m)}
                       className={`rounded-md border px-3 py-2 text-sm ${method === m ? "border-accent bg-accent/10" : "border-border hover:bg-secondary"}`}>
                       {m}
