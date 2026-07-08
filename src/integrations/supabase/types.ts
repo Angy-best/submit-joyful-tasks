@@ -334,6 +334,42 @@ export type Database = {
         }
         Relationships: []
       }
+      user_messages: {
+        Row: {
+          body: string
+          created_at: string
+          cta_href: string | null
+          cta_label: string | null
+          id: string
+          read_at: string | null
+          sender_id: string | null
+          subject: string | null
+          user_id: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          cta_href?: string | null
+          cta_label?: string | null
+          id?: string
+          read_at?: string | null
+          sender_id?: string | null
+          subject?: string | null
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          cta_href?: string | null
+          cta_label?: string | null
+          id?: string
+          read_at?: string | null
+          sender_id?: string | null
+          subject?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
