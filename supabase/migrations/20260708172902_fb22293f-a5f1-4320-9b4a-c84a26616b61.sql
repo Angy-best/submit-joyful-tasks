@@ -1,0 +1,1 @@
+CREATE POLICY "Users insert own support tickets" ON public.support_tickets FOR INSERT TO authenticated WITH CHECK (user_id = auth.uid());
