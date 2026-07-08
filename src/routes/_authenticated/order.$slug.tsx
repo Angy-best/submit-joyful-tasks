@@ -323,6 +323,7 @@ function OrderPage() {
               attachments={attachments}
               onUpload={upload}
               onRemove={removeAttachment}
+              onReplace={replaceAttachment}
               uploading={uploading === f}
             />
           ))}
