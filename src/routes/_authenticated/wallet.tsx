@@ -96,7 +96,7 @@ function WalletPage() {
             <div className="mt-4 space-y-3">
               <div>
                 <Label htmlFor="amt">Amount (USD)</Label>
-                <Input id="amt" type="number" min={1} value={amount} onChange={(e) => setAmount(Number(e.target.value))} />
+                <Input id="amt" type="number" min={1} placeholder="Enter amount" value={amount} onChange={(e) => setAmount(e.target.value)} />
               </div>
               <div>
                 <Label>Payment method</Label>
