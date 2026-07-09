@@ -103,16 +103,25 @@ export function PopupAdRenderer() {
               <div>
                 <p className="text-sm font-medium mb-2">{recommendQ}</p>
                 <div className="flex flex-wrap gap-1">
-                  {RECOMMEND_OPTIONS.map((r) => (
+                  {[...RECOMMEND_OPTIONS, "Other"].map((r) => (
                     <button key={r} type="button" onClick={() => setRecommend(r)}
                       className={cn("rounded-full border px-3 py-1 text-xs", recommend === r ? "border-primary bg-primary text-primary-foreground" : "border-border")}>
                       {r}
                     </button>
                   ))}
                 </div>
+                {recommend === "Other" && (
+                  <Textarea
+                    className="mt-2"
+                    rows={2}
+                    value={recommendOther}
+                    onChange={(e) => setRecommendOther(e.target.value)}
+                    placeholder="Tell us your answer"
+                  />
+                )}
                 <div className="mt-4 flex justify-between">
                   <Button size="sm" variant="outline" onClick={() => setStep(1)}>Back</Button>
-                  <Button size="sm" disabled={!recommend} onClick={() => setStep(3)}>Next</Button>
+                  <Button size="sm" disabled={!recommend || (recommend === "Other" && !recommendOther.trim())} onClick={() => setStep(3)}>Next</Button>
                 </div>
               </div>
             )}
