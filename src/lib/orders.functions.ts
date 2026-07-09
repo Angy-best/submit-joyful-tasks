@@ -219,7 +219,12 @@ export const sendMessage = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => SendMessageInput.parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" as any });
+    const { data: isAdmin } = await supabase
+      .from("user_roles")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("role", "admin" as any)
+      .maybeSingle();
     const { error } = await supabase.from("messages").insert({
       order_id: data.orderId, sender_id: userId, body: data.body, is_admin: !!isAdmin,
     });

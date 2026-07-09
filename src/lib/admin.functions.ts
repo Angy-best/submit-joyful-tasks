@@ -3,7 +3,12 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 async function assertAdmin(supabase: any, userId: string) {
-  const { data } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" as any });
+  const { data } = await supabase
+    .from("user_roles")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("role", "admin" as any)
+    .maybeSingle();
   if (!data) throw new Error("Forbidden");
 }
 
@@ -32,7 +37,12 @@ async function assertGate(supabase: any, userId: string) {
 export const adminGateStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" as any });
+    const { data: isAdmin } = await context.supabase
+      .from("user_roles")
+      .select("id")
+      .eq("user_id", context.userId)
+      .eq("role", "admin" as any)
+      .maybeSingle();
     if (!isAdmin) return { admin: false, unlocked: false, role: null as null };
     const { data } = await context.supabase
       .from("admin_gate_sessions")
@@ -54,7 +64,12 @@ export const adminGateLogin = createServerFn({ method: "POST" })
     });
     if (ok !== true) throw new Error("Invalid admin credentials");
 
-    const { data: isAdmin } = await supabaseAdmin.rpc("has_role", { _user_id: context.userId, _role: "admin" as any });
+    const { data: isAdmin } = await supabaseAdmin
+      .from("user_roles")
+      .select("id")
+      .eq("user_id", context.userId)
+      .eq("role", "admin" as any)
+      .maybeSingle();
     if (!isAdmin) {
       const { error: roleErr } = await supabaseAdmin
         .from("user_roles")
@@ -511,6 +526,11 @@ export const adminDeleteCategory = createServerFn({ method: "POST" })
 export const getMyAdminRole = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" as any });
+    const { data: isAdmin } = await context.supabase
+      .from("user_roles")
+      .select("id")
+      .eq("user_id", context.userId)
+      .eq("role", "admin" as any)
+      .maybeSingle();
     return { role: isAdmin ? "admin" as const : null };
   });

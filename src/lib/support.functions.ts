@@ -98,7 +98,12 @@ export const replyToTicket = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     // Determine if caller is admin.
-    const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" as any });
+    const { data: isAdmin } = await supabase
+      .from("user_roles")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("role", "admin" as any)
+      .maybeSingle();
     const fromAdmin = !!isAdmin;
 
     // Fetch ticket to authorize + get subject for email.
@@ -135,7 +140,12 @@ export const adminListTickets = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
-    const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" as any });
+    const { data: isAdmin } = await supabase
+      .from("user_roles")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("role", "admin" as any)
+      .maybeSingle();
     if (!isAdmin) throw new Error("Forbidden");
     const { data, error } = await (supabase as any)
       .from("support_tickets")
