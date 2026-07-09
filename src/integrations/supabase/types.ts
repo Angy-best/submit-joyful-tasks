@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_activity_log: {
+        Row: {
+          action: string
+          admin_user_id: string
+          created_at: string
+          details: Json | null
+          id: string
+          ip: string | null
+          target_id: string | null
+          target_type: string | null
+          user_agent: string | null
+        }
+        Insert: {
+          action: string
+          admin_user_id: string
+          created_at?: string
+          details?: Json | null
+          id?: string
+          ip?: string | null
+          target_id?: string | null
+          target_type?: string | null
+          user_agent?: string | null
+        }
+        Update: {
+          action?: string
+          admin_user_id?: string
+          created_at?: string
+          details?: Json | null
+          id?: string
+          ip?: string | null
+          target_id?: string | null
+          target_type?: string | null
+          user_agent?: string | null
+        }
+        Relationships: []
+      }
       admin_credentials: {
         Row: {
           created_at: string
@@ -207,6 +243,7 @@ export type Database = {
           id: string
           rating: number | null
           recommend: string | null
+          responses: Json | null
           user_id: string
         }
         Insert: {
@@ -217,6 +254,7 @@ export type Database = {
           id?: string
           rating?: number | null
           recommend?: string | null
+          responses?: Json | null
           user_id: string
         }
         Update: {
@@ -227,6 +265,7 @@ export type Database = {
           id?: string
           rating?: number | null
           recommend?: string | null
+          responses?: Json | null
           user_id?: string
         }
         Relationships: [
@@ -242,42 +281,51 @@ export type Database = {
       popup_ads: {
         Row: {
           active: boolean
+          audience: string
           body: string
           category: string
           created_at: string
           cta_href: string | null
           cta_label: string | null
           id: string
+          link_service_id: string | null
           position: string
           rating_prompt: boolean
+          survey_config: Json | null
           title: string | null
           trigger_when: string
           updated_at: string
         }
         Insert: {
           active?: boolean
+          audience?: string
           body: string
           category?: string
           created_at?: string
           cta_href?: string | null
           cta_label?: string | null
           id?: string
+          link_service_id?: string | null
           position?: string
           rating_prompt?: boolean
+          survey_config?: Json | null
           title?: string | null
           trigger_when?: string
           updated_at?: string
         }
         Update: {
           active?: boolean
+          audience?: string
           body?: string
           category?: string
           created_at?: string
           cta_href?: string | null
           cta_label?: string | null
           id?: string
+          link_service_id?: string | null
           position?: string
           rating_prompt?: boolean
+          survey_config?: Json | null
           title?: string | null
           trigger_when?: string
           updated_at?: string
@@ -557,6 +605,60 @@ export type Database = {
           created_at?: string
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_sessions: {
+        Row: {
+          browser: string | null
+          city: string | null
+          country: string | null
+          created_at: string
+          device_name: string | null
+          device_type: string | null
+          first_seen: string
+          id: string
+          ip: string | null
+          is_admin: boolean
+          isp: string | null
+          last_seen: string
+          terminated_at: string | null
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          browser?: string | null
+          city?: string | null
+          country?: string | null
+          created_at?: string
+          device_name?: string | null
+          device_type?: string | null
+          first_seen?: string
+          id?: string
+          ip?: string | null
+          is_admin?: boolean
+          isp?: string | null
+          last_seen?: string
+          terminated_at?: string | null
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          browser?: string | null
+          city?: string | null
+          country?: string | null
+          created_at?: string
+          device_name?: string | null
+          device_type?: string | null
+          first_seen?: string
+          id?: string
+          ip?: string | null
+          is_admin?: boolean
+          isp?: string | null
+          last_seen?: string
+          terminated_at?: string | null
+          user_agent?: string | null
           user_id?: string
         }
         Relationships: []

@@ -41,6 +41,7 @@ const TABS = [
   { to: "/admin/broadcast", label: "Messages" },
   { to: "/admin/admins", label: "Admins" },
   { to: "/admin/support", label: "Support" },
+  { to: "/admin/security", label: "Security" },
   { to: "/admin/settings", label: "Settings" },
 ];
 

@@ -8,9 +8,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { toast } from "sonner";
 import { broadcastMessage, listUsersForBroadcast } from "@/lib/messages.functions";
 import { adminListAds, adminCreateAd, adminToggleAd, adminDeleteAd } from "@/lib/popup-ads.functions";
+import { listServicesForAd } from "@/lib/security.functions";
 import { Trash2, Power } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/broadcast")({
@@ -53,9 +55,7 @@ function MessageBroadcastCard() {
     );
   });
 
-  function toggle(id: string) {
-    setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
-  }
+  function toggle(id: string) { setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id])); }
   function selectAll() { setSelected(filtered.map((u: any) => u.id)); }
   function clearAll() { setSelected([]); }
 
@@ -65,36 +65,27 @@ function MessageBroadcastCard() {
     if (target === "specific" && selected.length === 0) { toast.error("Pick at least one user"); return; }
     setBusy(true);
     try {
-      const res = await send({
-        data: {
-          target,
-          user_ids: target === "specific" ? selected : undefined,
-          subject: subject || undefined,
-          body,
-          category: category || undefined,
-          color: color || undefined,
-          cta_label: ctaLabel || undefined,
-          cta_href: ctaHref || undefined,
-        },
-      });
+      const res = await send({ data: {
+        target, user_ids: target === "specific" ? selected : undefined,
+        subject: subject || undefined, body,
+        category: category || undefined, color: color || undefined,
+        cta_label: ctaLabel || undefined, cta_href: ctaHref || undefined,
+      } });
       toast.success(`Sent to ${res.sent} user${res.sent === 1 ? "" : "s"}`);
       setSubject(""); setBody(""); setCtaLabel(""); setCtaHref(""); setCategory(""); setSelected([]);
-    } catch (err: any) {
-      toast.error(err?.message ?? "Could not send");
-    } finally { setBusy(false); }
+    } catch (err: any) { toast.error(err?.message ?? "Could not send"); }
+    finally { setBusy(false); }
   }
 
   return (
     <Card className="p-6">
       <h2 className="font-display text-2xl">Send a message</h2>
       <p className="mt-1 text-sm text-muted-foreground">Message one, several, or every user. Delivered to their Messages inbox.</p>
-
       <form className="mt-6 grid gap-5" onSubmit={submit}>
         <div className="flex gap-2">
           <Button type="button" variant={target === "all" ? "default" : "outline"} onClick={() => setTarget("all")}>All users</Button>
           <Button type="button" variant={target === "specific" ? "default" : "outline"} onClick={() => setTarget("specific")}>Specific users</Button>
         </div>
-
         {target === "specific" && (
           <div className="rounded-lg border border-border p-3">
             <div className="flex flex-wrap gap-2 items-center">
@@ -117,7 +108,6 @@ function MessageBroadcastCard() {
             <p className="mt-2 text-xs text-muted-foreground">{selected.length} selected</p>
           </div>
         )}
-
         <div className="grid gap-4 md:grid-cols-[1fr_180px]">
           <div>
             <Label>Category label (optional)</Label>
@@ -131,29 +121,13 @@ function MessageBroadcastCard() {
             </div>
           </div>
         </div>
-
-        <div>
-          <Label>Title</Label>
-          <Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Announcement" />
-        </div>
-        <div>
-          <Label>Message body</Label>
-          <Textarea rows={5} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write your message here" />
-        </div>
+        <div><Label>Title</Label><Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Announcement" /></div>
+        <div><Label>Message body</Label><Textarea rows={5} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write your message here" /></div>
         <div className="grid gap-4 md:grid-cols-2">
-          <div>
-            <Label>Button label (optional)</Label>
-            <Input value={ctaLabel} onChange={(e) => setCtaLabel(e.target.value)} placeholder="e.g. Make your first order" />
-          </div>
-          <div>
-            <Label>Button link (optional)</Label>
-            <Input value={ctaHref} onChange={(e) => setCtaHref(e.target.value)} placeholder="/services" />
-          </div>
+          <div><Label>Button label (optional)</Label><Input value={ctaLabel} onChange={(e) => setCtaLabel(e.target.value)} placeholder="e.g. Make your first order" /></div>
+          <div><Label>Button link (optional)</Label><Input value={ctaHref} onChange={(e) => setCtaHref(e.target.value)} placeholder="/services" /></div>
         </div>
-
-        <div className="flex justify-end">
-          <Button type="submit" disabled={busy}>{busy ? "Sending…" : "Send message"}</Button>
-        </div>
+        <div className="flex justify-end"><Button type="submit" disabled={busy}>{busy ? "Sending…" : "Send message"}</Button></div>
       </form>
     </Card>
   );
@@ -165,8 +139,10 @@ function PopupAdsCard() {
   const createAd = useServerFn(adminCreateAd);
   const toggle = useServerFn(adminToggleAd);
   const del = useServerFn(adminDeleteAd);
+  const listSvc = useServerFn(listServicesForAd);
 
   const { data: ads } = useQuery({ queryKey: ["popup-ads-admin"], queryFn: () => listAds() });
+  const { data: services } = useQuery({ queryKey: ["ad-services"], queryFn: () => listSvc() });
 
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -175,24 +151,45 @@ function PopupAdsCard() {
   const [category, setCategory] = useState<"promo" | "external" | "review">("promo");
   const [position, setPosition] = useState<"center" | "top" | "bottom">("center");
   const [trigger_when, setTrigger] = useState<"immediate" | "after_5s" | "on_order_page">("immediate");
-  const [rating_prompt, setRating] = useState(false);
+  const [audience, setAudience] = useState<"all" | "ordered" | "non_ordered">("all");
+  const [linkServiceId, setLinkServiceId] = useState<string>("");
+  const [customUrl, setCustomUrl] = useState("");
+  const [recommendQ, setRecommendQ] = useState("How likely are you to recommend Submit Tasks to others?");
+  const [satisfactionQ, setSatisfactionQ] = useState("How satisfied are you with your overall experience?");
   const [busy, setBusy] = useState(false);
+
+  const serviceOptions = ((services ?? []) as any[]).map((s) => ({
+    value: s.id, label: s.name, keywords: `${s.slug} ${s.name}`,
+  }));
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!body.trim()) { toast.error("Message body is required"); return; }
+    let href: string | null = cta_href || null;
+    let svc: string | null = null;
+    if (category === "promo") {
+      if (customUrl) href = customUrl;
+      else if (linkServiceId) {
+        const svcRow = (services ?? []).find((x: any) => x.id === linkServiceId) as any;
+        if (svcRow) { href = `/order/${svcRow.slug}`; svc = linkServiceId; }
+      }
+    }
     setBusy(true);
     try {
       await createAd({ data: {
         title: title || null, body,
-        cta_label: cta_label || null, cta_href: cta_href || null,
+        cta_label: category === "review" ? null : (cta_label || null),
+        cta_href: category === "review" ? null : href,
         category, position, trigger_when,
-        rating_prompt: category === "review" ? rating_prompt : false,
+        rating_prompt: category === "review",
         active: true,
+        audience,
+        link_service_id: svc,
+        survey_config: category === "review" ? { recommend_question: recommendQ, satisfaction_question: satisfactionQ } : null,
       } });
       toast.success("Pop-up advert created");
-      setTitle(""); setBody(""); setCtaLabel(""); setCtaHref("");
-      setCategory("promo"); setPosition("center"); setTrigger("immediate"); setRating(false);
+      setTitle(""); setBody(""); setCtaLabel(""); setCtaHref(""); setCustomUrl(""); setLinkServiceId("");
+      setCategory("promo"); setPosition("center"); setTrigger("immediate"); setAudience("all");
       qc.invalidateQueries({ queryKey: ["popup-ads-admin"] });
     } catch (e: any) { toast.error(e?.message ?? "Failed"); }
     finally { setBusy(false); }
@@ -201,21 +198,16 @@ function PopupAdsCard() {
   return (
     <Card className="p-6">
       <h2 className="font-display text-2xl">Pop-up advert</h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Show a modal to every user. Each user can dismiss with X and won't see it again.
-      </p>
-
+      <p className="mt-1 text-sm text-muted-foreground">Show a modal to users. Each user can dismiss with X and won't see it again.</p>
       <form className="mt-6 grid gap-4" onSubmit={submit}>
         <div>
-          <Label>Message body *</Label>
-          <Textarea rows={4} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Message shown to users" required />
+          <Label>{category === "review" ? "Prompt for star rating" : "Message body *"}</Label>
+          <Textarea rows={category === "review" ? 2 : 4} value={body} onChange={(e) => setBody(e.target.value)}
+            placeholder={category === "review" ? "e.g. Rate your experience" : "Message shown to users"} required />
         </div>
-        <div>
-          <Label>Title (optional)</Label>
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Optional title" />
-        </div>
+        <div><Label>Title (optional)</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Optional title" /></div>
 
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2">
           <div>
             <Label>Category</Label>
             <select className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={category} onChange={(e) => setCategory(e.target.value as any)}>
@@ -225,11 +217,20 @@ function PopupAdsCard() {
             </select>
           </div>
           <div>
+            <Label>Audience</Label>
+            <select className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={audience} onChange={(e) => setAudience(e.target.value as any)}>
+              <option value="all">All users</option>
+              <option value="ordered">Users who have ordered</option>
+              <option value="non_ordered">Users who haven't ordered</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <div>
             <Label>Position</Label>
             <select className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={position} onChange={(e) => setPosition(e.target.value as any)}>
-              <option value="center">Center</option>
-              <option value="top">Top</option>
-              <option value="bottom">Bottom</option>
+              <option value="center">Center</option><option value="top">Top</option><option value="bottom">Bottom</option>
             </select>
           </div>
           <div>
@@ -242,29 +243,53 @@ function PopupAdsCard() {
           </div>
         </div>
 
-        {category !== "review" && (
-          <div className="grid gap-4 md:grid-cols-2">
+        {category === "promo" && (
+          <div className="grid gap-3 rounded-lg border border-border p-3">
             <div>
-              <Label>CTA button label (optional)</Label>
-              <Input value={cta_label} onChange={(e) => setCtaLabel(e.target.value)} placeholder="e.g. Order now" />
+              <Label>Link to a task (searchable)</Label>
+              <SearchableSelect
+                options={serviceOptions}
+                value={linkServiceId}
+                onChange={setLinkServiceId}
+                placeholder="Pick any task from Order Now…"
+              />
             </div>
             <div>
-              <Label>CTA link (optional)</Label>
-              <Input value={cta_href} onChange={(e) => setCtaHref(e.target.value)} placeholder="/services or https://…" />
+              <Label>Or custom URL (overrides task)</Label>
+              <Input value={customUrl} onChange={(e) => setCustomUrl(e.target.value)} placeholder="https://…" />
+            </div>
+            <div>
+              <Label>Button label</Label>
+              <Input value={cta_label} onChange={(e) => setCtaLabel(e.target.value)} placeholder="e.g. Order now" />
             </div>
           </div>
         )}
 
-        {category === "review" && (
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={rating_prompt} onCheckedChange={(v) => setRating(!!v)} />
-            Ask for star rating, recommend likelihood, and optional feedback.
-          </label>
+        {category === "external" && (
+          <div className="grid gap-4 md:grid-cols-2">
+            <div><Label>CTA label</Label><Input value={cta_label} onChange={(e) => setCtaLabel(e.target.value)} placeholder="Buy now" /></div>
+            <div><Label>CTA link (external URL)</Label><Input value={cta_href} onChange={(e) => setCtaHref(e.target.value)} placeholder="https://…" /></div>
+          </div>
         )}
 
-        <div className="flex justify-end">
-          <Button type="submit" disabled={busy}>{busy ? "Publishing…" : "Publish pop-up"}</Button>
-        </div>
+        {category === "review" && (
+          <div className="grid gap-3 rounded-lg border border-border p-3">
+            <p className="text-sm font-medium">Survey questions</p>
+            <div>
+              <Label>Recommend question</Label>
+              <Input value={recommendQ} onChange={(e) => setRecommendQ(e.target.value)} />
+              <p className="text-xs text-muted-foreground mt-1">Users pick from: Very Unlikely, Unlikely, Neutral, Likely, Very Likely.</p>
+            </div>
+            <div>
+              <Label>Satisfaction question</Label>
+              <Input value={satisfactionQ} onChange={(e) => setSatisfactionQ(e.target.value)} />
+              <p className="text-xs text-muted-foreground mt-1">Users pick from: Very Dissatisfied, Dissatisfied, Neutral, Satisfied, Very Satisfied.</p>
+            </div>
+            <p className="text-xs text-muted-foreground">Feedback is delivered as a support ticket in the Support tab.</p>
+          </div>
+        )}
+
+        <div className="flex justify-end"><Button type="submit" disabled={busy}>{busy ? "Publishing…" : "Publish pop-up"}</Button></div>
       </form>
 
       <div className="mt-8">
@@ -277,6 +302,7 @@ function PopupAdsCard() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-full bg-secondary px-2 py-0.5 text-xs">{a.category}</span>
                   <span className="rounded-full bg-secondary px-2 py-0.5 text-xs">{a.position}</span>
+                  <span className="rounded-full bg-secondary px-2 py-0.5 text-xs">{a.audience ?? "all"}</span>
                   <span className={`rounded-full px-2 py-0.5 text-xs ${a.active ? "bg-green-500/10 text-green-700 dark:text-green-400" : "bg-secondary text-muted-foreground"}`}>
                     {a.active ? "Active" : "Off"}
                   </span>
