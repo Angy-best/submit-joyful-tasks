@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Trash2, Pencil, Eye, EyeOff, LogIn, Copy } from "lucide-react";
+import { Trash2, Pencil, Eye, EyeOff, LogIn } from "lucide-react";
 import { PasswordInput } from "@/components/PasswordInput";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "@tanstack/react-router";
@@ -72,8 +72,8 @@ function AdminAdminsPage() {
   const [busyJr, setBusyJr] = useState(false);
   const [confirmDelJr, setConfirmDelJr] = useState<Row | null>(null);
   const [editJr, setEditJr] = useState<Row | null>(null);
-  const [previewJr, setPreviewJr] = useState<Row | null>(null);
   const [signInAs, setSignInAs] = useState<Row | null>(null);
+  const [signingInId, setSigningInId] = useState<string | null>(null);
   const navigate = useNavigate();
 
   
@@ -114,6 +114,26 @@ function AdminAdminsPage() {
     if (!confirmDelJr) return;
     try { await delJr({ data: { userId: confirmDelJr.id } }); toast.success("Junior admin removed"); setConfirmDelJr(null); qc.invalidateQueries({ queryKey: ["admin-juniors"] }); }
     catch (err: any) { toast.error(err?.message ?? "Failed"); }
+  }
+
+  async function signInJunior(jr: Row) {
+    if (!jr.password_plain) { toast.error("Password is not stored for this junior admin. Edit and save a password first."); return; }
+    setSigningInId(jr.id);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: `${jr.username.toLowerCase()}@junior.local`,
+        password: jr.password_plain,
+      });
+      if (error) { toast.error(error.message); return; }
+      await qc.cancelQueries();
+      qc.clear();
+      setSignInAs(null);
+      navigate({ to: "/admin/orders", replace: true });
+    } catch (err: any) {
+      toast.error(err?.message ?? "Failed to sign in");
+    } finally {
+      setSigningInId(null);
+    }
   }
 
   return (
@@ -182,8 +202,8 @@ function AdminAdminsPage() {
                 <CredentialCell username={j.username} password={j.password_plain} />
               </div>
               <div className="flex flex-col sm:flex-row gap-2 shrink-0">
-                <Button variant="outline" size="sm" onClick={() => setPreviewJr(j)} title="Preview junior admin view">
-                  <Eye className="h-4 w-4 mr-1" /> View
+                <Button variant="default" size="sm" onClick={() => setSignInAs(j)} disabled={!j.password_plain || signingInId === j.id}>
+                  <LogIn className="h-4 w-4 mr-1" /> Sign in
                 </Button>
                 <Button variant="outline" size="sm" onClick={() => setEditJr(j)}>
                   <Pencil className="h-4 w-4 mr-1" /> Edit
@@ -251,39 +271,6 @@ function AdminAdminsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Preview junior admin: show credentials + option to sign in as them */}
-      <Dialog open={!!previewJr} onOpenChange={(o) => !o && setPreviewJr(null)}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>View as junior admin</DialogTitle>
-            <DialogDescription>
-              Sign in with these credentials in a private/incognito window to see exactly what
-              <span className="font-mono"> {previewJr?.username}</span> sees, or use "Sign in as this junior" below
-              (this will sign you out of the admin account).
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div className="rounded-md border bg-muted/40 p-3 space-y-2 text-sm">
-              <CredRow label="Email" value={`${previewJr?.username ?? ""}@junior.local`} />
-              <CredRow label="Password" value={previewJr?.password_plain ?? ""} />
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Junior admins can access the Orders panel (open, message, upload, submit, mark complete)
-              and their Notifications for orders. Prices, user emails, phone numbers, and country are not shown to them.
-            </p>
-          </div>
-          <DialogFooter className="gap-2 sm:gap-2">
-            <Button variant="outline" onClick={() => setPreviewJr(null)}>Close</Button>
-            <Button
-              onClick={() => { setSignInAs(previewJr); setPreviewJr(null); }}
-              disabled={!previewJr?.password_plain}
-            >
-              <LogIn className="h-4 w-4 mr-1" /> Sign in as this junior
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       <AlertDialog open={!!signInAs} onOpenChange={(o) => !o && setSignInAs(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -299,46 +286,15 @@ function AdminAdminsPage() {
               onClick={async (e) => {
                 e.preventDefault();
                 const jr = signInAs;
-                if (!jr || !jr.password_plain) return;
-                try {
-                  await supabase.auth.signOut();
-                  const { error } = await supabase.auth.signInWithPassword({
-                    email: `${jr.username}@junior.local`,
-                    password: jr.password_plain,
-                  });
-                  if (error) { toast.error(error.message); return; }
-                  setSignInAs(null);
-                  navigate({ to: "/admin/orders" });
-                } catch (err: any) {
-                  toast.error(err?.message ?? "Failed to sign in");
-                }
+                if (jr) await signInJunior(jr);
               }}
+              disabled={!!signingInId}
             >
               Yes, sign in
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
-  );
-}
-
-function CredRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <div className="min-w-0">
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="font-mono text-sm truncate">{value || <em className="text-muted-foreground">not stored</em>}</p>
-      </div>
-      {value && (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => { navigator.clipboard.writeText(value); toast.success(`${label} copied`); }}
-        >
-          <Copy className="h-4 w-4" />
-        </Button>
-      )}
     </div>
   );
 }
@@ -358,7 +314,7 @@ function EditDialog({
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (open && row) { setUsername(row.username); setPassword(""); }
+    if (open && row) { setUsername(row.username); setPassword(row.password_plain ?? ""); }
   }, [open, row?.id]);
 
   async function save() {
@@ -380,8 +336,7 @@ function EditDialog({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
-            Current username: <span className="font-mono">{row?.username}</span>
-            {row?.password_plain != null && <> · Current password: <span className="font-mono">{row.password_plain}</span></>}
+            Current username and password are shown below. Change either one, then save.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">
@@ -391,8 +346,8 @@ function EditDialog({
             {usernameHint && <p className="text-xs text-muted-foreground mt-1">{usernameHint}</p>}
           </div>
           <div>
-            <Label>New password <span className="text-muted-foreground font-normal">(leave blank to keep current)</span></Label>
-            <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
+            <Label>Password</Label>
+            <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter password" />
           </div>
         </div>
         <DialogFooter>
