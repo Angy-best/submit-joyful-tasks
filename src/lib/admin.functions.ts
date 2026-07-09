@@ -406,8 +406,8 @@ export const adminListNotifications = createServerFn({ method: "GET" })
     ]);
     const notifications: any[] = [];
     for (const o of ordersR.data ?? []) {
-      if (o.status === "ordered") notifications.push({ key: `order-new-${o.id}`, kind: "new_order", title: `New order · ${o.order_code}`, body: o.service_name, at: o.created_at, href: `/admin/orders/${o.id}` });
-      if (o.status === "revision_requested") notifications.push({ key: `order-rev-${o.id}-${o.updated_at}`, kind: "revision", title: `Revision requested · ${o.order_code}`, body: o.service_name, at: o.updated_at, href: `/admin/orders/${o.id}` });
+      notifications.push({ key: `order-new-${o.id}`, kind: "new_order", title: `New order · ${o.order_code}`, body: o.service_name, at: o.created_at, href: `/admin/orders/${o.id}`, status: o.status });
+      if (o.status === "revision_requested") notifications.push({ key: `order-rev-${o.id}-${o.updated_at}`, kind: "revision", title: `Revision requested · ${o.order_code}`, body: o.service_name, at: o.updated_at, href: `/admin/orders/${o.id}`, status: o.status });
     }
     for (const t of ticketsR.data ?? []) notifications.push({ key: `ticket-${t.id}`, kind: "support", title: `Support: ${t.subject}`, body: t.body?.slice(0, 140) ?? "", at: t.updated_at ?? t.created_at, href: `/admin/support` });
     for (const r of repliesR.data ?? []) notifications.push({ key: `reply-${r.id}`, kind: "bug_report", title: "Ticket reply from user", body: r.body?.slice(0, 140) ?? "", at: r.created_at, href: `/admin/support` });
