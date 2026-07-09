@@ -1,6 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { createClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+async function verifyPassword(email: string, password: string) {
+  const url = process.env.SUPABASE_URL!;
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY!;
+  const c = createClient(url, key, { auth: { storage: undefined, persistSession: false, autoRefreshToken: false } });
+  const { data, error } = await c.auth.signInWithPassword({ email, password });
+  if (error || !data?.user) throw new Error("Incorrect password");
+}
+
 
 const UpdateProfileInput = z.object({
   first_name: z.string().trim().max(100).nullable().optional(),
