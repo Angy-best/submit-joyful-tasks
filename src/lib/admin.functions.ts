@@ -379,7 +379,12 @@ export const adminUpsertService = createServerFn({ method: "POST" })
       const { error } = await context.supabase.from("services").update(data).eq("id", data.id);
       if (error) throw new Error(error.message);
     } else {
-      const { error } = await context.supabase.from("services").insert(data);
+      // Place new tasks at the BOTTOM of their category by using max(sort_order)+1
+      const { data: maxRow } = await context.supabase
+        .from("services").select("sort_order").eq("category", data.category)
+        .order("sort_order", { ascending: false }).limit(1).maybeSingle();
+      const nextSort = ((maxRow as any)?.sort_order ?? 0) + 1;
+      const { error } = await context.supabase.from("services").insert({ ...data, sort_order: nextSort });
       if (error) throw new Error(error.message);
     }
     return { ok: true };
