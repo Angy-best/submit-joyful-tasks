@@ -120,6 +120,7 @@ function AdminOrderDetail() {
   if (!data) return <p className="text-sm text-muted-foreground">Loading…</p>;
   const o = data.order;
   const p = data.profile;
+  const isJunior = (data as any).role === "junior_admin";
   const attachments: any[] = Array.isArray(o.attachments) ? o.attachments : [];
   const model = o.pricing_model as PricingModel;
 
@@ -152,7 +153,7 @@ function AdminOrderDetail() {
           <select value={STATUSES.includes(o.status as any) ? o.status : "ordered"} onChange={(e) => setStatus(e.target.value)} className="rounded-md border border-border bg-background px-2 py-1 text-sm">
             {STATUSES.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}
           </select>
-          {(o.status as string) !== "rejected" && (
+          {(o.status as string) !== "rejected" && !isJunior && (
             <Button variant="destructive" size="sm" onClick={() => setRejectConfirmOpen(true)}>
               <XCircle className="h-4 w-4 mr-1" /> Reject order
             </Button>
@@ -203,7 +204,7 @@ function AdminOrderDetail() {
             <p className="text-xs uppercase tracking-wide text-muted-foreground">Customer</p>
             {p ? (
               <Link to="/admin/users/$id" params={{ id: p.id }} className="font-medium hover:underline">
-                {p.first_name} {p.last_name} <span className="text-xs text-muted-foreground">· {p.email} · {p.user_code}</span>
+                {p.first_name} {p.last_name} <span className="text-xs text-muted-foreground">· {(p as any).email ?? "—"} · {p.user_code}</span>
               </Link>
             ) : <p className="text-sm text-muted-foreground">—</p>}
           </Card>
@@ -299,9 +300,9 @@ function AdminOrderDetail() {
 
         <aside className="space-y-3">
           <Card className="p-5 space-y-2 text-sm">
-            <Row k="Price" v={formatUsd(Number(o.price))} />
-            <Row k="Pricing" v={`${formatUsd(Number(o.unit_price))} ${PRICING_LABEL[model]}`} />
-            {model !== "per_project" && <Row k="Quantity" v={Number(o.quantity).toLocaleString()} />}
+            {!isJunior && <Row k="Price" v={formatUsd(Number(o.price))} />}
+            {!isJunior && <Row k="Pricing" v={`${formatUsd(Number(o.unit_price))} ${PRICING_LABEL[model]}`} />}
+            {!isJunior && model !== "per_project" && <Row k="Quantity" v={Number(o.quantity).toLocaleString()} />}
             <Row k="Delivery" v={`${o.delivery_days} days`} />
             <Row k="Expected" v={formatLongDate(new Date(o.expected_delivery))} />
             <Row k="Placed" v={new Date(o.created_at).toLocaleString()} />

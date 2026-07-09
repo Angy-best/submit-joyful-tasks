@@ -7,6 +7,22 @@ async function assertAdmin(supabase: any, userId: string) {
   if (!data) throw new Error("Forbidden");
 }
 
+async function getCallerAdminRole(supabase: any, userId: string): Promise<"admin" | "junior_admin" | null> {
+  const [{ data: isAdmin }, { data: isJunior }] = await Promise.all([
+    supabase.rpc("has_role", { _user_id: userId, _role: "admin" as any }),
+    supabase.rpc("has_role", { _user_id: userId, _role: "junior_admin" as any }),
+  ]);
+  if (isAdmin) return "admin";
+  if (isJunior) return "junior_admin";
+  return null;
+}
+
+async function assertAdminOrJunior(supabase: any, userId: string): Promise<"admin" | "junior_admin"> {
+  const role = await getCallerAdminRole(supabase, userId);
+  if (!role) throw new Error("Forbidden");
+  return role;
+}
+
 export async function assertActiveUser(supabase: any, userId: string) {
   const { data } = await supabase.from("profiles").select("status").eq("id", userId).maybeSingle();
   const s = (data as any)?.status ?? "active";
@@ -32,15 +48,16 @@ async function assertGate(supabase: any, userId: string) {
 export const adminGateStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
-    if (!isAdmin) return { admin: false, unlocked: false };
+    const role = await getCallerAdminRole(context.supabase, context.userId);
+    if (!role) return { admin: false, unlocked: false, role: null as null };
+    if (role === "junior_admin") return { admin: true, unlocked: true, role };
     const { data } = await context.supabase
       .from("admin_gate_sessions")
       .select("unlocked_until")
       .eq("user_id", context.userId)
       .maybeSingle();
     const unlocked = !!data && new Date(data.unlocked_until).getTime() > Date.now();
-    return { admin: true, unlocked };
+    return { admin: true, unlocked, role };
   });
 
 export const adminGateLogin = createServerFn({ method: "POST" })
@@ -132,14 +149,18 @@ export const adminDeleteAdmin = createServerFn({ method: "POST" })
 export const adminListOrders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    const role = await assertAdminOrJunior(context.supabase, context.userId);
     const { data, error } = await context.supabase
       .from("orders")
       .select("id, order_code, service_name, user_id, price, status, expected_delivery, created_at")
       .order("created_at", { ascending: false })
       .limit(500);
     if (error) throw new Error(error.message);
-    return data ?? [];
+    const rows = data ?? [];
+    if (role === "junior_admin") {
+      return rows.map((o: any) => ({ ...o, price: null }));
+    }
+    return rows;
   });
 
 export const adminListUsers = createServerFn({ method: "GET" })
@@ -206,7 +227,7 @@ export const adminUpdateOrder = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => UpdateOrderInput.parse(i))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdminOrJunior(context.supabase, context.userId);
     const patch: any = {};
     if (data.status) patch.status = data.status;
     if (data.expected_delivery) patch.expected_delivery = data.expected_delivery;
@@ -270,19 +291,24 @@ export const adminOrderDetail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ orderId: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    const role = await assertAdminOrJunior(context.supabase, context.userId);
     const { data: order } = await context.supabase.from("orders").select("*").eq("id", data.orderId).maybeSingle();
     if (!order) throw new Error("Not found");
     const { data: profile } = await context.supabase
-      .from("profiles").select("id, user_code, first_name, last_name, email").eq("id", order.user_id).maybeSingle();
-    return { order, profile };
+      .from("profiles").select("id, user_code, first_name, last_name, email, country, phone").eq("id", order.user_id).maybeSingle();
+    if (role === "junior_admin") {
+      const stripped = { ...(order as any), price: null, unit_price: null, quantity: null };
+      const strippedProfile = profile ? { id: (profile as any).id, user_code: (profile as any).user_code, first_name: (profile as any).first_name, last_name: (profile as any).last_name } : null;
+      return { order: stripped, profile: strippedProfile, role };
+    }
+    return { order, profile, role };
   });
 
 export const adminSignedUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ path: z.string().min(1) }).parse(i))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdminOrJunior(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: signed, error } = await supabaseAdmin.storage.from("order-uploads").createSignedUrl(data.path, 300, { download: true });
     if (error || !signed) throw new Error(error?.message ?? "Could not sign");
@@ -302,7 +328,7 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
     }).parse(i),
   )
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdminOrJunior(context.supabase, context.userId);
     const { data: order } = await context.supabase.from("orders").select("id, user_id, order_code, service_name, status").eq("id", data.orderId).maybeSingle();
     if (!order) throw new Error("Order not found");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -353,7 +379,12 @@ export const adminUpsertService = createServerFn({ method: "POST" })
       const { error } = await context.supabase.from("services").update(data).eq("id", data.id);
       if (error) throw new Error(error.message);
     } else {
-      const { error } = await context.supabase.from("services").insert(data);
+      // Place new tasks at the BOTTOM of their category by using max(sort_order)+1
+      const { data: maxRow } = await context.supabase
+        .from("services").select("sort_order").eq("category", data.category)
+        .order("sort_order", { ascending: false }).limit(1).maybeSingle();
+      const nextSort = ((maxRow as any)?.sort_order ?? 0) + 1;
+      const { error } = await context.supabase.from("services").insert({ ...data, sort_order: nextSort });
       if (error) throw new Error(error.message);
     }
     return { ok: true };
@@ -413,7 +444,9 @@ export const promoteSelfToAdmin = createServerFn({ method: "POST" })
 export const adminListNotifications = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    const role = await assertAdminOrJunior(context.supabase, context.userId);
+    // junior admins only see order-related notifications (no support/bug reports)
+    const skipSupport = role === "junior_admin";
     const [ordersR, ticketsR, msgsR, repliesR] = await Promise.all([
       context.supabase.from("orders").select("id,order_code,service_name,status,created_at,user_id,updated_at").order("created_at", { ascending: false }).limit(100),
       context.supabase.from("support_tickets").select("id,subject,body,status,created_at,updated_at,user_id").order("updated_at", { ascending: false }).limit(100),
@@ -425,8 +458,8 @@ export const adminListNotifications = createServerFn({ method: "GET" })
       notifications.push({ key: `order-new-${o.id}`, kind: "new_order", title: `New order · ${o.order_code}`, body: o.service_name, at: o.created_at, href: `/admin/orders/${o.id}`, status: o.status });
       if (o.status === "revision_requested") notifications.push({ key: `order-rev-${o.id}-${o.updated_at}`, kind: "revision", title: `Revision requested · ${o.order_code}`, body: o.service_name, at: o.updated_at, href: `/admin/orders/${o.id}`, status: o.status });
     }
-    for (const t of ticketsR.data ?? []) notifications.push({ key: `ticket-${t.id}`, kind: "support", title: `Support: ${t.subject}`, body: t.body?.slice(0, 140) ?? "", at: t.updated_at ?? t.created_at, href: `/admin/support` });
-    for (const r of repliesR.data ?? []) notifications.push({ key: `reply-${r.id}`, kind: "bug_report", title: "Ticket reply from user", body: r.body?.slice(0, 140) ?? "", at: r.created_at, href: `/admin/support` });
+    for (const t of ticketsR.data ?? []) if (!skipSupport) notifications.push({ key: `ticket-${t.id}`, kind: "support", title: `Support: ${t.subject}`, body: t.body?.slice(0, 140) ?? "", at: t.updated_at ?? t.created_at, href: `/admin/support` });
+    for (const r of repliesR.data ?? []) if (!skipSupport) notifications.push({ key: `reply-${r.id}`, kind: "bug_report", title: "Ticket reply from user", body: r.body?.slice(0, 140) ?? "", at: r.created_at, href: `/admin/support` });
     for (const m of msgsR.data ?? []) notifications.push({ key: `msg-${m.id}`, kind: "order_message", title: "Order message from user", body: m.body?.slice(0, 140) ?? "", at: m.created_at, href: `/admin/orders/${m.order_id}` });
     notifications.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
     return notifications.slice(0, 200);
@@ -448,6 +481,75 @@ export const adminDeleteCategory = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { error } = await context.supabase.from("services").delete().eq("category", data.category);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+// ============ Junior admins ============
+
+export const getMyAdminRole = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const role = await getCallerAdminRole(context.supabase, context.userId);
+    return { role };
+  });
+
+export const adminListJuniors = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { data: roles, error } = await context.supabase
+      .from("user_roles").select("user_id, created_at").eq("role", "junior_admin");
+    if (error) throw new Error(error.message);
+    const ids = (roles ?? []).map((r: any) => r.user_id);
+    if (ids.length === 0) return [];
+    const { data: profiles } = await context.supabase
+      .from("profiles").select("id, first_name, email").in("id", ids);
+    const byId = new Map((profiles ?? []).map((p: any) => [p.id, p]));
+    return (roles ?? []).map((r: any) => {
+      const p: any = byId.get(r.user_id) ?? {};
+      // username was stored as first_name at creation; strip synthetic email suffix
+      const email = (p.email ?? "") as string;
+      const username = p.first_name || email.replace(/@junior\.local$/, "");
+      return { id: r.user_id, username, created_at: r.created_at };
+    });
+  });
+
+export const adminAddJunior = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) =>
+    z.object({ username: z.string().min(3).max(40).regex(/^[a-zA-Z0-9._-]+$/), password: z.string().min(8).max(80) }).parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    await assertGate(context.supabase, context.userId);
+    const email = `${data.username.toLowerCase()}@junior.local`;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
+      email,
+      password: data.password,
+      email_confirm: true,
+      user_metadata: { first_name: data.username, junior_admin: true },
+    });
+    if (error || !created?.user) throw new Error(error?.message ?? "Could not create junior admin");
+    // Remove default 'user' role and grant 'junior_admin'
+    await supabaseAdmin.from("user_roles").delete().eq("user_id", created.user.id);
+    const { error: rErr } = await supabaseAdmin.from("user_roles").insert({ user_id: created.user.id, role: "junior_admin" as any });
+    if (rErr) throw new Error(rErr.message);
+    return { ok: true, email };
+  });
+
+export const adminDeleteJunior = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ userId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    await assertGate(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Safety: verify target is actually a junior_admin, not a full admin
+    const { data: isAdmin } = await supabaseAdmin.rpc("has_role", { _user_id: data.userId, _role: "admin" as any });
+    if (isAdmin) throw new Error("Refusing to delete a full admin");
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(data.userId);
     if (error) throw new Error(error.message);
     return { ok: true };
   });

@@ -508,7 +508,7 @@ export type Database = {
       hash_admin_password: { Args: { _password: string }; Returns: string }
     }
     Enums: {
-      app_role: "admin" | "user"
+      app_role: "admin" | "user" | "junior_admin"
       order_status:
         | "ordered"
         | "in_progress"
@@ -659,7 +659,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "user"],
+      app_role: ["admin", "user", "junior_admin"],
       order_status: [
         "ordered",
         "in_progress",

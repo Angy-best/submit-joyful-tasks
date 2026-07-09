@@ -30,7 +30,7 @@ function AdminOrders() {
               <StatusTag status={o.status} />
             </div>
             <div className="flex items-center gap-3">
-              <span className="text-sm font-medium">{formatUsd(Number(o.price))}</span>
+              {o.price != null && <span className="text-sm font-medium">{formatUsd(Number(o.price))}</span>}
               <Link to="/admin/orders/$id" params={{ id: o.id }}><Button variant="outline" size="sm">Open</Button></Link>
             </div>
           </div>

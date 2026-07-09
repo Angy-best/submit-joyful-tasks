@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { AppShell, useProfile } from "@/components/AppShell";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
-import { adminListNotifications } from "@/lib/admin.functions";
+import { adminListNotifications, getMyAdminRole } from "@/lib/admin.functions";
 import { useEffect, useState } from "react";
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -13,7 +13,17 @@ export const Route = createFileRoute("/_authenticated/admin")({
     const uid = data.user?.id;
     if (!uid) throw redirect({ to: "/auth" });
     const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", uid);
-    if (!(roles ?? []).some(r => r.role === "admin")) throw redirect({ to: "/dashboard" });
+    const roleList = (roles ?? []).map((r: any) => r.role);
+    const isAdmin = roleList.includes("admin");
+    const isJunior = roleList.includes("junior_admin");
+    if (!isAdmin && !isJunior) throw redirect({ to: "/dashboard" });
+
+    if (isJunior && !isAdmin) {
+      // Junior admins: allow orders + notifications only. Redirect elsewhere.
+      const allowed = location.pathname.startsWith("/admin/orders") || location.pathname.startsWith("/admin/notifications");
+      if (!allowed) throw redirect({ to: "/admin/orders" });
+      return;
+    }
 
     if (location.pathname !== "/admin/unlock") {
       const { data: gate } = await supabase
@@ -61,14 +71,18 @@ function AdminLayout() {
   useProfile();
   const isUnlock = pathname === "/admin/unlock";
   const unread = useUnreadCount();
+  const roleFn = useServerFn(getMyAdminRole);
+  const { data: roleData } = useQuery({ queryKey: ["my-admin-role"], queryFn: () => roleFn() });
+  const isJunior = roleData?.role === "junior_admin";
+  const visibleTabs = isJunior ? TABS.filter(t => t.to === "/admin/orders" || t.to === "/admin/notifications") : TABS;
   return (
     <AppShell>
       <div className="flex items-baseline justify-between">
-        <h1 className="font-display text-4xl">Admin Panel</h1>
+        <h1 className="font-display text-4xl">{isJunior ? "Junior Admin" : "Admin Panel"}</h1>
       </div>
       {!isUnlock && (
         <div className="mt-4 flex flex-wrap gap-1 border-b border-border">
-          {TABS.map(t => {
+          {visibleTabs.map(t => {
             const isActive = pathname === t.to || (t.to !== "/admin" && pathname.startsWith(t.to));
             return (
               <Link key={t.to} to={t.to} activeOptions={{ exact: t.to === "/admin" }}
