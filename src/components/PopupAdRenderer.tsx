@@ -48,13 +48,14 @@ export function PopupAdRenderer() {
 
   async function submit(withResponse = false) {
     if (!ad) return;
+    const recommendFinal = recommend === "Other" ? (recommendOther.trim() || "Other") : recommend;
     try {
       await respond({
         data: {
           ad_id: ad.id,
           dismissed: true,
           rating: withResponse ? rating ?? undefined : undefined,
-          recommend: withResponse ? recommend || undefined : undefined,
+          recommend: withResponse ? recommendFinal || undefined : undefined,
           feedback: withResponse ? feedback || undefined : undefined,
           responses: withResponse ? { satisfaction: satisfaction || undefined } : undefined,
         },
