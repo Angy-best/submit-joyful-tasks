@@ -276,6 +276,7 @@ function OrdersList() {
           </Card>
         )}
       </div>
+      )}
 
       <Dialog open={!!action} onOpenChange={(o) => !o && setAction(null)}>
         <DialogContent>
