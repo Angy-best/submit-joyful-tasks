@@ -227,7 +227,7 @@ export const adminUpdateOrder = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => UpdateOrderInput.parse(i))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdminOrJunior(context.supabase, context.userId);
     const patch: any = {};
     if (data.status) patch.status = data.status;
     if (data.expected_delivery) patch.expected_delivery = data.expected_delivery;
