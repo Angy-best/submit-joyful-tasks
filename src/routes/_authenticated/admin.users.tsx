@@ -6,16 +6,27 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { formatUsd } from "@/lib/pricing";
 import { useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, ExternalLink } from "lucide-react";
+import { ChevronDown, ChevronRight, ExternalLink, Lock } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/admin/users")({
   component: AdminUsers,
 });
 
-type StatusFilter = "all" | "active" | "suspended" | "deactivated" | "ordered" | "no_orders";
+type UserStatus = "active" | "suspended" | "deactivated" | "deleted";
+type StatusFilter = "all" | UserStatus | "ordered" | "no_orders";
 
 function AdminUsers() {
   const list = useServerFn(adminListUsers);
