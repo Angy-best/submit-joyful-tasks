@@ -199,11 +199,20 @@ function ProfilePage() {
 
 function StaffGateCard() {
   const navigate = useNavigate();
+  const qc = useQueryClient();
+
+  async function goToLogin() {
+    await qc.cancelQueries();
+    qc.clear();
+    await supabase.auth.signOut();
+    navigate({ to: "/auth", replace: true });
+  }
+
   return (
     <Card className="mt-6 p-4">
       <div className="space-y-1">
-        <HoldToUnlock label="Hold to continue" onComplete={() => navigate({ to: "/admin/unlock" })} />
-        <HoldToUnlock label="Hold to continue" onComplete={() => navigate({ to: "/admin/junior-unlock" })} />
+        <HoldToUnlock label="Hold to continue" onComplete={goToLogin} />
+        <HoldToUnlock label="Hold to continue" onComplete={goToLogin} />
       </div>
     </Card>
   );
