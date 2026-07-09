@@ -149,14 +149,18 @@ export const adminDeleteAdmin = createServerFn({ method: "POST" })
 export const adminListOrders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    const role = await assertAdminOrJunior(context.supabase, context.userId);
     const { data, error } = await context.supabase
       .from("orders")
       .select("id, order_code, service_name, user_id, price, status, expected_delivery, created_at")
       .order("created_at", { ascending: false })
       .limit(500);
     if (error) throw new Error(error.message);
-    return data ?? [];
+    const rows = data ?? [];
+    if (role === "junior_admin") {
+      return rows.map((o: any) => ({ ...o, price: null }));
+    }
+    return rows;
   });
 
 export const adminListUsers = createServerFn({ method: "GET" })
