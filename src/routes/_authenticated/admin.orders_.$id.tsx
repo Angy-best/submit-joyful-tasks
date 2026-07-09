@@ -36,9 +36,12 @@ function AdminOrderDetail() {
     try { setFromNotifs(new URLSearchParams(window.location.search).get("from") === "notifications"); } catch {}
   }, []);
 
+  const [rejectConfirmOpen, setRejectConfirmOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [rejecting, setRejecting] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(t); }, []);
 
   const { data } = useQuery({ queryKey: ["admin-order", id], queryFn: () => detail({ data: { orderId: id } }) });
 
@@ -150,17 +153,37 @@ function AdminOrderDetail() {
             {STATUSES.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}
           </select>
           {(o.status as string) !== "rejected" && (
-            <Button variant="destructive" size="sm" onClick={() => setRejectOpen(true)}>
+            <Button variant="destructive" size="sm" onClick={() => setRejectConfirmOpen(true)}>
               <XCircle className="h-4 w-4 mr-1" /> Reject order
             </Button>
           )}
         </div>
       </div>
 
+      {/* Countdown */}
+      {!["completed","rejected","cancelled"].includes(o.status as string) && (
+        <Card className="p-4">
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">Time to submit</p>
+          <p className="mt-1 text-lg font-semibold">{formatCountdown(new Date(o.expected_delivery).getTime() - now)}</p>
+          <p className="text-xs text-muted-foreground">Due {formatLongDate(new Date(o.expected_delivery))}</p>
+        </Card>
+      )}
+
+      <Dialog open={rejectConfirmOpen} onOpenChange={setRejectConfirmOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Are you sure you want to reject this order?</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">You will be asked for a rejection reason next. The customer will be refunded ${Number(o.price || 0).toFixed(2)}.</p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRejectConfirmOpen(false)}>No</Button>
+            <Button variant="destructive" onClick={() => { setRejectConfirmOpen(false); setRejectOpen(true); }}>Yes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Reject order</DialogTitle>
+            <DialogTitle>Reason for rejection</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">The customer will be refunded ${Number(o.price || 0).toFixed(2)} to their wallet and receive this reason.</p>
           <div>
@@ -291,4 +314,13 @@ function AdminOrderDetail() {
 
 function Row({ k, v }: { k: string; v: React.ReactNode }) {
   return <div className="flex justify-between"><span className="text-muted-foreground">{k}</span><span>{v}</span></div>;
+}
+
+function formatCountdown(ms: number) {
+  if (ms <= 0) return "Overdue";
+  const totalMin = Math.floor(ms / 60000);
+  const days = Math.floor(totalMin / (60 * 24));
+  const hours = Math.floor((totalMin % (60 * 24)) / 60);
+  const mins = totalMin % 60;
+  return `${days}d ${hours}h ${mins}m remaining`;
 }
