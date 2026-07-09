@@ -198,6 +198,92 @@ export type Database = {
           },
         ]
       }
+      popup_ad_responses: {
+        Row: {
+          ad_id: string
+          created_at: string
+          dismissed: boolean
+          feedback: string | null
+          id: string
+          rating: number | null
+          recommend: string | null
+          user_id: string
+        }
+        Insert: {
+          ad_id: string
+          created_at?: string
+          dismissed?: boolean
+          feedback?: string | null
+          id?: string
+          rating?: number | null
+          recommend?: string | null
+          user_id: string
+        }
+        Update: {
+          ad_id?: string
+          created_at?: string
+          dismissed?: boolean
+          feedback?: string | null
+          id?: string
+          rating?: number | null
+          recommend?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "popup_ad_responses_ad_id_fkey"
+            columns: ["ad_id"]
+            isOneToOne: false
+            referencedRelation: "popup_ads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      popup_ads: {
+        Row: {
+          active: boolean
+          body: string
+          category: string
+          created_at: string
+          cta_href: string | null
+          cta_label: string | null
+          id: string
+          position: string
+          rating_prompt: boolean
+          title: string | null
+          trigger_when: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          body: string
+          category?: string
+          created_at?: string
+          cta_href?: string | null
+          cta_label?: string | null
+          id?: string
+          position?: string
+          rating_prompt?: boolean
+          title?: string | null
+          trigger_when?: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          body?: string
+          category?: string
+          created_at?: string
+          cta_href?: string | null
+          cta_label?: string | null
+          id?: string
+          position?: string
+          rating_prompt?: boolean
+          title?: string | null
+          trigger_when?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           country: string | null
@@ -208,6 +294,8 @@ export type Database = {
           language: string | null
           last_name: string | null
           phone: string | null
+          pin_enabled: boolean
+          pin_hash: string | null
           status: string
           theme: string | null
           updated_at: string
@@ -223,6 +311,8 @@ export type Database = {
           language?: string | null
           last_name?: string | null
           phone?: string | null
+          pin_enabled?: boolean
+          pin_hash?: string | null
           status?: string
           theme?: string | null
           updated_at?: string
@@ -238,6 +328,8 @@ export type Database = {
           language?: string | null
           last_name?: string | null
           phone?: string | null
+          pin_enabled?: boolean
+          pin_hash?: string | null
           status?: string
           theme?: string | null
           updated_at?: string
