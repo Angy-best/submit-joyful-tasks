@@ -12,7 +12,7 @@ import {
   adminListSecurityUsers, adminGetUserSecurityDetail, adminTerminateSession, adminSuspendUser,
 } from "@/lib/security.functions";
 import { toast } from "sonner";
-import { ChevronLeft, ShieldOff, LogOut } from "lucide-react";
+import { ChevronLeft, ShieldOff, LogOut, MonitorSmartphone, MapPin, Network, Clock } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/security")({
   head: () => ({ meta: [{ title: "Security · Admin" }, { name: "robots", content: "noindex" }] }),
@@ -21,18 +21,18 @@ export const Route = createFileRoute("/_authenticated/admin/security")({
 
 function SecurityPage() {
   const [tab, setTab] = useState<"user" | "admin">("user");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<{ userId: string | null; credentialId: string | null } | null>(null);
 
   return (
     <div>
       <div className="flex gap-2 mb-4">
-        <Button variant={tab === "user" ? "default" : "outline"} onClick={() => { setTab("user"); setSelectedId(null); }}>Users</Button>
-        <Button variant={tab === "admin" ? "default" : "outline"} onClick={() => { setTab("admin"); setSelectedId(null); }}>Admins</Button>
+        <Button variant={tab === "user" ? "default" : "outline"} onClick={() => { setTab("user"); setSelected(null); }}>User</Button>
+        <Button variant={tab === "admin" ? "default" : "outline"} onClick={() => { setTab("admin"); setSelected(null); }}>Admin</Button>
       </div>
-      {selectedId ? (
-        <DetailView userId={selectedId} kind={tab} onBack={() => setSelectedId(null)} />
+      {selected ? (
+        <DetailView selected={selected} kind={tab} onBack={() => setSelected(null)} />
       ) : (
-        <ListView kind={tab} onSelect={setSelectedId} />
+        <ListView kind={tab} onSelect={setSelected} />
       )}
     </div>
   );
@@ -44,27 +44,28 @@ function statusColor(s: string) {
   return "bg-green-500/10 text-green-600 dark:text-green-400";
 }
 
-function ListView({ kind, onSelect }: { kind: "user" | "admin"; onSelect: (id: string) => void }) {
+function ListView({ kind, onSelect }: { kind: "user" | "admin"; onSelect: (row: { userId: string | null; credentialId: string | null }) => void }) {
   const fn = useServerFn(adminListSecurityUsers);
   const { data } = useQuery({ queryKey: ["security-list", kind], queryFn: () => fn({ data: { kind } }) });
   const rows = data?.rows ?? [];
   const ownerId = data?.owner_id;
   return (
     <Card className="p-4">
-      <h2 className="font-display text-xl mb-3">{kind === "admin" ? "Admins" : "Users"}</h2>
+      <h2 className="font-display text-xl mb-3">{kind === "admin" ? "Admin" : "User"}</h2>
       <div className="divide-y divide-border">
-        {rows.length === 0 && <p className="text-sm text-muted-foreground py-4">No {kind === "admin" ? "admins" : "users"} yet.</p>}
+        {rows.length === 0 && <p className="text-sm text-muted-foreground py-4">No {kind === "admin" ? "admin" : "user"} records yet.</p>}
         {rows.map((u: any) => (
-          <button key={u.id} onClick={() => onSelect(u.id)}
+          <button key={`${u.kind}-${u.credential_id ?? u.user_id ?? u.id}`} onClick={() => onSelect({ userId: u.user_id ?? null, credentialId: u.credential_id ?? null })}
             className="w-full flex items-center justify-between gap-3 py-3 text-left hover:bg-secondary/40 rounded px-2">
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-medium">{u.first_name} {u.last_name}</span>
-                {u.id === ownerId && <span className="rounded-full bg-amber-500/10 text-amber-600 px-2 py-0.5 text-xs">Owner · AJ101</span>}
+                <span className="font-medium">{kind === "admin" ? (u.admin_username ?? u.first_name) : `${u.first_name ?? ""} ${u.last_name ?? ""}`.trim() || u.email || u.user_code}</span>
+                {u.user_id === ownerId && <span className="rounded-full bg-amber-500/10 text-amber-600 px-2 py-0.5 text-xs">Owner · AJ101</span>}
+                {u.is_admin && kind === "user" && <span className="rounded-full bg-primary/10 text-primary px-2 py-0.5 text-xs">Admin</span>}
                 <span className={`rounded-full px-2 py-0.5 text-xs ${statusColor(u.status ?? "active")}`}>{u.status ?? "active"}</span>
               </div>
               <div className="text-xs text-muted-foreground truncate">
-                {u.email} · <span className="font-mono">{u.user_code}</span> · Last seen: {u.last_seen ? new Date(u.last_seen).toLocaleString() : "—"}
+                {u.email ?? "No linked app account"} · <span className="font-mono">{kind === "admin" ? (u.admin_username ?? u.user_code) : u.user_code}</span> · Last seen: {u.last_seen ? new Date(u.last_seen).toLocaleString() : "—"}
               </div>
             </div>
           </button>
@@ -74,7 +75,11 @@ function ListView({ kind, onSelect }: { kind: "user" | "admin"; onSelect: (id: s
   );
 }
 
-function DetailView({ userId, kind, onBack }: { userId: string; kind: "user" | "admin"; onBack: () => void }) {
+function uniqueValues(values: Array<string | null | undefined>) {
+  return Array.from(new Set(values.filter(Boolean) as string[]));
+}
+
+function DetailView({ selected, kind, onBack }: { selected: { userId: string | null; credentialId: string | null }; kind: "user" | "admin"; onBack: () => void }) {
   const qc = useQueryClient();
   const fn = useServerFn(adminGetUserSecurityDetail);
   const terminate = useServerFn(adminTerminateSession);
@@ -82,29 +87,47 @@ function DetailView({ userId, kind, onBack }: { userId: string; kind: "user" | "
   const listFn = useServerFn(adminListSecurityUsers);
   const { data: listData } = useQuery({ queryKey: ["security-list", kind], queryFn: () => listFn({ data: { kind } }) });
   const ownerId = listData?.owner_id;
-  const isOwner = ownerId === userId;
+  const userId = selected.userId;
+  const isOwner = !!userId && ownerId === userId;
 
-  const { data } = useQuery({ queryKey: ["security-detail", userId], queryFn: () => fn({ data: { user_id: userId } }) });
+  const { data } = useQuery({
+    queryKey: ["security-detail", selected.userId, selected.credentialId],
+    queryFn: () => fn({ data: { user_id: selected.userId, credential_id: selected.credentialId } }),
+  });
   const p = data?.profile;
+  const authUser = data?.auth_user;
+  const credential = data?.credential;
   const sessions = data?.sessions ?? [];
   const activity = data?.activity ?? [];
   const activeSessions = sessions.filter((s: any) => !s.terminated_at);
+  const latestSession = sessions[0];
+  const ipAddresses = uniqueValues(sessions.map((s: any) => s.ip));
+  const previousIps = latestSession ? ipAddresses.filter((ip) => ip !== latestSession.ip) : ipAddresses;
+  const devices = uniqueValues(sessions.map((s: any) => [s.device_name, s.device_type, s.browser].filter(Boolean).join(" · ")));
+  const displayName = kind === "admin"
+    ? (credential?.username ?? `${p?.first_name ?? ""} ${p?.last_name ?? ""}`.trim() || authUser?.email || "Admin")
+    : (`${p?.first_name ?? authUser?.user_metadata?.first_name ?? ""} ${p?.last_name ?? authUser?.user_metadata?.last_name ?? ""}`.trim() || p?.email || authUser?.email || "User");
+  const email = p?.email ?? authUser?.email ?? null;
+  const firstLogin = sessions.length ? sessions[sessions.length - 1]?.first_seen : (p?.created_at ?? authUser?.created_at ?? credential?.created_at);
+  const lastLogin = latestSession?.last_seen ?? null;
   const [confirmSession, setConfirmSession] = useState<any>(null);
   const [confirmSuspend, setConfirmSuspend] = useState(false);
 
   async function doTerminate() {
+    if (!confirmSession || !userId) return;
     try {
       await terminate({ data: { session_id: confirmSession.id, target_user_id: userId } });
       toast.success("Session terminated");
-      qc.invalidateQueries({ queryKey: ["security-detail", userId] });
+      qc.invalidateQueries({ queryKey: ["security-detail", selected.userId, selected.credentialId] });
     } catch (e: any) { toast.error(e?.message ?? "Failed"); }
     setConfirmSession(null);
   }
   async function doSuspend() {
+    if (!userId) return;
     try {
       await suspend({ data: { user_id: userId, suspend: (p?.status ?? "active") !== "suspended" } });
       toast.success("Updated");
-      qc.invalidateQueries({ queryKey: ["security-detail", userId] });
+      qc.invalidateQueries({ queryKey: ["security-detail", selected.userId, selected.credentialId] });
       qc.invalidateQueries({ queryKey: ["security-list", kind] });
     } catch (e: any) { toast.error(e?.message ?? "Failed"); }
     setConfirmSuspend(false);
@@ -117,14 +140,14 @@ function DetailView({ userId, kind, onBack }: { userId: string; kind: "user" | "
       <Card className="p-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
-            <h2 className="font-display text-2xl">{p?.first_name} {p?.last_name}</h2>
-            <p className="text-sm text-muted-foreground">{p?.email} · <span className="font-mono">{p?.user_code}</span></p>
+            <h2 className="font-display text-2xl">{displayName}</h2>
+            <p className="text-sm text-muted-foreground">{email ?? "No linked app account"} · <span className="font-mono">{kind === "admin" ? (credential?.username ?? p?.user_code ?? "—") : (p?.user_code ?? "—")}</span></p>
             <div className="mt-1 flex gap-2 items-center">
               <span className={`rounded-full px-2 py-0.5 text-xs ${statusColor(p?.status ?? "active")}`}>{p?.status ?? "active"}</span>
               {isOwner && <span className="rounded-full bg-amber-500/10 text-amber-600 px-2 py-0.5 text-xs">Protected · AJ101</span>}
             </div>
           </div>
-          {!isOwner && (
+          {!!userId && !isOwner && (
             <Button variant="destructive" onClick={() => setConfirmSuspend(true)}>
               <ShieldOff className="h-4 w-4 mr-1" />{p?.status === "suspended" ? "Unsuspend" : "Suspend"}
             </Button>
@@ -133,7 +156,29 @@ function DetailView({ userId, kind, onBack }: { userId: string; kind: "user" | "
       </Card>
 
       <Card className="p-4">
-        <h3 className="font-display text-lg mb-2">Sessions ({activeSessions.length} active / {sessions.length} total)</h3>
+        <h3 className="font-display text-lg mb-3">Security details</h3>
+        <div className="grid gap-3 md:grid-cols-2">
+          <InfoRow icon={<Network className="h-4 w-4" />} label="IP Address" value={latestSession?.ip ?? "—"} />
+          <InfoRow icon={<Network className="h-4 w-4" />} label="Previous IP addresses" value={previousIps.length ? previousIps.join(", ") : "—"} />
+          <InfoRow icon={<MapPin className="h-4 w-4" />} label="Country" value={latestSession?.country ?? p?.country ?? "—"} />
+          <InfoRow icon={<MapPin className="h-4 w-4" />} label="City" value={latestSession?.city ?? "—"} />
+          <InfoRow icon={<Network className="h-4 w-4" />} label="ISP" value={latestSession?.isp ?? "—"} />
+          <InfoRow icon={<Clock className="h-4 w-4" />} label="Last seen" value={latestSession?.last_seen ? new Date(latestSession.last_seen).toLocaleString() : "—"} />
+          <InfoRow icon={<MonitorSmartphone className="h-4 w-4" />} label="Device name" value={latestSession?.device_name ?? "—"} />
+          <InfoRow icon={<MonitorSmartphone className="h-4 w-4" />} label="Device type" value={latestSession?.device_type ?? "—"} />
+          <InfoRow icon={<MonitorSmartphone className="h-4 w-4" />} label="Browser" value={latestSession?.browser ?? "App / unknown"} />
+          <InfoRow icon={<Clock className="h-4 w-4" />} label="First login date" value={firstLogin ? new Date(firstLogin).toLocaleString() : "—"} />
+          <InfoRow icon={<Clock className="h-4 w-4" />} label="Last login date" value={lastLogin ? new Date(lastLogin).toLocaleString() : "—"} />
+          <InfoRow icon={<MonitorSmartphone className="h-4 w-4" />} label="Number of devices logged in" value={String(devices.length)} />
+        </div>
+        <div className="mt-3 rounded border border-border p-3">
+          <p className="text-xs font-medium text-muted-foreground mb-1">Remaining devices</p>
+          <p className="text-sm">{devices.slice(1).length ? devices.slice(1).join("; ") : "—"}</p>
+        </div>
+      </Card>
+
+      <Card className="p-4">
+        <h3 className="font-display text-lg mb-2">All activity sessions ({activeSessions.length} active / {sessions.length} total)</h3>
         <div className="space-y-2">
           {sessions.length === 0 && <p className="text-sm text-muted-foreground">No recorded sessions yet.</p>}
           {sessions.map((s: any) => (
@@ -142,14 +187,14 @@ function DetailView({ userId, kind, onBack }: { userId: string; kind: "user" | "
                 <div className="min-w-0">
                   <div className="font-medium">{s.device_name} · {s.browser} · {s.device_type}</div>
                   <div className="text-xs text-muted-foreground">
-                    IP: <span className="font-mono">{s.ip ?? "—"}</span> · {[s.city, s.country].filter(Boolean).join(", ") || "Unknown"} · ISP: {s.isp ?? "—"}
+                    IP Address: <span className="font-mono">{s.ip ?? "—"}</span> · {[s.city, s.country].filter(Boolean).join(", ") || "Unknown"} · ISP: {s.isp ?? "—"}
                   </div>
                   <div className="text-xs text-muted-foreground">
                     First: {new Date(s.first_seen).toLocaleString()} · Last: {new Date(s.last_seen).toLocaleString()}
                     {s.terminated_at && <> · <span className="text-red-500">Terminated {new Date(s.terminated_at).toLocaleString()}</span></>}
                   </div>
                 </div>
-                {!s.terminated_at && !isOwner && (
+                {!s.terminated_at && !!userId && !isOwner && (
                   <Button size="sm" variant="outline" onClick={() => setConfirmSession(s)}>
                     <LogOut className="h-3 w-3 mr-1" />Terminate
                   </Button>
@@ -214,6 +259,17 @@ function DetailView({ userId, kind, onBack }: { userId: string; kind: "user" | "
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </div>
+  );
+}
+
+function InfoRow({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+  return (
+    <div className="rounded border border-border p-3 min-w-0">
+      <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+        {icon}<span>{label}</span>
+      </div>
+      <p className="mt-1 text-sm break-words">{value}</p>
     </div>
   );
 }
