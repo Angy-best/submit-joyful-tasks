@@ -37,11 +37,12 @@ function AdminOrders() {
             <div>
               <Link to="/admin/orders/$id" params={{ id: o.id }} className="font-medium hover:underline">{o.service_name}</Link>
               <p className="text-xs text-muted-foreground font-mono">{o.order_code} · {new Date(o.created_at).toLocaleDateString()}</p>
+              <StatusTag status={o.status} />
             </div>
             <div className="flex items-center gap-3">
               <span className="text-sm font-medium">{formatUsd(Number(o.price))}</span>
               <select
-                value={o.status}
+                value={STATUSES.includes(o.status) ? o.status : "ordered"}
                 onChange={(e) => setStatus(o.id, e.target.value)}
                 className="rounded-md border border-border bg-background px-2 py-1 text-sm">
                 {STATUSES.map(s => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}
@@ -54,4 +55,17 @@ function AdminOrders() {
       </Card>
     </div>
   );
+}
+
+function StatusTag({ status }: { status: string }) {
+  const map: Record<string, { label: string; cls: string }> = {
+    ordered: { label: "Ordered", cls: "bg-secondary text-foreground" },
+    in_progress: { label: "In Progress", cls: "bg-primary/10 text-primary" },
+    completed: { label: "Completed", cls: "bg-green-500/15 text-green-600 dark:text-green-400" },
+    revision_requested: { label: "Revision Requested", cls: "bg-orange-500/15 text-orange-600 dark:text-orange-400" },
+    cancelled: { label: "Cancelled", cls: "bg-red-500/15 text-red-600 dark:text-red-400" },
+    rejected: { label: "Rejected", cls: "bg-red-500/15 text-red-600 dark:text-red-400" },
+  };
+  const m = map[status] ?? { label: status, cls: "bg-secondary" };
+  return <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-medium ${m.cls}`}>{m.label}</span>;
 }

@@ -126,7 +126,7 @@ function OrdersList() {
           const StatusIcon = meta.icon;
           const revisionUsed = (o.revision_count ?? 0) >= 1;
           const withinRevisionWindow = o.status === "completed" && !revisionUsed && daysSince(o.updated_at ?? o.created_at) < 7;
-          const closed = o.status === "archived" || o.status === "cancelled" || o.status === "rejected" || (o.status === "completed" && !withinRevisionWindow);
+          const closed = o.status === "archived" || o.status === "cancelled" || (o.status as string) === "rejected" || (o.status === "completed" && !withinRevisionWindow);
           const overdue = !["completed","rejected","cancelled","archived"].includes(o.status) &&
             new Date(o.expected_delivery).getTime() < Date.now();
 
