@@ -314,7 +314,15 @@ function OrderPage() {
       if (e.required && !extras[e.key]) return toast.error(`${e.label} is required`);
     }
     if (price <= 0) return toast.error("Enter enough content to calculate a price");
-    if (!canAfford) return toast.error("Insufficient wallet balance");
+    if (!canAfford) {
+      // Persist as an insufficient-funds draft; user can top up and resume.
+      saveDraft({
+        slug, serviceName: service.name, category: service.category,
+        title, brief, inputText, length, extras, attachments,
+        updatedAt: Date.now(), reason: "insufficient_funds",
+      });
+      return toast.error("Insufficient wallet balance — saved to Drafts");
+    }
 
     // Prepend extras selections into brief so the writer sees them.
     const extrasPrefix = extrasSpec
@@ -334,9 +342,16 @@ function OrderPage() {
         quantity: model === "per_project" ? 1 : quantity,
         attachments,
       }});
+      deleteDraft(slug);
       toast.success(`Order ${res.orderCode} placed`);
       navigate({ to: "/order-success/$id", params: { id: res.orderId } });
     } catch (e: any) {
+      // Keep draft so the user doesn't lose their work.
+      saveDraft({
+        slug, serviceName: service.name, category: service.category,
+        title, brief, inputText, length, extras, attachments,
+        updatedAt: Date.now(), reason: "insufficient_funds",
+      });
       toast.error(e?.message ?? "Could not place order");
     } finally { setBusy(false); }
   }
