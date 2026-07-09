@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { AppShell, useProfile } from "@/components/AppShell";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
-import { adminListNotifications } from "@/lib/admin.functions";
+import { adminListNotifications, getMyAdminRole } from "@/lib/admin.functions";
 import { useEffect, useState } from "react";
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -71,14 +71,18 @@ function AdminLayout() {
   useProfile();
   const isUnlock = pathname === "/admin/unlock";
   const unread = useUnreadCount();
+  const roleFn = useServerFn(getMyAdminRole);
+  const { data: roleData } = useQuery({ queryKey: ["my-admin-role"], queryFn: () => roleFn() });
+  const isJunior = roleData?.role === "junior_admin";
+  const visibleTabs = isJunior ? TABS.filter(t => t.to === "/admin/orders" || t.to === "/admin/notifications") : TABS;
   return (
     <AppShell>
       <div className="flex items-baseline justify-between">
-        <h1 className="font-display text-4xl">Admin Panel</h1>
+        <h1 className="font-display text-4xl">{isJunior ? "Junior Admin" : "Admin Panel"}</h1>
       </div>
       {!isUnlock && (
         <div className="mt-4 flex flex-wrap gap-1 border-b border-border">
-          {TABS.map(t => {
+          {visibleTabs.map(t => {
             const isActive = pathname === t.to || (t.to !== "/admin" && pathname.startsWith(t.to));
             return (
               <Link key={t.to} to={t.to} activeOptions={{ exact: t.to === "/admin" }}
