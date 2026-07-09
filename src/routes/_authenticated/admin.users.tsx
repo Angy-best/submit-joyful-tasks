@@ -44,7 +44,7 @@ function AdminUsers() {
 
   const filtered = (data ?? []).filter((u: any) => {
     if (country !== "all" && u.country !== country) return false;
-    if (status === "active" || status === "suspended" || status === "deactivated") {
+    if (status === "active" || status === "suspended" || status === "deactivated" || status === "deleted") {
       if ((u.status ?? "active") !== status) return false;
     }
     if (status === "ordered" && (u.order_count ?? 0) === 0) return false;
@@ -84,12 +84,14 @@ function AdminUsers() {
             <SelectItem value="active">Active</SelectItem>
             <SelectItem value="suspended">Suspended</SelectItem>
             <SelectItem value="deactivated">Deactivated</SelectItem>
+            <SelectItem value="deleted">Deleted</SelectItem>
             <SelectItem value="ordered">Has ordered</SelectItem>
             <SelectItem value="no_orders">No orders</SelectItem>
           </SelectContent>
         </Select>
         <p className="ml-auto text-xs text-muted-foreground">{filtered.length} users</p>
       </div>
+
 
       <Card className="divide-y divide-border">
         {filtered.map((u: any) => (
