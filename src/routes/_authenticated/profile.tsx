@@ -10,7 +10,12 @@ import { SearchableSelect } from "@/components/SearchableSelect";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { promoteSelfToAdmin } from "@/lib/admin.functions";
-import { updateMyProfile, updateMyPreferences } from "@/lib/profile.functions";
+import { updateMyProfile, updateMyPreferences, deactivateMyAccount, reactivateMyAccount, deleteMyAccount } from "@/lib/profile.functions";
+import { useRouter } from "@tanstack/react-router";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { createSupportTicket } from "@/lib/support.functions";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
