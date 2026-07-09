@@ -328,7 +328,7 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
     }).parse(i),
   )
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdminOrJunior(context.supabase, context.userId);
     const { data: order } = await context.supabase.from("orders").select("id, user_id, order_code, service_name, status").eq("id", data.orderId).maybeSingle();
     if (!order) throw new Error("Order not found");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
