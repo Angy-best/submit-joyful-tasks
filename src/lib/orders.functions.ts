@@ -4,6 +4,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { computePrice, addBusinessDays } from "@/lib/pricing";
 
 const REVISION_PRICE = 5;
+const FREE_REVISIONS = 1;
+const MAX_REVISIONS = 3;
 const ADMIN_INBOX = "thehoneywriter1@gmail.com";
 
 async function notifyAdmin(subject: string, html: string) {
@@ -48,6 +50,8 @@ export const createOrder = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const { assertActiveUser } = await import("@/lib/admin.functions");
     await assertActiveUser(supabase, userId);
+    const { assertOrdersOpen } = await import("@/lib/settings.functions");
+    await assertOrdersOpen(supabase);
 
     const { data: service, error: sErr } = await supabase
       .from("services")
@@ -207,25 +211,31 @@ export const requestRevision = createServerFn({ method: "POST" })
       .maybeSingle();
     if (oErr || !order) throw new Error("Order not found");
     if (order.status !== "completed") throw new Error("Only completed orders can be revised");
-    if ((order.revision_count ?? 0) >= 1) throw new Error("Your one allowed revision has already been used.");
+    const used = order.revision_count ?? 0;
+    if (used >= MAX_REVISIONS) throw new Error(`You have used all ${MAX_REVISIONS} allowed revisions on this order.`);
 
-    const { data: profile } = await supabase
-      .from("profiles").select("wallet_balance").eq("id", userId).maybeSingle();
-    const balance = Number(profile?.wallet_balance ?? 0);
-    if (balance < REVISION_PRICE) throw new Error("Insufficient wallet balance for the $5 revision fee");
+    const isFree = used < FREE_REVISIONS;
+    const fee = isFree ? 0 : REVISION_PRICE;
 
-    const newBalance = Math.round((balance - REVISION_PRICE) * 100) / 100;
-    await supabase.from("profiles").update({ wallet_balance: newBalance }).eq("id", userId);
-    await supabase.from("wallet_transactions").insert({
-      user_id: userId, amount: -REVISION_PRICE, type: "revision_payment",
-      description: `Revision fee for ${order.order_code}`, order_id: order.id, balance_after: newBalance,
-    });
+    let newBalance: number | null = null;
+    if (fee > 0) {
+      const { data: profile } = await supabase
+        .from("profiles").select("wallet_balance").eq("id", userId).maybeSingle();
+      const balance = Number(profile?.wallet_balance ?? 0);
+      if (balance < fee) throw new Error(`Insufficient wallet balance for the $${fee} revision fee`);
+      newBalance = Math.round((balance - fee) * 100) / 100;
+      await supabase.from("profiles").update({ wallet_balance: newBalance }).eq("id", userId);
+      await supabase.from("wallet_transactions").insert({
+        user_id: userId, amount: -fee, type: "revision_payment",
+        description: `Revision fee for ${order.order_code}`, order_id: order.id, balance_after: newBalance,
+      });
+    }
     await supabase.from("revisions").insert({ order_id: order.id, user_id: userId, notes: data.notes });
     await supabase.from("orders").update({
       status: "revision_requested",
-      revision_count: (order.revision_count ?? 0) + 1,
+      revision_count: used + 1,
     }).eq("id", order.id);
-    return { ok: true };
+    return { ok: true, charged: fee, free: isFree };
   });
 
 const SendMessageInput = z.object({
