@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, useProfile } from "@/components/AppShell";
@@ -12,9 +12,11 @@ import { Label } from "@/components/ui/label";
 import { computePrice, countWords, formatUsd, addBusinessDays, formatLongDate, type PricingModel } from "@/lib/pricing";
 import { createOrder } from "@/lib/orders.functions";
 import { useServerFn } from "@tanstack/react-start";
-import { Clock, Wallet, X, RefreshCw } from "lucide-react";
+import { Clock, Wallet, X, RefreshCw, Eye } from "lucide-react";
 import { LANGUAGES } from "@/lib/languages";
 import { COUNTRIES } from "@/lib/countries";
+import { FilePreviewDialog, type PreviewFile } from "@/components/FilePreviewDialog";
+import { saveDraft, deleteDraft, getDraft, hasContent } from "@/lib/drafts";
 
 // Per-slug extra selection fields (dropdowns) rendered alongside standard fields.
 type ExtraSpec = { key: string; label: string; required: boolean; options: string[] };
