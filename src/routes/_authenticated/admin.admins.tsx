@@ -72,6 +72,9 @@ function AdminAdminsPage() {
   const [busyJr, setBusyJr] = useState(false);
   const [confirmDelJr, setConfirmDelJr] = useState<Row | null>(null);
   const [editJr, setEditJr] = useState<Row | null>(null);
+  const [previewJr, setPreviewJr] = useState<Row | null>(null);
+  const [signInAs, setSignInAs] = useState<Row | null>(null);
+  const navigate = useNavigate();
 
   
 
