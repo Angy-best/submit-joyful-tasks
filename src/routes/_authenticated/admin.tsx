@@ -60,14 +60,16 @@ function useAdminAlerts(notifications: any[] | undefined) {
     const fresh = notifications.filter((n) => !knownKeys.current!.has(n.key));
     for (const n of fresh) {
       knownKeys.current!.add(n.key);
-      // Play sound (if configured for the kind)
-      const path = sounds[n.kind];
-      if (path) {
-        supabase.storage.from("order-uploads").createSignedUrl(path, 300).then(({ data }) => {
-          if (!data) return;
-          const a = new Audio(data.signedUrl);
-          a.play().catch(() => {});
-        });
+      // Play sound (if configured for the kind). "new_order" has no dedicated sound.
+      if (n.kind !== "new_order") {
+        const path = sounds[n.kind];
+        if (path) {
+          supabase.storage.from("order-uploads").createSignedUrl(path, 300).then(({ data }) => {
+            if (!data) return;
+            const a = new Audio(data.signedUrl);
+            a.play().catch(() => {});
+          });
+        }
       }
       // Browser push
       if ("Notification" in window && Notification.permission === "granted") {

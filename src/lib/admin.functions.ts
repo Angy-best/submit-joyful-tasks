@@ -436,28 +436,209 @@ export const adminStats = createServerFn({ method: "POST" })
       return true;
     };
 
-    const { data: orders } = await context.supabase.from("orders").select("status, price, created_at").limit(5000);
-    const { data: txs } = await context.supabase.from("wallet_transactions").select("amount, type, created_at").limit(5000);
-    const { data: users } = await context.supabase.from("profiles").select("id, created_at").limit(5000);
+    const [{ data: orders }, { data: txs }, { data: users }, { data: revs }] = await Promise.all([
+      context.supabase.from("orders").select("id, service_id, service_name, category, status, price, user_id, revision_count, expected_delivery, submitted_files, created_at").limit(10000),
+      context.supabase.from("wallet_transactions").select("amount, type, description, user_id, created_at").limit(10000),
+      context.supabase.from("profiles").select("id, first_name, last_name, email, country, created_at").limit(10000),
+      context.supabase.from("revisions").select("id, order_id, created_at").limit(10000),
+    ]);
 
-    const ordersR = (orders ?? []).filter((o: any) => inRange(o.created_at));
-    const txsR = (txs ?? []).filter((t: any) => inRange(t.created_at));
-    const usersR = (users ?? []).filter((u: any) => inRange(u.created_at));
+    const allOrders = orders ?? [];
+    const allTxs = txs ?? [];
+    const allUsers = users ?? [];
+    const ordersR = allOrders.filter((o: any) => inRange(o.created_at));
+    const txsR = allTxs.filter((t: any) => inRange(t.created_at));
+    const usersR = allUsers.filter((u: any) => inRange(u.created_at));
     const notRejected = (o: any) => (o.status as string) !== "rejected";
 
     const today = new Date(); today.setHours(0,0,0,0);
+    const startWeek = new Date(today); startWeek.setDate(startWeek.getDate() - 6);
+    const startMonth = new Date(today); startMonth.setDate(1);
+    const startYear = new Date(today); startYear.setMonth(0, 1);
+    const prevMonthEnd = new Date(startMonth); prevMonthEnd.setDate(0);
+    const prevMonthStart = new Date(prevMonthEnd); prevMonthStart.setDate(1);
+
+    // ==== Overview counts ====
+    const revisionRequestsCount = allOrders.filter((o: any) => o.status === "revision_requested").length;
+    const cancelledCount = allOrders.filter((o: any) => o.status === "cancelled").length;
+    const pendingCount = allOrders.filter((o: any) => o.status === "ordered" || o.status === "in_progress" || o.status === "waiting_for_client").length;
+    const rejectedCount = allOrders.filter((o: any) => o.status === "rejected").length;
+    const overdueCount = allOrders.filter((o: any) => {
+      if (!o.expected_delivery) return false;
+      if (o.status === "completed" || o.status === "rejected" || o.status === "cancelled") return false;
+      return new Date(o.expected_delivery).getTime() < today.getTime();
+    }).length;
+    const totalFiles = allOrders.reduce((s: number, o: any) => s + (Array.isArray(o.submitted_files) ? o.submitted_files.length : 0), 0);
+
+    const completedBy = (start: Date, end?: Date) => allOrders.filter((o: any) => {
+      if (o.status !== "completed") return false;
+      const t = new Date(o.created_at).getTime();
+      if (t < start.getTime()) return false;
+      if (end && t > end.getTime()) return false;
+      return true;
+    }).length;
+    const endOfToday = new Date(today); endOfToday.setHours(23,59,59,999);
+
+    // ==== Refund total ====
+    const refundTotal = allTxs.filter((t: any) => t.type === "refund").reduce((s: number, t: any) => s + Number(t.amount || 0), 0);
+
+    // ==== Rankings — all use filtered range where relevant ====
+    // Most ordered task (service_name)
+    const taskCounts: Record<string, number> = {};
+    for (const o of ordersR.filter(notRejected)) taskCounts[o.service_name] = (taskCounts[o.service_name] ?? 0) + 1;
+    const mostOrderedTasks = Object.entries(taskCounts).sort((a,b) => b[1]-a[1]).map(([name, count]) => ({ name, count }));
+
+    // Most ordered category
+    const catCounts: Record<string, number> = {};
+    for (const o of ordersR.filter(notRejected)) if (o.category) catCounts[o.category] = (catCounts[o.category] ?? 0) + 1;
+    const mostOrderedCategories = Object.entries(catCounts).sort((a,b) => a[0].localeCompare(b[0])).map(([name, count]) => ({ name, count }));
+
+    // Task with most revisions (by service_name)
+    const revByTask: Record<string, number> = {};
+    for (const o of ordersR) revByTask[o.service_name] = (revByTask[o.service_name] ?? 0) + Number(o.revision_count || 0);
+    const tasksWithMostRevisions = Object.entries(revByTask).filter(([,c]) => c > 0).sort((a,b) => b[1]-a[1]).map(([name, count]) => ({ name, count }));
+
+    // Users indexed
+    const userById: Record<string, any> = {};
+    for (const u of allUsers) userById[u.id] = u;
+    const userLabel = (id: string) => {
+      const u = userById[id];
+      if (!u) return "Unknown";
+      const n = `${u.first_name ?? ""} ${u.last_name ?? ""}`.trim();
+      return n || u.email || "Unknown";
+    };
+
+    // Customers by orders + spending
+    const ordersByUser: Record<string, number> = {};
+    const spendByUser: Record<string, number> = {};
+    for (const o of ordersR.filter(notRejected)) {
+      ordersByUser[o.user_id] = (ordersByUser[o.user_id] ?? 0) + 1;
+      spendByUser[o.user_id] = (spendByUser[o.user_id] ?? 0) + Number(o.price || 0);
+    }
+    const customersByOrders = Object.entries(ordersByUser).sort((a,b) => b[1]-a[1]).map(([id, count]) => ({ id, name: userLabel(id), count }));
+    const customersBySpend = Object.entries(spendByUser).sort((a,b) => b[1]-a[1]).map(([id, total]) => ({ id, name: userLabel(id), total }));
+
+    // Largest / least orders by price
+    const ordersByPrice = ordersR.filter(notRejected).slice().sort((a: any, b: any) => Number(b.price) - Number(a.price));
+    const largestOrders = ordersByPrice.slice(0, 20).map((o: any) => ({ id: o.id, name: o.service_name, price: Number(o.price), user: userLabel(o.user_id) }));
+    const leastOrders = ordersByPrice.slice().reverse().slice(0, 20).map((o: any) => ({ id: o.id, name: o.service_name, price: Number(o.price), user: userLabel(o.user_id) }));
+
+    // Payment gateways from wallet deposit descriptions ("Deposit via X")
+    const gatewayCounts: Record<string, number> = {};
+    for (const t of txsR.filter((x: any) => x.type === "deposit")) {
+      const m = /Deposit via\s+(.+?)$/i.exec((t.description ?? "").trim());
+      const g = m ? m[1] : "Unknown";
+      gatewayCounts[g] = (gatewayCounts[g] ?? 0) + 1;
+    }
+    const paymentGateways = Object.entries(gatewayCounts).sort((a,b) => b[1]-a[1]).map(([name, count]) => ({ name, count }));
+
+    // Growth analytics
+    const inMonth = (arr: any[], start: Date, end: Date) => arr.filter((x: any) => {
+      const t = new Date(x.created_at).getTime();
+      return t >= start.getTime() && t <= end.getTime();
+    });
+    const monthEnd = new Date(); monthEnd.setHours(23,59,59,999);
+    const thisMonthUsers = inMonth(allUsers, startMonth, monthEnd).length;
+    const prevMonthUsers = inMonth(allUsers, prevMonthStart, prevMonthEnd).length;
+    const thisMonthOrders = inMonth(allOrders.filter(notRejected), startMonth, monthEnd);
+    const prevMonthOrders = inMonth(allOrders.filter(notRejected), prevMonthStart, prevMonthEnd);
+    const thisMonthRevenue = thisMonthOrders.reduce((s: number, o: any) => s + Number(o.price || 0), 0);
+    const prevMonthRevenue = prevMonthOrders.reduce((s: number, o: any) => s + Number(o.price || 0), 0);
+    const thisMonthServices = new Set(thisMonthOrders.map((o: any) => o.service_id)).size;
+    const prevMonthServices = new Set(prevMonthOrders.map((o: any) => o.service_id)).size;
+    const pct = (cur: number, prev: number) => prev === 0 ? (cur > 0 ? 100 : 0) : ((cur - prev) / prev) * 100;
+
+    // Returning customer growth: customers with >1 order this month vs prev
+    const uniqUserOrderCountInRange = (start: Date, end: Date) => {
+      const c: Record<string, number> = {};
+      for (const o of inMonth(allOrders.filter(notRejected), start, end)) c[o.user_id] = (c[o.user_id] ?? 0) + 1;
+      return Object.values(c).filter((n) => n > 1).length;
+    };
+    const returningThis = uniqUserOrderCountInRange(startMonth, monthEnd);
+    const returningPrev = uniqUserOrderCountInRange(prevMonthStart, prevMonthEnd);
+
+    // Leaderboards (top 10)
+    const topServiceRevenue: Record<string, number> = {};
+    const topServiceCount: Record<string, number> = {};
+    for (const o of allOrders.filter(notRejected)) {
+      topServiceCount[o.service_name] = (topServiceCount[o.service_name] ?? 0) + 1;
+      topServiceRevenue[o.service_name] = (topServiceRevenue[o.service_name] ?? 0) + Number(o.price || 0);
+    }
+    const top10Services = Object.entries(topServiceCount).sort((a,b) => b[1]-a[1]).slice(0,10).map(([name, count]) => ({ name, count }));
+    const top10ServicesRevenue = Object.entries(topServiceRevenue).sort((a,b) => b[1]-a[1]).slice(0,10).map(([name, total]) => ({ name, total }));
+
+    // Top 10 countries
+    const countryCounts: Record<string, number> = {};
+    for (const u of allUsers) if (u.country) countryCounts[u.country] = (countryCounts[u.country] ?? 0) + 1;
+    const top10Countries = Object.entries(countryCounts).sort((a,b) => b[1]-a[1]).slice(0,10).map(([name, count]) => ({ name, count }));
+
     return {
-      todayCount: (orders ?? []).filter((o: any) => new Date(o.created_at) >= today && notRejected(o)).length,
+      // Existing keys (for compatibility with any other consumer)
+      todayCount: allOrders.filter((o: any) => new Date(o.created_at) >= today && notRejected(o)).length,
       orderCount: ordersR.filter(notRejected).length,
-      inProgress: (orders ?? []).filter((o: any) => o.status === "in_progress").length,
-      completed: (orders ?? []).filter((o: any) => o.status === "completed").length,
-      pendingRev: (orders ?? []).filter((o: any) => o.status === "revision_requested").length,
+      inProgress: allOrders.filter((o: any) => o.status === "in_progress").length,
+      completed: allOrders.filter((o: any) => o.status === "completed").length,
+      pendingRev: revisionRequestsCount,
       revenue: ordersR.filter(notRejected).reduce((s: number, o: any) => s + Number(o.price || 0), 0),
       deposits: txsR.filter((t: any) => t.type === "deposit").reduce((s: number, t: any) => s + Number(t.amount || 0), 0),
       userCount: usersR.length,
-      totalUsers: (users ?? []).length,
+      totalUsers: allUsers.length,
+
+      // Overview counts (all-time)
+      overview: {
+        revisionRequests: revisionRequestsCount,
+        cancelled: cancelledCount,
+        pending: pendingCount,
+        rejected: rejectedCount,
+        overdue: overdueCount,
+        totalFilesUploaded: totalFiles,
+        completedToday: completedBy(today, endOfToday),
+        completedThisWeek: completedBy(startWeek),
+        completedThisMonth: completedBy(startMonth),
+        refundTotal,
+      },
+
+      // Rankings (filtered by range)
+      mostOrderedTasks,
+      mostOrderedCategories,
+      tasksWithMostRevisions,
+      customersByOrders,
+      customersBySpend,
+      largestOrders,
+      leastOrders,
+      paymentGateways,
+
+      // Growth (month over month, all-time based)
+      growth: {
+        monthly: pct(thisMonthOrders.length + thisMonthUsers + thisMonthRevenue, prevMonthOrders.length + prevMonthUsers + prevMonthRevenue),
+        customers: pct(thisMonthUsers, prevMonthUsers),
+        revenue: pct(thisMonthRevenue, prevMonthRevenue),
+        orders: pct(thisMonthOrders.length, prevMonthOrders.length),
+        services: pct(thisMonthServices, prevMonthServices),
+        returning: pct(returningThis, returningPrev),
+      },
+
+      // Leaderboards (all-time)
+      top10CustomersByOrders: Object.entries(
+        allOrders.filter(notRejected).reduce((acc: Record<string, number>, o: any) => { acc[o.user_id] = (acc[o.user_id] ?? 0) + 1; return acc; }, {})
+      ).sort((a,b) => (b[1] as number) - (a[1] as number)).slice(0,10).map(([id, count]) => ({ id, name: userLabel(id), count: count as number })),
+      top10CustomersBySpend: Object.entries(
+        allOrders.filter(notRejected).reduce((acc: Record<string, number>, o: any) => { acc[o.user_id] = (acc[o.user_id] ?? 0) + Number(o.price || 0); return acc; }, {})
+      ).sort((a,b) => (b[1] as number) - (a[1] as number)).slice(0,10).map(([id, total]) => ({ id, name: userLabel(id), total: total as number })),
+      top10Services,
+      top10ServicesRevenue,
+      top10Countries,
+      top10PaymentMethods: Object.entries(
+        allTxs.filter((t: any) => t.type === "deposit").reduce((acc: Record<string, number>, t: any) => {
+          const m = /Deposit via\s+(.+?)$/i.exec((t.description ?? "").trim());
+          const g = m ? m[1] : "Unknown";
+          acc[g] = (acc[g] ?? 0) + 1;
+          return acc;
+        }, {})
+      ).sort((a,b) => (b[1] as number) - (a[1] as number)).slice(0,10).map(([name, count]) => ({ name, count: count as number })),
     };
   });
+
 
 export const promoteSelfToAdmin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
