@@ -48,8 +48,15 @@ export const logSession = createServerFn({ method: "POST" })
     const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
 
     if (data.session_id) {
+      const { data: existing } = await (supabase as any)
+        .from("user_sessions")
+        .select("id, terminated_at")
+        .eq("id", data.session_id)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (existing?.terminated_at) return { session_id: data.session_id, terminated: true };
       await (supabase as any).from("user_sessions").update({ last_seen: new Date().toISOString() }).eq("id", data.session_id).eq("user_id", userId);
-      return { session_id: data.session_id };
+      return { session_id: data.session_id, terminated: false };
     }
     const geo = await lookupIp(ip);
     const { data: row } = await (supabase as any).from("user_sessions").insert({

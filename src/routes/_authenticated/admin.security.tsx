@@ -233,7 +233,7 @@ function DetailView({ selected, kind, onBack }: { selected: { userId: string | n
           <AlertDialogHeader>
             <AlertDialogTitle>Terminate this session?</AlertDialogTitle>
             <AlertDialogDescription>
-              The user will be signed out on all devices immediately. Are you sure?
+              The selected session will be signed out. Are you sure?
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
