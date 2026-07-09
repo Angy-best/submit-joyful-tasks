@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Star, Bell, Bug, MessageSquare, ShoppingCart, RefreshCcw, LifeBuoy } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
+import { StatusTag as StatusBadge } from "./admin.orders";
 
 export const Route = createFileRoute("/_authenticated/admin/notifications")({
   head: () => ({ meta: [{ title: "Notifications · Admin" }, { name: "robots", content: "noindex" }] }),
@@ -88,8 +89,9 @@ function AdminNotificationsPage() {
                 <Icon className="h-4 w-4" />
               </div>
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <p className={cn("font-medium truncate", isNew && "text-red-500")}>{n.title}</p>
+                  {n.status && <StatusBadge status={n.status} />}
                   <span className="text-xs text-muted-foreground shrink-0">{new Date(n.at).toLocaleString()}</span>
                 </div>
                 {n.body && <p className="mt-0.5 text-sm text-muted-foreground line-clamp-2">{n.body}</p>}

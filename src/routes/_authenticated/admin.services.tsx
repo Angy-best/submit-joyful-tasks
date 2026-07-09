@@ -10,16 +10,20 @@ import { Label } from "@/components/ui/label";
 import { formatUsd, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 import { toast } from "sonner";
 import { useMemo, useState } from "react";
+import { Plus } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/services")({
   component: AdminServices,
 });
 const MODELS: PricingModel[] = ["per_word","per_minute","per_slide","per_page","per_email","per_design","per_project"];
 
-// Extract leading letter (A. / B. / …) to sort by category letter.
 function categoryLetter(c: string): string {
   const m = c.match(/^([A-Z])\./);
   return m ? m[1] : "Z";
+}
+
+function slugify(s: string) {
+  return s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
 function AdminServices() {
@@ -34,6 +38,14 @@ function AdminServices() {
   });
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<any>({});
+  const [extraCategories, setExtraCategories] = useState<string[]>([]);
+
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    (data ?? []).forEach((s: any) => s.category && set.add(s.category));
+    extraCategories.forEach(c => set.add(c));
+    return Array.from(set).sort((a, b) => categoryLetter(a).localeCompare(categoryLetter(b)) || a.localeCompare(b));
+  }, [data, extraCategories]);
 
   const grouped = useMemo(() => {
     const list = data ?? [];
@@ -55,10 +67,36 @@ function AdminServices() {
 
   function startEdit(s: any) { setEditingId(s.id); setForm({ ...s }); }
 
+  function startNew(cat?: string) {
+    setEditingId("__new__");
+    setForm({
+      id: undefined,
+      name: "",
+      slug: "",
+      category: cat ?? categories[0] ?? "",
+      pricing_model: "per_project",
+      unit_price: 0,
+      delivery_days: 3,
+      active: true,
+      description: "",
+    });
+  }
+
+  function addCategory() {
+    const name = window.prompt("New category name (e.g. 'L. Marketing')");
+    if (!name || !name.trim()) return;
+    const trimmed = name.trim();
+    if (categories.includes(trimmed)) { toast.info("Category already exists"); return; }
+    setExtraCategories(prev => [...prev, trimmed]);
+    toast.success(`Added category "${trimmed}". Create a task under it.`);
+  }
+
   async function save() {
     try {
+      const slug = form.slug?.trim() || slugify(form.name || "");
+      if (!form.name || !form.category || !slug) { toast.error("Name, category, and slug required"); return; }
       await upsert({ data: {
-        id: form.id, category: form.category, name: form.name, slug: form.slug,
+        id: form.id, category: form.category, name: form.name, slug,
         pricing_model: form.pricing_model, unit_price: Number(form.unit_price),
         delivery_days: Number(form.delivery_days), active: !!form.active, description: form.description ?? "",
       }});
@@ -68,34 +106,36 @@ function AdminServices() {
     } catch (e: any) { toast.error(e?.message ?? "Failed"); }
   }
 
+  const editingNew = editingId === "__new__";
+
   return (
     <div className="space-y-6">
-      <p className="text-sm text-muted-foreground">Tasks grouped by category (A → K), same order as the customer order page.</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-muted-foreground">Tasks grouped by category (A → K).</p>
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" onClick={addCategory}><Plus className="h-4 w-4 mr-1" />Add category</Button>
+          <Button size="sm" onClick={() => startNew()}><Plus className="h-4 w-4 mr-1" />Add task</Button>
+        </div>
+      </div>
+
+      {editingNew && (
+        <Card className="p-4">
+          <h3 className="font-medium mb-2">New task</h3>
+          <EditForm form={form} setForm={setForm} categories={categories} onSave={save} onCancel={() => setEditingId(null)} />
+        </Card>
+      )}
+
       {grouped.map(([cat, items]) => (
         <section key={cat}>
-          <h2 className="font-display text-lg mb-2">{cat}</h2>
+          <div className="flex items-center justify-between mb-2">
+            <h2 className="font-display text-lg">{cat}</h2>
+            <Button size="sm" variant="ghost" onClick={() => startNew(cat)}><Plus className="h-4 w-4 mr-1" />Add to {cat.split(".")[0] || cat}</Button>
+          </div>
           <Card className="divide-y divide-border">
             {items.map((s: any) => (
               <div key={s.id} className="p-4 space-y-2">
                 {editingId === s.id ? (
-                  <div className="grid gap-2 md:grid-cols-6">
-                    <div className="md:col-span-2"><Label>Name</Label><Input value={form.name} onChange={(e) => setForm({...form, name: e.target.value})} /></div>
-                    <div><Label>Category</Label><Input value={form.category} onChange={(e) => setForm({...form, category: e.target.value})} /></div>
-                    <div><Label>Model</Label>
-                      <select value={form.pricing_model} onChange={(e) => setForm({...form, pricing_model: e.target.value})}
-                        className="w-full rounded-md border border-border bg-background px-2 py-2 text-sm h-9">
-                        {MODELS.map(m => <option key={m} value={m}>{m}</option>)}
-                      </select>
-                    </div>
-                    <div><Label>Price</Label><Input type="number" step="0.01" value={form.unit_price} onChange={(e) => setForm({...form, unit_price: e.target.value})} /></div>
-                    <div><Label>Days</Label><Input type="number" value={form.delivery_days} onChange={(e) => setForm({...form, delivery_days: e.target.value})} /></div>
-                    <div className="md:col-span-4"><Label>Description</Label><Input value={form.description ?? ""} onChange={(e) => setForm({...form, description: e.target.value})} /></div>
-                    <label className="flex items-end gap-2 text-sm"><input type="checkbox" checked={!!form.active} onChange={(e) => setForm({...form, active: e.target.checked})} /> Active</label>
-                    <div className="flex items-end gap-2">
-                      <Button size="sm" onClick={save}>Save</Button>
-                      <Button size="sm" variant="outline" onClick={() => setEditingId(null)}>Cancel</Button>
-                    </div>
-                  </div>
+                  <EditForm form={form} setForm={setForm} categories={categories} onSave={save} onCancel={() => setEditingId(null)} />
                 ) : (
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -110,6 +150,37 @@ function AdminServices() {
           </Card>
         </section>
       ))}
+    </div>
+  );
+}
+
+function EditForm({ form, setForm, categories, onSave, onCancel }: any) {
+  return (
+    <div className="grid gap-2 md:grid-cols-6">
+      <div className="md:col-span-2"><Label>Name</Label><Input value={form.name ?? ""} onChange={(e) => setForm({...form, name: e.target.value})} /></div>
+      <div className="md:col-span-2">
+        <Label>Category</Label>
+        <select value={form.category ?? ""} onChange={(e) => setForm({...form, category: e.target.value})}
+          className="w-full rounded-md border border-border bg-background px-2 py-2 text-sm h-9">
+          <option value="" disabled>Select category…</option>
+          {categories.map((c: string) => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </div>
+      <div><Label>Model</Label>
+        <select value={form.pricing_model ?? "per_project"} onChange={(e) => setForm({...form, pricing_model: e.target.value})}
+          className="w-full rounded-md border border-border bg-background px-2 py-2 text-sm h-9">
+          {MODELS.map(m => <option key={m} value={m}>{m}</option>)}
+        </select>
+      </div>
+      <div><Label>Price</Label><Input type="number" step="0.01" value={form.unit_price ?? 0} onChange={(e) => setForm({...form, unit_price: e.target.value})} /></div>
+      <div><Label>Days</Label><Input type="number" value={form.delivery_days ?? 1} onChange={(e) => setForm({...form, delivery_days: e.target.value})} /></div>
+      <div><Label>Slug</Label><Input value={form.slug ?? ""} onChange={(e) => setForm({...form, slug: e.target.value})} placeholder="auto from name" /></div>
+      <div className="md:col-span-4"><Label>Description</Label><Input value={form.description ?? ""} onChange={(e) => setForm({...form, description: e.target.value})} /></div>
+      <label className="flex items-end gap-2 text-sm"><input type="checkbox" checked={!!form.active} onChange={(e) => setForm({...form, active: e.target.checked})} /> Active</label>
+      <div className="flex items-end gap-2">
+        <Button size="sm" onClick={onSave}>Save</Button>
+        <Button size="sm" variant="outline" onClick={onCancel}>Cancel</Button>
+      </div>
     </div>
   );
 }
