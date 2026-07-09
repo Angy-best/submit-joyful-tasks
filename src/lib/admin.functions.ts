@@ -534,16 +534,23 @@ export const adminListJuniors = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     const ids = (roles ?? []).map((r: any) => r.user_id);
     if (ids.length === 0) return [];
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: profiles } = await context.supabase
       .from("profiles").select("id, first_name, email").in("id", ids);
     const byId = new Map((profiles ?? []).map((p: any) => [p.id, p]));
-    return (roles ?? []).map((r: any) => {
+    const results: any[] = [];
+    for (const r of (roles ?? []) as any[]) {
       const p: any = byId.get(r.user_id) ?? {};
-      // username was stored as first_name at creation; strip synthetic email suffix
       const email = (p.email ?? "") as string;
       const username = p.first_name || email.replace(/@junior\.local$/, "");
-      return { id: r.user_id, username, created_at: r.created_at };
-    });
+      let password_plain: string | null = null;
+      try {
+        const { data: u } = await supabaseAdmin.auth.admin.getUserById(r.user_id);
+        password_plain = ((u?.user?.user_metadata as any)?.password_plain as string) ?? null;
+      } catch { /* ignore */ }
+      results.push({ id: r.user_id, username, password_plain, created_at: r.created_at });
+    }
+    return results;
   });
 
 export const adminAddJunior = createServerFn({ method: "POST" })
@@ -560,14 +567,49 @@ export const adminAddJunior = createServerFn({ method: "POST" })
       email,
       password: data.password,
       email_confirm: true,
-      user_metadata: { first_name: data.username, junior_admin: true },
+      user_metadata: { first_name: data.username, junior_admin: true, password_plain: data.password },
     });
     if (error || !created?.user) throw new Error(error?.message ?? "Could not create junior admin");
-    // Remove default 'user' role and grant 'junior_admin'
     await supabaseAdmin.from("user_roles").delete().eq("user_id", created.user.id);
     const { error: rErr } = await supabaseAdmin.from("user_roles").insert({ user_id: created.user.id, role: "junior_admin" as any });
     if (rErr) throw new Error(rErr.message);
     return { ok: true, email };
+  });
+
+export const adminUpdateJunior = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) =>
+    z.object({
+      userId: z.string().uuid(),
+      username: z.string().min(3).max(40).regex(/^[a-zA-Z0-9._-]+$/),
+      password: z.string().min(8).max(80).optional(),
+    }).parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    await assertGate(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: isAdmin } = await supabaseAdmin.rpc("has_role", { _user_id: data.userId, _role: "admin" as any });
+    if (isAdmin) throw new Error("Refusing to edit a full admin");
+    const email = `${data.username.toLowerCase()}@junior.local`;
+    let existingPlain: string | null = null;
+    try {
+      const { data: u } = await supabaseAdmin.auth.admin.getUserById(data.userId);
+      existingPlain = ((u?.user?.user_metadata as any)?.password_plain as string) ?? null;
+    } catch { /* ignore */ }
+    const attrs: any = {
+      email,
+      user_metadata: {
+        first_name: data.username,
+        junior_admin: true,
+        password_plain: data.password && data.password.length > 0 ? data.password : existingPlain,
+      },
+    };
+    if (data.password && data.password.length > 0) attrs.password = data.password;
+    const { error: uErr } = await supabaseAdmin.auth.admin.updateUserById(data.userId, attrs);
+    if (uErr) throw new Error(uErr.message);
+    await supabaseAdmin.from("profiles").update({ first_name: data.username, email }).eq("id", data.userId);
+    return { ok: true };
   });
 
 export const adminDeleteJunior = createServerFn({ method: "POST" })
@@ -577,7 +619,6 @@ export const adminDeleteJunior = createServerFn({ method: "POST" })
     await assertAdmin(context.supabase, context.userId);
     await assertGate(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // Safety: verify target is actually a junior_admin, not a full admin
     const { data: isAdmin } = await supabaseAdmin.rpc("has_role", { _user_id: data.userId, _role: "admin" as any });
     if (isAdmin) throw new Error("Refusing to delete a full admin");
     const { error } = await supabaseAdmin.auth.admin.deleteUser(data.userId);
