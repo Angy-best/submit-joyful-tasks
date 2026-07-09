@@ -1,0 +1,399 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  getAppSettings,
+  updateAppSetting,
+  adminListStorageFiles,
+  adminDeleteStorageFiles,
+} from "@/lib/settings.functions";
+import { Trash2, Play, Upload, RefreshCw } from "lucide-react";
+
+export const Route = createFileRoute("/_authenticated/admin/settings")({
+  component: AdminSettings,
+});
+
+type Preset = "week" | "month" | "year" | "custom";
+
+function AdminSettings() {
+  const qc = useQueryClient();
+  const load = useServerFn(getAppSettings);
+  const save = useServerFn(updateAppSetting);
+
+  const { data: settings } = useQuery({ queryKey: ["app-settings"], queryFn: () => load() });
+
+  return (
+    <div className="space-y-8">
+      <PauseCard settings={settings} save={save} qc={qc} />
+      <OrderCapsCard settings={settings} save={save} qc={qc} />
+      <UploadLimitsCard settings={settings} save={save} qc={qc} />
+      <NotificationSoundsCard settings={settings} save={save} qc={qc} />
+      <FilesCard />
+    </div>
+  );
+}
+
+// ============ Pause orders ============
+
+function PauseCard({ settings, save, qc }: any) {
+  const cur = settings?.orders_pause ?? { enabled: false, until: null, message: "" };
+  const [enabled, setEnabled] = useState(!!cur.enabled);
+  const [until, setUntil] = useState<string>(cur.until ? new Date(cur.until).toISOString().slice(0, 10) : "");
+  const [message, setMessage] = useState<string>(cur.message || "");
+  useEffect(() => {
+    setEnabled(!!cur.enabled);
+    setUntil(cur.until ? new Date(cur.until).toISOString().slice(0, 10) : "");
+    setMessage(cur.message || "");
+  }, [settings]); // eslint-disable-line
+
+  async function submit() {
+    try {
+      await save({ data: { key: "orders_pause", value: {
+        enabled,
+        until: until ? new Date(until + "T23:59:59").toISOString() : null,
+        message: message || "We are at task overload right now. Please try again in a day or two.",
+      } } });
+      toast.success("Pause settings saved");
+      qc.invalidateQueries({ queryKey: ["app-settings"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+
+  return (
+    <Card className="p-5 space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="font-display text-xl">Pause new orders</h2>
+          <p className="text-sm text-muted-foreground">Show a "task overload" message so users can't place new orders.</p>
+        </div>
+        <Switch checked={enabled} onCheckedChange={setEnabled} />
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        <div>
+          <Label>Reopen date (optional)</Label>
+          <Input type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
+          <p className="mt-1 text-xs text-muted-foreground">Leave empty to pause indefinitely.</p>
+        </div>
+        <div>
+          <Label>Message shown to users</Label>
+          <Textarea rows={2} value={message} onChange={(e) => setMessage(e.target.value)} />
+        </div>
+      </div>
+      <Button onClick={submit}>Save</Button>
+    </Card>
+  );
+}
+
+// ============ Order caps ============
+
+function OrderCapsCard({ settings, save, qc }: any) {
+  const cur = settings?.order_caps ?? { per_day: 0, per_week: 0, per_month: 0, per_year: 0 };
+  const [caps, setCaps] = useState(cur);
+  useEffect(() => { setCaps(settings?.order_caps ?? cur); }, [settings]); // eslint-disable-line
+
+  async function submit() {
+    try {
+      await save({ data: { key: "order_caps", value: {
+        per_day: Number(caps.per_day) || 0,
+        per_week: Number(caps.per_week) || 0,
+        per_month: Number(caps.per_month) || 0,
+        per_year: Number(caps.per_year) || 0,
+      } } });
+      toast.success("Order caps saved");
+      qc.invalidateQueries({ queryKey: ["app-settings"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+
+  return (
+    <Card className="p-5 space-y-4">
+      <div>
+        <h2 className="font-display text-xl">Order caps</h2>
+        <p className="text-sm text-muted-foreground">Set 0 to disable a cap. Users hitting a cap see the same "task overload" message.</p>
+      </div>
+      <div className="grid gap-3 md:grid-cols-4">
+        {(["per_day", "per_week", "per_month", "per_year"] as const).map((k) => (
+          <div key={k}>
+            <Label className="capitalize">{k.replace("per_", "Per ")}</Label>
+            <Input type="number" min={0} value={caps[k] ?? 0} onChange={(e) => setCaps({ ...caps, [k]: Number(e.target.value) })} />
+          </div>
+        ))}
+      </div>
+      <Button onClick={submit}>Save</Button>
+    </Card>
+  );
+}
+
+// ============ Upload size limits ============
+
+const LIMIT_LABELS: Record<string, string> = {
+  image: "Images (MB)",
+  audio: "Audio (MB)",
+  video: "Video (MB)",
+  document: "Documents (MB)",
+  spreadsheet: "Spreadsheets (MB)",
+  file: "Other files (MB)",
+};
+
+function UploadLimitsCard({ settings, save, qc }: any) {
+  const def = { image: 25, audio: 200, video: 500, document: 50, spreadsheet: 50, file: 100 };
+  const cur = settings?.upload_limits_mb ?? def;
+  const [limits, setLimits] = useState<Record<string, number>>(cur);
+  useEffect(() => { setLimits(settings?.upload_limits_mb ?? def); }, [settings]); // eslint-disable-line
+
+  async function submit() {
+    try {
+      const clean: Record<string, number> = {};
+      for (const k of Object.keys(LIMIT_LABELS)) clean[k] = Math.max(1, Number(limits[k]) || 1);
+      await save({ data: { key: "upload_limits_mb", value: clean } });
+      toast.success("Upload limits saved");
+      qc.invalidateQueries({ queryKey: ["app-settings"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+
+  return (
+    <Card className="p-5 space-y-4">
+      <div>
+        <h2 className="font-display text-xl">Attachment size limits</h2>
+        <p className="text-sm text-muted-foreground">Maximum file size a user can upload for each attachment type.</p>
+      </div>
+      <div className="grid gap-3 md:grid-cols-3">
+        {Object.entries(LIMIT_LABELS).map(([k, label]) => (
+          <div key={k}>
+            <Label>{label}</Label>
+            <Input type="number" min={1} value={limits[k] ?? 1} onChange={(e) => setLimits({ ...limits, [k]: Number(e.target.value) })} />
+          </div>
+        ))}
+      </div>
+      <Button onClick={submit}>Save</Button>
+    </Card>
+  );
+}
+
+// ============ Notification sounds ============
+
+const SOUND_KINDS: { key: string; label: string }[] = [
+  { key: "new_order", label: "New order" },
+  { key: "support_ticket", label: "New support ticket" },
+  { key: "bug_report", label: "Bug report / ticket reply" },
+  { key: "order_message", label: "New order message" },
+];
+
+function NotificationSoundsCard({ settings, save, qc }: any) {
+  const cur = (settings?.notification_sounds ?? {}) as Record<string, string | null>;
+  const [busy, setBusy] = useState<string | null>(null);
+
+  async function uploadTone(kind: string, file: File) {
+    setBusy(kind);
+    try {
+      const path = `_admin/tones/${kind}-${Date.now()}-${file.name.replace(/[^\w.\-]+/g, "_")}`;
+      const { error } = await supabase.storage.from("order-uploads").upload(path, file, { upsert: true });
+      if (error) throw error;
+      const next = { ...cur, [kind]: path };
+      await save({ data: { key: "notification_sounds", value: next } });
+      toast.success("Tone saved");
+      qc.invalidateQueries({ queryKey: ["app-settings"] });
+    } catch (e: any) { toast.error(e?.message ?? "Upload failed"); }
+    finally { setBusy(null); }
+  }
+
+  async function clearTone(kind: string) {
+    const path = cur[kind];
+    if (path) await supabase.storage.from("order-uploads").remove([path]).catch(() => {});
+    const next = { ...cur, [kind]: null };
+    await save({ data: { key: "notification_sounds", value: next } });
+    qc.invalidateQueries({ queryKey: ["app-settings"] });
+  }
+
+  async function play(path: string) {
+    const { data, error } = await supabase.storage.from("order-uploads").createSignedUrl(path, 300);
+    if (error || !data) return toast.error("Cannot play");
+    const a = new Audio(data.signedUrl);
+    a.play().catch(() => toast.error("Playback blocked"));
+  }
+
+  async function requestPush() {
+    if (!("Notification" in window)) return toast.error("Not supported");
+    const p = await Notification.requestPermission();
+    if (p === "granted") toast.success("Push notifications enabled");
+    else toast.error("Permission denied");
+  }
+
+  return (
+    <Card className="p-5 space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl">Notification sounds</h2>
+          <p className="text-sm text-muted-foreground">Upload a custom tone for each event. Plays when the admin panel is open. Enable browser push to hear alerts even in background.</p>
+        </div>
+        <Button variant="outline" size="sm" onClick={requestPush}>Enable browser push</Button>
+      </div>
+      <div className="space-y-2">
+        {SOUND_KINDS.map((s) => {
+          const path = cur[s.key];
+          return (
+            <div key={s.key} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3">
+              <div className="min-w-0">
+                <p className="font-medium">{s.label}</p>
+                <p className="text-xs text-muted-foreground truncate">{path ? path.split("/").pop() : "Default sound"}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                {path && <Button size="sm" variant="outline" onClick={() => play(path)}><Play className="h-3 w-3 mr-1" />Preview</Button>}
+                <label className="inline-flex">
+                  <input type="file" accept="audio/*" className="hidden" onChange={(e) => e.target.files?.[0] && uploadTone(s.key, e.target.files[0])} />
+                  <span className="inline-flex items-center gap-1 rounded-md border border-input px-3 py-1.5 text-sm cursor-pointer hover:bg-secondary">
+                    <Upload className="h-3 w-3" />{busy === s.key ? "Uploading…" : path ? "Replace" : "Upload"}
+                  </span>
+                </label>
+                {path && <Button size="sm" variant="ghost" onClick={() => clearTone(s.key)}><Trash2 className="h-3 w-3" /></Button>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
+// ============ Files ============
+
+function rangeFor(preset: Preset, from: string, to: string) {
+  const now = new Date();
+  const end = new Date(now); end.setHours(23, 59, 59, 999);
+  if (preset === "week") {
+    const s = new Date(end); s.setDate(s.getDate() - 6); s.setHours(0, 0, 0, 0);
+    return { from: s.toISOString(), to: end.toISOString() };
+  }
+  if (preset === "month") {
+    const s = new Date(end); s.setDate(s.getDate() - 29); s.setHours(0, 0, 0, 0);
+    return { from: s.toISOString(), to: end.toISOString() };
+  }
+  if (preset === "year") {
+    const s = new Date(end); s.setFullYear(s.getFullYear() - 1); s.setHours(0, 0, 0, 0);
+    return { from: s.toISOString(), to: end.toISOString() };
+  }
+  return {
+    from: from ? new Date(from + "T00:00:00").toISOString() : undefined,
+    to: to ? new Date(to + "T23:59:59").toISOString() : undefined,
+  };
+}
+
+function humanSize(bytes: number) {
+  if (!bytes) return "—";
+  const units = ["B", "KB", "MB", "GB"];
+  let i = 0, n = bytes;
+  while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+  return `${n.toFixed(1)} ${units[i]}`;
+}
+
+function FilesCard() {
+  const qc = useQueryClient();
+  const list = useServerFn(adminListStorageFiles);
+  const del = useServerFn(adminDeleteStorageFiles);
+  const [preset, setPreset] = useState<Preset>("month");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const range = useMemo(() => rangeFor(preset, from, to), [preset, from, to]);
+  const { data: files, isFetching } = useQuery({
+    queryKey: ["admin-files", range.from, range.to],
+    queryFn: () => list({ data: { ...range, limit: 500 } }),
+  });
+
+  const total = (files ?? []).reduce((s: number, f: any) => s + Number(f.size || 0), 0);
+
+  async function bulkDelete() {
+    if (selected.size === 0) return;
+    if (!confirm(`Delete ${selected.size} file(s)? This cannot be undone.`)) return;
+    try {
+      await del({ data: { paths: Array.from(selected) } });
+      toast.success("Files deleted");
+      setSelected(new Set());
+      qc.invalidateQueries({ queryKey: ["admin-files"] });
+    } catch (e: any) { toast.error(e?.message ?? "Delete failed"); }
+  }
+
+  return (
+    <Card className="p-5 space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl">Uploaded files</h2>
+          <p className="text-sm text-muted-foreground">
+            {(files?.length ?? 0)} file{(files?.length ?? 0) === 1 ? "" : "s"} · {humanSize(total)} total
+          </p>
+        </div>
+        <Button size="sm" variant="outline" onClick={() => qc.invalidateQueries({ queryKey: ["admin-files"] })}>
+          <RefreshCw className="h-3 w-3 mr-1" /> Refresh
+        </Button>
+      </div>
+
+      <div className="flex flex-wrap items-end gap-2">
+        {(["week", "month", "year", "custom"] as Preset[]).map((p) => (
+          <Button key={p} size="sm" variant={preset === p ? "default" : "outline"} onClick={() => setPreset(p)}>
+            {p === "week" ? "Last week" : p === "month" ? "Last month" : p === "year" ? "Last year" : "Custom"}
+          </Button>
+        ))}
+        {preset === "custom" && (
+          <>
+            <div><Label className="text-xs">From</Label><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+            <div><Label className="text-xs">To</Label><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+          </>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          <Button size="sm" variant="destructive" disabled={selected.size === 0} onClick={bulkDelete}>
+            <Trash2 className="h-3 w-3 mr-1" /> Delete {selected.size > 0 ? `(${selected.size})` : ""}
+          </Button>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto rounded-md border border-border">
+        <table className="w-full text-sm">
+          <thead className="bg-secondary/40">
+            <tr>
+              <th className="p-2 text-left w-10"></th>
+              <th className="p-2 text-left">File</th>
+              <th className="p-2 text-left">Size</th>
+              <th className="p-2 text-left">Uploaded</th>
+            </tr>
+          </thead>
+          <tbody>
+            {isFetching && (!files || files.length === 0) && (
+              <tr><td colSpan={4} className="p-6 text-center text-muted-foreground">Loading…</td></tr>
+            )}
+            {(files ?? []).map((f: any) => (
+              <tr key={f.path} className="border-t border-border">
+                <td className="p-2">
+                  <input
+                    type="checkbox"
+                    checked={selected.has(f.path)}
+                    onChange={(e) => {
+                      const n = new Set(selected);
+                      if (e.target.checked) n.add(f.path); else n.delete(f.path);
+                      setSelected(n);
+                    }}
+                  />
+                </td>
+                <td className="p-2">
+                  <p className="truncate max-w-md">{f.name}</p>
+                  <p className="text-xs text-muted-foreground truncate max-w-md">{f.path}</p>
+                </td>
+                <td className="p-2">{humanSize(Number(f.size))}</td>
+                <td className="p-2 text-xs text-muted-foreground">{f.created_at ? new Date(f.created_at).toLocaleString() : "—"}</td>
+              </tr>
+            ))}
+            {(!isFetching && (files?.length ?? 0) === 0) && (
+              <tr><td colSpan={4} className="p-6 text-center text-muted-foreground">No files in range.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}

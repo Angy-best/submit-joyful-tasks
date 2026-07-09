@@ -40,6 +40,7 @@ const TABS = [
   { to: "/admin/broadcast", label: "Messages" },
   { to: "/admin/admins", label: "Admins" },
   { to: "/admin/support", label: "Support" },
+  { to: "/admin/settings", label: "Settings" },
 ];
 
 function useUnreadCount() {
