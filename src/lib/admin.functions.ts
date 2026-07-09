@@ -439,7 +439,9 @@ export const promoteSelfToAdmin = createServerFn({ method: "POST" })
 export const adminListNotifications = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    const role = await assertAdminOrJunior(context.supabase, context.userId);
+    // junior admins only see order-related notifications (no support/bug reports)
+    const skipSupport = role === "junior_admin";
     const [ordersR, ticketsR, msgsR, repliesR] = await Promise.all([
       context.supabase.from("orders").select("id,order_code,service_name,status,created_at,user_id,updated_at").order("created_at", { ascending: false }).limit(100),
       context.supabase.from("support_tickets").select("id,subject,body,status,created_at,updated_at,user_id").order("updated_at", { ascending: false }).limit(100),
