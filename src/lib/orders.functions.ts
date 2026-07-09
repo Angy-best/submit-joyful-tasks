@@ -111,6 +111,24 @@ export const createOrder = createServerFn({ method: "POST" })
       balance_after: newBalance,
     });
 
+    await supabase.from("user_messages").insert({
+      user_id: userId,
+      subject: `Receipt · ${order.order_code}`,
+      body:
+        `Payment successful.\n\n` +
+        `Order ID: #${order.order_code}\n` +
+        `Service: ${service.name}\n` +
+        `Title: ${data.title}\n` +
+        `Quantity: ${Number(data.quantity).toLocaleString()}\n` +
+        `Total paid: $${price.toFixed(2)}\n` +
+        `Expected delivery: ${expected.toISOString().slice(0, 10)}\n\n` +
+        `Tap "Download receipt" below to save a PDF copy.`,
+      category: "Receipt",
+      color: "#16a34a",
+      cta_label: "View order",
+      cta_href: `/orders/${order.id}`,
+    });
+
     await notifyAdmin(
       `[New order] ${order.order_code} · ${service.name}`,
       `<p><strong>Order:</strong> ${order.order_code}</p>

@@ -9,6 +9,7 @@ import { listInbox, markInboxRead, signInboxAttachment } from "@/lib/messages.fu
 import { useEffect, useState } from "react";
 import { Download, File as FileIcon, ChevronDown, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
+import { generateReceiptPdf } from "@/lib/receipt";
 
 export const Route = createFileRoute("/_authenticated/messages")({
   head: () => ({ meta: [{ title: "Messages · Submit Tasks" }] }),
@@ -50,6 +51,16 @@ function MessagesPage() {
     try {
       const { url } = await sign({ data: { path } });
       const a = document.createElement("a"); a.href = url; a.click();
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+
+  async function downloadReceipt(orderId: string) {
+    try {
+      const { data: order, error } = await supabase.from("orders").select("*").eq("id", orderId).maybeSingle();
+      if (error || !order) throw new Error("Order not found");
+      const { data: prof } = await supabase.from("profiles").select("first_name,last_name").eq("id", order.user_id).maybeSingle();
+      const name = prof ? `${prof.first_name ?? ""} ${prof.last_name ?? ""}`.trim() : undefined;
+      generateReceiptPdf(order as any, name);
     } catch (e: any) { toast.error(e?.message ?? "Failed"); }
   }
 
@@ -114,7 +125,14 @@ function MessagesPage() {
                           ))}
                         </ul>
                       )}
-                      {m.cta_label && m.cta_href && (
+                      {m.category === "Receipt" && m.cta_href && (
+                        <div className="mt-3 flex justify-end">
+                          <Button size="sm" onClick={() => downloadReceipt(String(m.cta_href).replace(/^\/orders\//, ""))}>
+                            <Download className="h-4 w-4 mr-1" /> Download receipt (PDF)
+                          </Button>
+                        </div>
+                      )}
+                      {m.cta_label && m.cta_href && m.category !== "Receipt" && (
                         <div className="mt-3 flex justify-end">
                           <Button asChild size="sm">
                             <Link to={m.cta_href}>{m.cta_label}</Link>

@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, useProfile } from "@/components/AppShell";
@@ -12,9 +12,11 @@ import { Label } from "@/components/ui/label";
 import { computePrice, countWords, formatUsd, addBusinessDays, formatLongDate, type PricingModel } from "@/lib/pricing";
 import { createOrder } from "@/lib/orders.functions";
 import { useServerFn } from "@tanstack/react-start";
-import { Clock, Wallet, X, RefreshCw } from "lucide-react";
+import { Clock, Wallet, X, RefreshCw, Eye } from "lucide-react";
 import { LANGUAGES } from "@/lib/languages";
 import { COUNTRIES } from "@/lib/countries";
+import { FilePreviewDialog, type PreviewFile } from "@/components/FilePreviewDialog";
+import { saveDraft, deleteDraft, getDraft } from "@/lib/drafts";
 
 // Per-slug extra selection fields (dropdowns) rendered alongside standard fields.
 type ExtraSpec = { key: string; label: string; required: boolean; options: string[] };
@@ -162,7 +164,48 @@ function OrderPage() {
   const [uploading, setUploading] = useState<FieldKey | null>(null);
   const [busy, setBusy] = useState(false);
   const [extras, setExtras] = useState<Record<string, string>>({});
+  const [preview, setPreview] = useState<PreviewFile | null>(null);
+  const hydrated = useRef(false);
   const extrasSpec = EXTRAS[slug] ?? [];
+
+  // Hydrate from draft once.
+  useEffect(() => {
+    if (hydrated.current) return;
+    const d = getDraft(slug);
+    if (d) {
+      setTitle(d.title || "");
+      setBrief(d.brief || "");
+      setInputText(d.inputText || "");
+      setLength(Number(d.length) || 0);
+      setExtras(d.extras || {});
+      setAttachments((d.attachments || []) as Attachment[]);
+    }
+    hydrated.current = true;
+  }, [slug]);
+
+  // Auto-save draft.
+  useEffect(() => {
+    if (!hydrated.current) return;
+    saveDraft({
+      slug,
+      serviceName: service?.name,
+      category: service?.category,
+      title, brief, inputText, length,
+      extras,
+      attachments,
+      updatedAt: Date.now(),
+      reason: "in_progress",
+    });
+  }, [slug, service?.name, service?.category, title, brief, inputText, length, extras, attachments]);
+
+  async function previewAttachment(a: Attachment) {
+    try {
+      const { data, error } = await supabase.storage.from("order-uploads").createSignedUrl(a.path, 300);
+      if (error || !data?.signedUrl) throw new Error(error?.message || "Cannot preview");
+      setPreview({ url: data.signedUrl, name: a.name, mime: a.mime || "" });
+    } catch (e: any) { toast.error(e?.message ?? "Preview failed"); }
+  }
+
 
   const model = (service?.pricing_model ?? "per_project") as PricingModel;
   const required = ((service?.required_fields ?? []) as string[]) as FieldKey[];
@@ -271,7 +314,15 @@ function OrderPage() {
       if (e.required && !extras[e.key]) return toast.error(`${e.label} is required`);
     }
     if (price <= 0) return toast.error("Enter enough content to calculate a price");
-    if (!canAfford) return toast.error("Insufficient wallet balance");
+    if (!canAfford) {
+      // Persist as an insufficient-funds draft; user can top up and resume.
+      saveDraft({
+        slug, serviceName: service.name, category: service.category,
+        title, brief, inputText, length, extras, attachments,
+        updatedAt: Date.now(), reason: "insufficient_funds",
+      });
+      return toast.error("Insufficient wallet balance — saved to Drafts");
+    }
 
     // Prepend extras selections into brief so the writer sees them.
     const extrasPrefix = extrasSpec
@@ -291,9 +342,16 @@ function OrderPage() {
         quantity: model === "per_project" ? 1 : quantity,
         attachments,
       }});
+      deleteDraft(slug);
       toast.success(`Order ${res.orderCode} placed`);
       navigate({ to: "/order-success/$id", params: { id: res.orderId } });
     } catch (e: any) {
+      // Keep draft so the user doesn't lose their work.
+      saveDraft({
+        slug, serviceName: service.name, category: service.category,
+        title, brief, inputText, length, extras, attachments,
+        updatedAt: Date.now(), reason: "insufficient_funds",
+      });
       toast.error(e?.message ?? "Could not place order");
     } finally { setBusy(false); }
   }
@@ -348,6 +406,7 @@ function OrderPage() {
               onUpload={upload}
               onRemove={removeAttachment}
               onReplace={replaceAttachment}
+              onPreview={previewAttachment}
               uploading={uploading === f}
             />
           ))}
@@ -373,12 +432,13 @@ function OrderPage() {
           {!canAfford && price > 0 && (
             <Link to="/wallet"><Button variant="outline" className="w-full">Add funds</Button></Link>
           )}
-          <Button className="w-full" onClick={submit} disabled={busy || price <= 0 || !canAfford}>
+          <Button className="w-full" onClick={submit} disabled={busy || price <= 0}>
             {busy ? "Placing order…" : `Pay ${formatUsd(price)} & submit`}
           </Button>
           <p className="text-center text-xs text-muted-foreground">Wallet is charged when you submit.</p>
         </aside>
       </div>
+      <FilePreviewDialog file={preview} onClose={() => setPreview(null)} />
     </AppShell>
   );
 }
@@ -396,6 +456,7 @@ function FieldInput(props: {
   onUpload: (f: FieldKey, file: File) => void;
   onRemove: (idx: number) => void;
   onReplace: (idx: number, file: File) => void;
+  onPreview: (a: Attachment) => void;
   uploading: boolean;
 }) {
 
@@ -478,6 +539,9 @@ function FieldInput(props: {
             <li key={a.path} className="flex items-center justify-between gap-2 rounded border border-border bg-secondary/50 px-2 py-1 text-xs">
               <span className="truncate min-w-0">{a.name} <span className="text-muted-foreground">· {(a.size / 1024).toFixed(0)} KB{a.durationMinutes ? ` · ${a.durationMinutes} min` : ""}{a.pageCount ? ` · ${a.pageCount} page${a.pageCount === 1 ? "" : "s"}` : ""}</span></span>
               <div className="flex shrink-0 items-center gap-2">
+                <button type="button" onClick={() => props.onPreview(a)} className="inline-flex items-center gap-1 text-primary hover:underline" aria-label="Preview file">
+                  <Eye className="h-3 w-3" /> Preview
+                </button>
                 <label className="inline-flex items-center gap-1 cursor-pointer text-primary hover:underline">
                   <RefreshCw className="h-3 w-3" /> Replace
                   <input
@@ -487,7 +551,7 @@ function FieldInput(props: {
                     onChange={(e) => { const file = e.target.files?.[0]; if (file) props.onReplace(i, file); e.currentTarget.value = ""; }}
                   />
                 </label>
-                <button type="button" onClick={() => props.onRemove(i)} className="text-muted-foreground hover:text-destructive" aria-label="Remove file"><X className="h-3 w-3" /></button>
+                <button type="button" onClick={() => props.onRemove(i)} className="text-destructive hover:text-destructive/80 inline-flex items-center gap-1" aria-label="Delete file"><X className="h-3 w-3" /> Delete</button>
               </div>
             </li>
           ))}
