@@ -1,5 +1,7 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
+import { PinGate } from "@/components/PinGate";
+import { PopupAdRenderer } from "@/components/PopupAdRenderer";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -15,5 +17,10 @@ export const Route = createFileRoute("/_authenticated")({
     if (status === "suspended") throw redirect({ to: "/suspended" });
     return { user: data.user };
   },
-  component: () => <Outlet />,
+  component: () => (
+    <PinGate>
+      <Outlet />
+      <PopupAdRenderer />
+    </PinGate>
+  ),
 });
