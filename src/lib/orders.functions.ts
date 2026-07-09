@@ -135,7 +135,9 @@ export const addFunds = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => AddFundsInput.parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    // Payment gateways are modular — this is a simulated success path.
+    const { assertActiveUser } = await import("@/lib/admin.functions");
+    await assertActiveUser(supabase, userId);
+
     // Wire real Paddle/Stripe/PayPal/Paystack/Moniepoint/Flutterwave here.
     let { data: profile, error: pErr } = await supabase
       .from("profiles")
