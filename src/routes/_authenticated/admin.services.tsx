@@ -28,7 +28,7 @@ function AdminServices() {
   const { data } = useQuery({
     queryKey: ["admin-services"],
     queryFn: async () => {
-      const { data } = await supabase.from("services").select("*").order("sort_order");
+      const { data } = await supabase.from("services").select("*").eq("active", true).order("sort_order");
       return data ?? [];
     },
   });
@@ -37,8 +37,15 @@ function AdminServices() {
 
   const grouped = useMemo(() => {
     const list = data ?? [];
+    const seenNames = new Set<string>();
+    const deduped = list.filter((s: any) => {
+      const k = (s.name ?? "").trim().toLowerCase();
+      if (seenNames.has(k)) return false;
+      seenNames.add(k);
+      return true;
+    });
     const map = new Map<string, any[]>();
-    list.forEach((s: any) => {
+    deduped.forEach((s: any) => {
       const arr = map.get(s.category) ?? [];
       arr.push(s);
       map.set(s.category, arr);

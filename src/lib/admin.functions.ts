@@ -190,7 +190,7 @@ export const adminUserDetail = createServerFn({ method: "POST" })
 
 const UpdateOrderInput = z.object({
   orderId: z.string().uuid(),
-  status: z.enum(["ordered","in_progress","waiting_for_client","completed","revision_requested","revision_in_progress","cancelled","archived"]).optional(),
+  status: z.enum(["ordered","in_progress","waiting_for_client","completed","revision_requested","revision_in_progress","cancelled","archived","rejected"]).optional(),
   expected_delivery: z.string().optional(),
 });
 export const adminUpdateOrder = createServerFn({ method: "POST" })
@@ -217,7 +217,7 @@ export const adminRejectOrder = createServerFn({ method: "POST" })
     const { data: order, error: oErr } = await supabaseAdmin
       .from("orders").select("id, user_id, price, status, order_code, service_name").eq("id", data.orderId).maybeSingle();
     if (oErr || !order) throw new Error(oErr?.message ?? "Order not found");
-    if (order.status === "cancelled") throw new Error("Order already cancelled");
+    if ((order.status as string) === "rejected") throw new Error("Order already rejected");
 
     const price = Number(order.price || 0);
     const { data: profile, error: pErr } = await supabaseAdmin
@@ -233,14 +233,14 @@ export const adminRejectOrder = createServerFn({ method: "POST" })
       user_id: order.user_id,
       amount: price,
       type: "refund",
-      description: `Refund for rejected order ${order.order_code}`,
+      description: `Order rejected · ${order.order_code}`,
       order_id: order.id,
       balance_after: newBalance,
     });
     if (txErr) throw new Error(txErr.message);
 
     const { error: sErr } = await supabaseAdmin
-      .from("orders").update({ status: "cancelled" }).eq("id", order.id);
+      .from("orders").update({ status: "rejected" as any }).eq("id", order.id);
     if (sErr) throw new Error(sErr.message);
 
     await supabaseAdmin.from("user_messages").insert({
@@ -249,7 +249,7 @@ export const adminRejectOrder = createServerFn({ method: "POST" })
       subject: `Rejected Order · ${order.order_code}`,
       body: `Your order "${order.service_name}" was rejected.\n\nReason: ${data.reason}\n\nYou have been refunded $${price.toFixed(2)} to your wallet.`,
       category: "Rejected Order",
-      color: "#dc2626",
+      color: "#f97316",
       cta_label: "View wallet",
       cta_href: "/wallet",
     });
@@ -294,10 +294,9 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
-    const { data: order } = await context.supabase.from("orders").select("id, user_id, order_code, service_name").eq("id", data.orderId).maybeSingle();
+    const { data: order } = await context.supabase.from("orders").select("id, user_id, order_code, service_name, status").eq("id", data.orderId).maybeSingle();
     if (!order) throw new Error("Order not found");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // Also drop into the order thread
     await supabaseAdmin.from("messages").insert({ order_id: order.id, sender_id: context.userId, is_admin: true, body: data.body });
     const { error } = await supabaseAdmin.from("user_messages").insert({
       user_id: order.user_id,
@@ -311,6 +310,10 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
       cta_href: `/orders/${order.id}`,
     });
     if (error) throw new Error(error.message);
+    // If admin attached deliverable files, auto-mark order as completed
+    if ((data.files?.length ?? 0) > 0 && (order.status as string) !== "completed" && (order.status as string) !== "rejected") {
+      await supabaseAdmin.from("orders").update({ status: "completed" as any }).eq("id", order.id);
+    }
     return { ok: true };
   });
 
@@ -363,15 +366,16 @@ export const adminStats = createServerFn({ method: "POST" })
     const ordersR = (orders ?? []).filter((o: any) => inRange(o.created_at));
     const txsR = (txs ?? []).filter((t: any) => inRange(t.created_at));
     const usersR = (users ?? []).filter((u: any) => inRange(u.created_at));
+    const notRejected = (o: any) => (o.status as string) !== "rejected";
 
     const today = new Date(); today.setHours(0,0,0,0);
     return {
-      todayCount: (orders ?? []).filter((o: any) => new Date(o.created_at) >= today).length,
-      orderCount: ordersR.length,
+      todayCount: (orders ?? []).filter((o: any) => new Date(o.created_at) >= today && notRejected(o)).length,
+      orderCount: ordersR.filter(notRejected).length,
       inProgress: (orders ?? []).filter((o: any) => o.status === "in_progress").length,
       completed: (orders ?? []).filter((o: any) => o.status === "completed").length,
       pendingRev: (orders ?? []).filter((o: any) => o.status === "revision_requested").length,
-      revenue: ordersR.reduce((s: number, o: any) => s + Number(o.price || 0), 0),
+      revenue: ordersR.filter(notRejected).reduce((s: number, o: any) => s + Number(o.price || 0), 0),
       deposits: txsR.filter((t: any) => t.type === "deposit").reduce((s: number, t: any) => s + Number(t.amount || 0), 0),
       userCount: usersR.length,
       totalUsers: (users ?? []).length,

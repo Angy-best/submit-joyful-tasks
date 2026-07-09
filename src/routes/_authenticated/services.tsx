@@ -21,8 +21,15 @@ function ServicesPage() {
   });
   const grouped = useMemo(() => {
     const list = services ?? [];
+    const seenNames = new Set<string>();
+    const deduped = list.filter(s => {
+      const k = (s.name ?? "").trim().toLowerCase();
+      if (seenNames.has(k)) return false;
+      seenNames.add(k);
+      return true;
+    });
     const map = new Map<string, typeof list>();
-    list.forEach(s => { const arr = map.get(s.category) ?? []; arr.push(s); map.set(s.category, arr); });
+    deduped.forEach(s => { const arr = map.get(s.category) ?? []; arr.push(s); map.set(s.category, arr); });
     return Array.from(map.entries());
   }, [services]);
 

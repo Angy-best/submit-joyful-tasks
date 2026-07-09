@@ -39,7 +39,7 @@ function AdminNotificationsPage() {
   const [seen, setSeen] = useState<Set<string>>(() => loadSet(SEEN_KEY));
   const [starred, setStarred] = useState<Set<string>>(() => loadSet(STAR_KEY));
 
-  useEffect(() => { saveSet(SEEN_KEY, seen); }, [seen]);
+  useEffect(() => { saveSet(SEEN_KEY, seen); try { window.dispatchEvent(new Event("admin-notif-seen")); } catch {} }, [seen]);
   useEffect(() => { saveSet(STAR_KEY, starred); }, [starred]);
 
   const items = data ?? [];
@@ -54,9 +54,6 @@ function AdminNotificationsPage() {
   }
   function markSeen(key: string) {
     setSeen(prev => prev.has(key) ? prev : new Set(prev).add(key));
-  }
-  function markAll() {
-    setSeen(new Set(items.map((i: any) => i.key)));
   }
 
   const unreadCount = items.filter((i: any) => !seen.has(i.key)).length;
@@ -75,7 +72,6 @@ function AdminNotificationsPage() {
               {t[0].toUpperCase() + t.slice(1)}
             </Button>
           ))}
-          <Button variant="outline" size="sm" onClick={markAll}>Mark all read</Button>
           <Button variant="outline" size="sm" onClick={() => refetch()}>Refresh</Button>
         </div>
       </div>
@@ -98,7 +94,7 @@ function AdminNotificationsPage() {
                 </div>
                 {n.body && <p className="mt-0.5 text-sm text-muted-foreground line-clamp-2">{n.body}</p>}
                 <div className="mt-2 flex gap-2">
-                  <Link to={n.href} onClick={() => markSeen(n.key)}>
+                  <Link to={n.href} search={{ from: "notifications" } as any} onClick={() => markSeen(n.key)}>
                     <Button size="sm" variant="outline">Open</Button>
                   </Link>
                   {isNew && <Button size="sm" variant="ghost" onClick={() => markSeen(n.key)}>Mark read</Button>}
