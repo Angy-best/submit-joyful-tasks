@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
+import { PasswordInput } from "@/components/PasswordInput";
 
 export const Route = createFileRoute("/_authenticated/admin/admins")({
   component: AdminAdminsPage,
@@ -50,7 +51,7 @@ function AdminAdminsPage() {
         <p className="text-sm text-muted-foreground">Anyone with these credentials can unlock the admin panel.</p>
         <form onSubmit={submit} className="mt-4 grid gap-3 md:grid-cols-3">
           <div><Label>Username</Label><Input value={u} onChange={(e) => setU(e.target.value)} /></div>
-          <div><Label>Password</Label><Input type="password" value={p} onChange={(e) => setP(e.target.value)} /></div>
+          <div><Label>Password</Label><PasswordInput value={p} onChange={(e) => setP(e.target.value)} /></div>
           <div className="flex items-end"><Button type="submit" disabled={busy}>Add admin</Button></div>
         </form>
       </Card>
