@@ -291,19 +291,24 @@ export const adminOrderDetail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ orderId: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    const role = await assertAdminOrJunior(context.supabase, context.userId);
     const { data: order } = await context.supabase.from("orders").select("*").eq("id", data.orderId).maybeSingle();
     if (!order) throw new Error("Not found");
     const { data: profile } = await context.supabase
-      .from("profiles").select("id, user_code, first_name, last_name, email").eq("id", order.user_id).maybeSingle();
-    return { order, profile };
+      .from("profiles").select("id, user_code, first_name, last_name, email, country, phone").eq("id", order.user_id).maybeSingle();
+    if (role === "junior_admin") {
+      const stripped = { ...(order as any), price: null, unit_price: null, quantity: null };
+      const strippedProfile = profile ? { id: (profile as any).id, user_code: (profile as any).user_code, first_name: (profile as any).first_name, last_name: (profile as any).last_name } : null;
+      return { order: stripped, profile: strippedProfile, role };
+    }
+    return { order, profile, role };
   });
 
 export const adminSignedUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ path: z.string().min(1) }).parse(i))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdminOrJunior(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: signed, error } = await supabaseAdmin.storage.from("order-uploads").createSignedUrl(data.path, 300, { download: true });
     if (error || !signed) throw new Error(error?.message ?? "Could not sign");
