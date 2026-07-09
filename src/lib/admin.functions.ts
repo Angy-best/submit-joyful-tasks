@@ -389,3 +389,25 @@ export const promoteSelfToAdmin = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+export const adminListNotifications = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const [ordersR, ticketsR, msgsR, repliesR] = await Promise.all([
+      context.supabase.from("orders").select("id,order_code,service_name,status,created_at,user_id,updated_at").order("created_at", { ascending: false }).limit(100),
+      context.supabase.from("support_tickets").select("id,subject,body,status,created_at,updated_at,user_id").order("updated_at", { ascending: false }).limit(100),
+      context.supabase.from("messages").select("id,order_id,body,created_at,sender_id,is_admin").eq("is_admin", false).order("created_at", { ascending: false }).limit(100),
+      context.supabase.from("support_replies").select("id,ticket_id,body,created_at,author_id,is_admin").eq("is_admin", false).order("created_at", { ascending: false }).limit(100),
+    ]);
+    const notifications: any[] = [];
+    for (const o of ordersR.data ?? []) {
+      if (o.status === "ordered") notifications.push({ key: `order-new-${o.id}`, kind: "new_order", title: `New order · ${o.order_code}`, body: o.service_name, at: o.created_at, href: `/admin/orders/${o.id}` });
+      if (o.status === "revision_requested") notifications.push({ key: `order-rev-${o.id}-${o.updated_at}`, kind: "revision", title: `Revision requested · ${o.order_code}`, body: o.service_name, at: o.updated_at, href: `/admin/orders/${o.id}` });
+    }
+    for (const t of ticketsR.data ?? []) notifications.push({ key: `ticket-${t.id}`, kind: "support", title: `Support: ${t.subject}`, body: t.body?.slice(0, 140) ?? "", at: t.updated_at ?? t.created_at, href: `/admin/support` });
+    for (const r of repliesR.data ?? []) notifications.push({ key: `reply-${r.id}`, kind: "bug_report", title: "Ticket reply from user", body: r.body?.slice(0, 140) ?? "", at: r.created_at, href: `/admin/support` });
+    for (const m of msgsR.data ?? []) notifications.push({ key: `msg-${m.id}`, kind: "order_message", title: "Order message from user", body: m.body?.slice(0, 140) ?? "", at: m.created_at, href: `/admin/orders/${m.order_id}` });
+    notifications.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+    return notifications.slice(0, 200);
+  });
