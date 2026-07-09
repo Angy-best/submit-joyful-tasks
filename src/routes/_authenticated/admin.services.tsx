@@ -221,7 +221,7 @@ function AdminServices() {
 }
 
 
-function EditForm({ form, setForm, categories, onSave, onCancel }: any) {
+function EditForm({ form, setForm, categories, onSave, onCancel, onDelete }: any) {
   return (
     <div className="grid gap-2 md:grid-cols-6">
       <div className="md:col-span-2"><Label>Name</Label><Input value={form.name ?? ""} onChange={(e) => setForm({...form, name: e.target.value})} /></div>
