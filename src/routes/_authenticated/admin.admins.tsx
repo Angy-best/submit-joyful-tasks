@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Trash2, Pencil, Eye, EyeOff, ShoppingCart, Bell, LockKeyhole } from "lucide-react";
+import { Trash2, Pencil, Eye, EyeOff } from "lucide-react";
 import { PasswordInput } from "@/components/PasswordInput";
 
 export const Route = createFileRoute("/_authenticated/admin/admins")({
@@ -71,7 +71,7 @@ function AdminAdminsPage() {
   const [confirmDelJr, setConfirmDelJr] = useState<Row | null>(null);
   const [editJr, setEditJr] = useState<Row | null>(null);
 
-  const [showPreview, setShowPreview] = useState(false);
+  
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -155,14 +155,8 @@ function AdminAdminsPage() {
 
       {/* Junior admins */}
       <section className="space-y-3">
-        <div className="flex items-start justify-between gap-4 flex-wrap">
-          <div>
-            <h2 className="font-display text-2xl">Junior admins</h2>
-            <p className="text-sm text-muted-foreground">Limited access: orders and notifications only. No prices, no user email, country, or phone.</p>
-          </div>
-          <Button variant="outline" size="sm" onClick={() => setShowPreview(true)}>
-            <Eye className="h-4 w-4 mr-1" /> Preview junior admin panel
-          </Button>
+        <div>
+          <h2 className="font-display text-2xl">Junior admins</h2>
         </div>
         <Card className="p-5">
           <h3 className="font-medium">Add junior admin</h3>
@@ -249,7 +243,7 @@ function AdminAdminsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <JuniorPreviewDialog open={showPreview} onClose={() => setShowPreview(false)} />
+      
     </div>
   );
 }
@@ -309,85 +303,6 @@ function EditDialog({
         <DialogFooter>
           <Button variant="outline" onClick={() => { onClose(); setPassword(""); setUsername(""); }}>Cancel</Button>
           <Button onClick={save} disabled={busy}>Save changes</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function JuniorPreviewDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-4xl">
-        <DialogHeader>
-          <DialogTitle>Junior admin panel — preview</DialogTitle>
-          <DialogDescription>This is what a signed-in junior admin sees. Prices, user emails, countries and phone numbers are hidden. They cannot reject orders.</DialogDescription>
-        </DialogHeader>
-
-        <div className="rounded-lg border bg-background overflow-hidden">
-          {/* Mock header */}
-          <div className="flex items-center justify-between px-4 py-3 border-b bg-muted/40">
-            <div className="flex items-center gap-2">
-              <div className="h-7 w-7 rounded bg-primary/15 grid place-items-center text-primary text-xs font-bold">JA</div>
-              <span className="font-medium text-sm">Junior admin</span>
-            </div>
-            <div className="text-xs text-muted-foreground">joel@junior.local</div>
-          </div>
-
-          <div className="grid md:grid-cols-[180px,1fr] min-h-[360px]">
-            {/* Mock sidebar */}
-            <div className="border-r bg-muted/20 p-3 space-y-1 text-sm">
-              <div className="flex items-center gap-2 px-2 py-1.5 rounded bg-primary/10 text-primary font-medium">
-                <ShoppingCart className="h-4 w-4" /> Orders
-              </div>
-              <div className="flex items-center gap-2 px-2 py-1.5 rounded text-muted-foreground">
-                <Bell className="h-4 w-4" /> Notifications
-                <span className="ml-auto text-[10px] bg-red-500 text-white rounded-full px-1.5">3</span>
-              </div>
-              <div className="mt-4 pt-3 border-t text-[11px] text-muted-foreground space-y-1">
-                <p className="flex items-center gap-1"><LockKeyhole className="h-3 w-3" /> No pricing</p>
-                <p className="flex items-center gap-1"><LockKeyhole className="h-3 w-3" /> No user contact info</p>
-                <p className="flex items-center gap-1"><LockKeyhole className="h-3 w-3" /> Cannot reject orders</p>
-              </div>
-            </div>
-
-            {/* Mock content: orders list */}
-            <div className="p-4 space-y-3">
-              <h3 className="font-display text-lg">Orders</h3>
-              {[
-                { code: "ORD-000124", service: "Logo design", status: "ordered", tag: "bg-red-500/15 text-red-600" },
-                { code: "ORD-000123", service: "Website copy", status: "in_progress", tag: "bg-red-500/15 text-red-600" },
-                { code: "ORD-000122", service: "Data entry", status: "completed", tag: "bg-emerald-500/15 text-emerald-600" },
-              ].map((o) => (
-                <div key={o.code} className="rounded-lg border p-3 bg-card">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <p className="font-medium text-sm">{o.service}</p>
-                      <p className="text-xs text-muted-foreground font-mono">{o.code}</p>
-                    </div>
-                    <span className={`text-[10px] uppercase tracking-wide px-2 py-0.5 rounded ${o.tag}`}>{o.status.replace("_", " ")}</span>
-                  </div>
-                  <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-                    <div>
-                      <p className="text-muted-foreground">Client</p>
-                      <p className="font-mono">USR-000{Math.floor(Math.random() * 900) + 100}</p>
-                    </div>
-                    <div>
-                      <p className="text-muted-foreground">Price</p>
-                      <p className="font-mono text-muted-foreground italic">hidden</p>
-                    </div>
-                  </div>
-                </div>
-              ))}
-              <p className="text-[11px] text-muted-foreground pt-2">
-                Junior admins can open an order, view its brief/files, message the client, mark it in progress, submit deliverables, and accept revision requests — but cannot see prices or reject orders.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <DialogFooter>
-          <Button onClick={onClose}>Close preview</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -85,24 +85,25 @@ function AdminNotificationsPage() {
           const isStar = starred.has(n.key);
           return (
             <div key={n.key} className={cn("flex items-start gap-3 p-4", isNew && "bg-red-500/5")}>
-              <div className={cn("mt-0.5 rounded-md p-2", isNew ? "bg-red-500/10 text-red-500" : "bg-secondary text-muted-foreground")}>
-                <Icon className="h-4 w-4" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <p className={cn("font-medium truncate", isNew && "text-red-500")}>{n.title}</p>
-                  {n.status && <StatusBadge status={n.status} />}
-                  <span className="text-xs text-muted-foreground shrink-0">{new Date(n.at).toLocaleString()}</span>
+              <Link
+                to={n.href}
+                search={{ from: "notifications" } as any}
+                onClick={() => markSeen(n.key)}
+                className="flex flex-1 items-start gap-3 min-w-0 cursor-pointer"
+              >
+                <div className={cn("mt-0.5 rounded-md p-2 shrink-0", isNew ? "bg-red-500/10 text-red-500" : "bg-secondary text-muted-foreground")}>
+                  <Icon className="h-4 w-4" />
                 </div>
-                {n.body && <p className="mt-0.5 text-sm text-muted-foreground line-clamp-2">{n.body}</p>}
-                <div className="mt-2 flex gap-2">
-                  <Link to={n.href} search={{ from: "notifications" } as any} onClick={() => markSeen(n.key)}>
-                    <Button size="sm" variant="outline">Open</Button>
-                  </Link>
-                  {isNew && <Button size="sm" variant="ghost" onClick={() => markSeen(n.key)}>Mark read</Button>}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className={cn("font-medium truncate", isNew && "text-red-500")}>{n.title}</p>
+                    {n.status && <StatusBadge status={n.status} />}
+                    <span className="text-xs text-muted-foreground shrink-0">{new Date(n.at).toLocaleString()}</span>
+                  </div>
+                  {n.body && <p className="mt-0.5 text-sm text-muted-foreground line-clamp-2">{n.body}</p>}
                 </div>
-              </div>
-              <button onClick={() => toggleStar(n.key)} aria-label="Star" className={cn("p-1", isStar ? "text-yellow-500" : "text-muted-foreground hover:text-foreground")}>
+              </Link>
+              <button onClick={() => toggleStar(n.key)} aria-label="Star" className={cn("p-1 shrink-0", isStar ? "text-yellow-500" : "text-muted-foreground hover:text-foreground")}>
                 <Star className={cn("h-4 w-4", isStar && "fill-current")} />
               </button>
             </div>
