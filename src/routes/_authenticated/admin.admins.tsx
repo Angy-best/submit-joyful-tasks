@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Trash2, Pencil, Eye, EyeOff, ShoppingCart, Bell, LockKeyhole } from "lucide-react";
+import { Trash2, Pencil, Eye, EyeOff } from "lucide-react";
 import { PasswordInput } from "@/components/PasswordInput";
 
 export const Route = createFileRoute("/_authenticated/admin/admins")({
