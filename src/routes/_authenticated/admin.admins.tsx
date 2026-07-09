@@ -182,6 +182,9 @@ function AdminAdminsPage() {
                 <CredentialCell username={j.username} password={j.password_plain} />
               </div>
               <div className="flex flex-col sm:flex-row gap-2 shrink-0">
+                <Button variant="outline" size="sm" onClick={() => setPreviewJr(j)} title="Preview junior admin view">
+                  <Eye className="h-4 w-4 mr-1" /> View
+                </Button>
                 <Button variant="outline" size="sm" onClick={() => setEditJr(j)}>
                   <Pencil className="h-4 w-4 mr-1" /> Edit
                 </Button>
