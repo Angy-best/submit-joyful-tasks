@@ -251,8 +251,97 @@ function AdminAdminsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      
+      {/* Preview junior admin: show credentials + option to sign in as them */}
+      <Dialog open={!!previewJr} onOpenChange={(o) => !o && setPreviewJr(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>View as junior admin</DialogTitle>
+            <DialogDescription>
+              Sign in with these credentials in a private/incognito window to see exactly what
+              <span className="font-mono"> {previewJr?.username}</span> sees, or use "Sign in as this junior" below
+              (this will sign you out of the admin account).
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="rounded-md border bg-muted/40 p-3 space-y-2 text-sm">
+              <CredRow label="Email" value={`${previewJr?.username ?? ""}@junior.local`} />
+              <CredRow label="Password" value={previewJr?.password_plain ?? ""} />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Junior admins can access the Orders panel (open, message, upload, submit, mark complete)
+              and their Notifications for orders. Prices, user emails, phone numbers, and country are not shown to them.
+            </p>
+          </div>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button variant="outline" onClick={() => setPreviewJr(null)}>Close</Button>
+            <Button
+              onClick={() => { setSignInAs(previewJr); setPreviewJr(null); }}
+              disabled={!previewJr?.password_plain}
+            >
+              <LogIn className="h-4 w-4 mr-1" /> Sign in as this junior
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={!!signInAs} onOpenChange={(o) => !o && setSignInAs(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Sign in as {signInAs?.username}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              You will be signed out of the admin account and signed in as this junior admin.
+              To return, sign out and log back in with your admin account.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>No</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={async (e) => {
+                e.preventDefault();
+                const jr = signInAs;
+                if (!jr || !jr.password_plain) return;
+                try {
+                  await supabase.auth.signOut();
+                  const { error } = await supabase.auth.signInWithPassword({
+                    email: `${jr.username}@junior.local`,
+                    password: jr.password_plain,
+                  });
+                  if (error) { toast.error(error.message); return; }
+                  setSignInAs(null);
+                  navigate({ to: "/admin/orders" });
+                } catch (err: any) {
+                  toast.error(err?.message ?? "Failed to sign in");
+                }
+              }}
+            >
+              Yes, sign in
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
+  );
+}
+
+function CredRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <div className="min-w-0">
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="font-mono text-sm truncate">{value || <em className="text-muted-foreground">not stored</em>}</p>
+      </div>
+      {value && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => { navigator.clipboard.writeText(value); toast.success(`${label} copied`); }}
+        >
+          <Copy className="h-4 w-4" />
+        </Button>
+      )}
+    </div>
+  );
+}
   );
 }
 
