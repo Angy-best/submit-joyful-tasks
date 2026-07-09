@@ -204,7 +204,7 @@ function AdminOrderDetail() {
             <p className="text-xs uppercase tracking-wide text-muted-foreground">Customer</p>
             {p ? (
               <Link to="/admin/users/$id" params={{ id: p.id }} className="font-medium hover:underline">
-                {p.first_name} {p.last_name} <span className="text-xs text-muted-foreground">· {(p as any).email ?? "—"} · {p.user_code}</span>
+                {p.first_name} {p.last_name}{!isJunior && <span className="text-xs text-muted-foreground"> · {(p as any).email ?? "—"} · {p.user_code}</span>}
               </Link>
             ) : <p className="text-sm text-muted-foreground">—</p>}
           </Card>
