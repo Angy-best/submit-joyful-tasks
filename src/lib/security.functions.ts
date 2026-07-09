@@ -72,7 +72,7 @@ export const adminListSecurityUsers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ kind: z.enum(["user", "admin"]) }).parse(i))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    if (!(await isAdmin(context.supabase, context.userId))) return { rows: [], owner_id: null };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     // Source of truth: auth.users (includes accounts without a profiles row, e.g. AJ101 admin)
