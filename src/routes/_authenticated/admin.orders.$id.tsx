@@ -51,7 +51,9 @@ function AdminOrderDetail() {
   }
 
   async function uploadTo(file: File): Promise<AdminFile | null> {
-    const path = `admin-messages/${id}/${Date.now()}-${file.name}`;
+    const { data: auth } = await supabase.auth.getUser();
+    const uid = auth.user?.id ?? "admin";
+    const path = `${uid}/admin-messages/${id}/${Date.now()}-${file.name}`;
     const { error } = await supabase.storage.from("order-uploads").upload(path, file, { upsert: false, contentType: file.type });
     if (error) { toast.error(error.message); return null; }
     return { name: file.name, path, size: file.size, mime: file.type };
