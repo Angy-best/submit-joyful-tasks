@@ -36,9 +36,12 @@ function AdminOrderDetail() {
     try { setFromNotifs(new URLSearchParams(window.location.search).get("from") === "notifications"); } catch {}
   }, []);
 
+  const [rejectConfirmOpen, setRejectConfirmOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [rejecting, setRejecting] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(t); }, []);
 
   const { data } = useQuery({ queryKey: ["admin-order", id], queryFn: () => detail({ data: { orderId: id } }) });
 
