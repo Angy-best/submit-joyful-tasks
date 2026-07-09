@@ -31,6 +31,11 @@ function AuthedShell() {
       try {
         const stored = sessionStorage.getItem("st_session_id");
         const res = await log({ data: { session_id: stored ?? null } });
+        if (!cancelled && res?.terminated) {
+          sessionStorage.removeItem("st_session_id");
+          await supabase.auth.signOut();
+          return;
+        }
         if (!cancelled && res?.session_id) sessionStorage.setItem("st_session_id", res.session_id);
       } catch { /* silent */ }
     }
