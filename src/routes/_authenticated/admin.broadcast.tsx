@@ -150,7 +150,7 @@ function PopupAdsCard() {
   const [cta_href, setCtaHref] = useState("");
   const [category, setCategory] = useState<"promo" | "external" | "review">("promo");
   const [position, setPosition] = useState<"center" | "top" | "bottom">("center");
-  const [trigger_when, setTrigger] = useState<"immediate" | "after_5s" | "on_order_page">("immediate");
+  const [trigger_when, setTrigger] = useState<"immediate" | "after_10s" | "after_5min" | "after_5s" | "on_order_page">("immediate");
   const [audience, setAudience] = useState<"all" | "ordered" | "non_ordered">("all");
   const [linkServiceId, setLinkServiceId] = useState<string>("");
   const [customUrl, setCustomUrl] = useState("");
