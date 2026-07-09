@@ -9,17 +9,19 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatUsd } from "@/lib/pricing";
 import { extendOrderDelivery, cancelOrderRefund, notifyOverdueIfNeeded } from "@/lib/orders.functions";
-import { FileText, Download, RefreshCcw, Lock, CheckCircle2, Clock, AlertCircle, XCircle } from "lucide-react";
+import { FileText, Download, RefreshCcw, Lock, CheckCircle2, Clock, AlertCircle, XCircle, PencilLine, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { listDrafts, deleteDraft, type Draft } from "@/lib/drafts";
 
 export const Route = createFileRoute("/_authenticated/orders/")({
   head: () => ({ meta: [{ title: "My Orders · Submit Tasks" }] }),
   component: OrdersList,
 });
 
-type TabKey = "all" | "in_progress" | "completed" | "revision_requested" | "rejected" | "cancelled";
+type TabKey = "drafts" | "all" | "in_progress" | "completed" | "revision_requested" | "rejected" | "cancelled";
 const TABS: { key: TabKey; label: string }[] = [
+  { key: "drafts", label: "Drafts" },
   { key: "all", label: "All Orders" },
   { key: "in_progress", label: "In Progress" },
   { key: "completed", label: "Completed" },
@@ -55,13 +57,31 @@ function daysSince(iso: string) {
 }
 
 function OrdersList() {
-  const [tab, setTab] = useState<TabKey>("all");
+  const [tab, setTab] = useState<TabKey>("drafts");
   const qc = useQueryClient();
   const extend = useServerFn(extendOrderDelivery);
   const cancel = useServerFn(cancelOrderRefund);
   const notify = useServerFn(notifyOverdueIfNeeded);
   const [action, setAction] = useState<{ id: string; kind: "wait" | "cancel" } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+
+  useEffect(() => {
+    const refresh = () => setDrafts(listDrafts());
+    refresh();
+    window.addEventListener("drafts-changed", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener("drafts-changed", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
+
+  // Land on "All Orders" tab if the user has no drafts.
+  useEffect(() => {
+    setTab((cur) => (cur === "drafts" && drafts.length === 0 ? "all" : cur));
+  }, [drafts.length]);
+
 
   const { data: orders } = useQuery({
     queryKey: ["orders-list"],
