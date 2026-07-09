@@ -33,7 +33,7 @@ function OrderSuccessPage() {
             <CheckCircle2 className="h-10 w-10 text-green-600 dark:text-green-400" />
           </div>
           <h1 className="mt-4 font-display text-3xl">Successful</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Your order has been placed. Our team will get started shortly.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Our experts will submit your task very soon.</p>
 
           <div className="mt-6 grid gap-2 rounded-lg border border-border bg-secondary/40 p-4 text-left text-sm">
             <Row k="Order ID" v={<span className="font-mono">{order.order_code}</span>} />

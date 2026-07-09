@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { broadcastMessage, listUsersForBroadcast } from "@/lib/messages.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/broadcast")({
-  head: () => ({ meta: [{ title: "Broadcast · Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Messages · Admin" }, { name: "robots", content: "noindex" }] }),
   component: BroadcastPage,
 });
 
@@ -26,6 +26,8 @@ function BroadcastPage() {
   const [search, setSearch] = useState("");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
+  const [category, setCategory] = useState("");
+  const [color, setColor] = useState("#3b82f6");
   const [ctaLabel, setCtaLabel] = useState("");
   const [ctaHref, setCtaHref] = useState("");
   const [busy, setBusy] = useState(false);
@@ -43,6 +45,8 @@ function BroadcastPage() {
   function toggle(id: string) {
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   }
+  function selectAll() { setSelected(filtered.map((u: any) => u.id)); }
+  function clearAll() { setSelected([]); }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -56,12 +60,14 @@ function BroadcastPage() {
           user_ids: target === "specific" ? selected : undefined,
           subject: subject || undefined,
           body,
+          category: category || undefined,
+          color: color || undefined,
           cta_label: ctaLabel || undefined,
           cta_href: ctaHref || undefined,
         },
       });
       toast.success(`Sent to ${res.sent} user${res.sent === 1 ? "" : "s"}`);
-      setSubject(""); setBody(""); setCtaLabel(""); setCtaHref(""); setSelected([]);
+      setSubject(""); setBody(""); setCtaLabel(""); setCtaHref(""); setCategory(""); setSelected([]);
     } catch (err: any) {
       toast.error(err?.message ?? "Could not send");
     } finally { setBusy(false); }
@@ -70,7 +76,7 @@ function BroadcastPage() {
   return (
     <Card className="p-6">
       <h2 className="font-display text-2xl">Send a message</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Deliver an announcement to every user or a specific list.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Message one, several, or every user. Delivered to their Messages inbox.</p>
 
       <form className="mt-6 grid gap-5" onSubmit={submit}>
         <div className="flex gap-2">
@@ -80,7 +86,11 @@ function BroadcastPage() {
 
         {target === "specific" && (
           <div className="rounded-lg border border-border p-3">
-            <Input placeholder="Search by name, email, user code" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <div className="flex flex-wrap gap-2 items-center">
+              <Input placeholder="Search by name, email, user code" value={search} onChange={(e) => setSearch(e.target.value)} className="flex-1 min-w-[200px]" />
+              <Button type="button" variant="outline" size="sm" onClick={selectAll}>Select all</Button>
+              <Button type="button" variant="ghost" size="sm" onClick={clearAll}>Clear</Button>
+            </div>
             <div className="mt-3 max-h-64 space-y-1 overflow-auto">
               {filtered.map((u: any) => (
                 <label key={u.id} className="flex cursor-pointer items-center gap-3 rounded p-2 hover:bg-secondary/50">
@@ -97,12 +107,26 @@ function BroadcastPage() {
           </div>
         )}
 
+        <div className="grid gap-4 md:grid-cols-[1fr_180px]">
+          <div>
+            <Label>Category label (optional)</Label>
+            <Input value={category} onChange={(e) => setCategory(e.target.value)} placeholder="e.g. Promo · Update · News" />
+          </div>
+          <div>
+            <Label>Category color</Label>
+            <div className="flex items-center gap-2">
+              <input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-9 w-14 rounded border border-border bg-transparent" />
+              <Input value={color} onChange={(e) => setColor(e.target.value)} />
+            </div>
+          </div>
+        </div>
+
         <div>
-          <Label>Subject (optional)</Label>
+          <Label>Title</Label>
           <Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Announcement" />
         </div>
         <div>
-          <Label>Message</Label>
+          <Label>Message body</Label>
           <Textarea rows={5} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write your message here" />
         </div>
         <div className="grid gap-4 md:grid-cols-2">

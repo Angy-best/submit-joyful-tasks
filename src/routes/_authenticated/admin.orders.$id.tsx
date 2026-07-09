@@ -1,0 +1,244 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { adminOrderDetail, adminSignedUrl, adminSendOrderMessage, adminUpdateOrder } from "@/lib/admin.functions";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { supabase } from "@/integrations/supabase/client";
+import { formatUsd, formatLongDate, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
+import { ArrowLeft, Download, File as FileIcon, Paperclip, Trash2, RefreshCcw } from "lucide-react";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/_authenticated/admin/orders/$id")({
+  component: AdminOrderDetail,
+});
+
+const STATUSES = ["ordered","in_progress","waiting_for_client","completed","revision_requested","revision_in_progress","cancelled","archived"] as const;
+
+type AdminFile = { name: string; path: string; size?: number; mime?: string };
+
+function AdminOrderDetail() {
+  const { id } = Route.useParams();
+  const detail = useServerFn(adminOrderDetail);
+  const sign = useServerFn(adminSignedUrl);
+  const send = useServerFn(adminSendOrderMessage);
+  const upd = useServerFn(adminUpdateOrder);
+  const qc = useQueryClient();
+
+  const { data } = useQuery({ queryKey: ["admin-order", id], queryFn: () => detail({ data: { orderId: id } }) });
+
+  const [subject, setSubject] = useState("");
+  const [body, setBody] = useState("");
+  const [category, setCategory] = useState("");
+  const [color, setColor] = useState("#3b82f6");
+  const [adminFiles, setAdminFiles] = useState<AdminFile[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [sending, setSending] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const replaceRef = useRef<HTMLInputElement>(null);
+  const [replaceIdx, setReplaceIdx] = useState<number | null>(null);
+
+  async function download(path: string) {
+    try {
+      const { url } = await sign({ data: { path } });
+      const a = document.createElement("a");
+      a.href = url; a.click();
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+
+  async function uploadTo(file: File): Promise<AdminFile | null> {
+    const path = `admin-messages/${id}/${Date.now()}-${file.name}`;
+    const { error } = await supabase.storage.from("order-uploads").upload(path, file, { upsert: false, contentType: file.type });
+    if (error) { toast.error(error.message); return null; }
+    return { name: file.name, path, size: file.size, mime: file.type };
+  }
+
+  async function pickAdd(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    setUploading(true);
+    try {
+      const uploaded = await Promise.all(Array.from(files).map(uploadTo));
+      setAdminFiles((prev) => [...prev, ...uploaded.filter(Boolean) as AdminFile[]]);
+    } finally { setUploading(false); if (fileRef.current) fileRef.current.value = ""; }
+  }
+
+  async function replace(files: FileList | null) {
+    if (replaceIdx == null || !files || files.length === 0) return;
+    setUploading(true);
+    try {
+      const idx = replaceIdx;
+      const old = adminFiles[idx];
+      if (old?.path) await supabase.storage.from("order-uploads").remove([old.path]).catch(() => {});
+      const nf = await uploadTo(files[0]);
+      if (nf) setAdminFiles((prev) => prev.map((x, i) => i === idx ? nf : x));
+    } finally { setUploading(false); setReplaceIdx(null); if (replaceRef.current) replaceRef.current.value = ""; }
+  }
+
+  async function removeFile(idx: number) {
+    const f = adminFiles[idx];
+    if (f?.path) await supabase.storage.from("order-uploads").remove([f.path]).catch(() => {});
+    setAdminFiles((prev) => prev.filter((_, i) => i !== idx));
+  }
+
+  async function submitMsg(e: React.FormEvent) {
+    e.preventDefault();
+    if (!body.trim()) { toast.error("Message body is required"); return; }
+    setSending(true);
+    try {
+      await send({ data: { orderId: id, subject: subject || undefined, body, category: category || undefined, color: color || undefined, files: adminFiles } });
+      toast.success("Message sent to user");
+      setSubject(""); setBody(""); setCategory(""); setAdminFiles([]);
+    } catch (err: any) { toast.error(err?.message ?? "Failed"); }
+    finally { setSending(false); }
+  }
+
+  async function setStatus(status: string) {
+    try { await upd({ data: { orderId: id, status: status as any } }); toast.success("Status updated"); qc.invalidateQueries({ queryKey: ["admin-order", id] }); }
+    catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+
+  if (!data) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  const o = data.order;
+  const p = data.profile;
+  const attachments: any[] = Array.isArray(o.attachments) ? o.attachments : [];
+  const model = o.pricing_model as PricingModel;
+
+  return (
+    <div className="space-y-6">
+      <Link to="/admin/orders" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="h-3 w-3" /> All orders
+      </Link>
+
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <div>
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">{o.category}</p>
+          <h1 className="font-display text-3xl">{o.service_name}</h1>
+          <p className="text-sm font-mono text-muted-foreground">{o.order_code}</p>
+        </div>
+        <select value={o.status} onChange={(e) => setStatus(e.target.value)} className="rounded-md border border-border bg-background px-2 py-1 text-sm">
+          {STATUSES.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}
+        </select>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+        <div className="space-y-4">
+          <Card className="p-5">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">Customer</p>
+            {p ? (
+              <Link to="/admin/users/$id" params={{ id: p.id }} className="font-medium hover:underline">
+                {p.first_name} {p.last_name} <span className="text-xs text-muted-foreground">· {p.email} · {p.user_code}</span>
+              </Link>
+            ) : <p className="text-sm text-muted-foreground">—</p>}
+          </Card>
+
+          <Card className="p-5">
+            <h3 className="font-display text-lg">{o.title}</h3>
+            {o.brief && <p className="mt-2 whitespace-pre-line text-sm text-muted-foreground">{o.brief}</p>}
+          </Card>
+
+          <Card className="p-5">
+            <h3 className="font-display text-lg mb-3">Customer attachments</h3>
+            {attachments.length === 0 && <p className="text-sm text-muted-foreground">None.</p>}
+            <ul className="space-y-2">
+              {attachments.map((a, i) => (
+                <li key={i} className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm">{a.name}</p>
+                      <p className="text-xs text-muted-foreground">{a.mime ?? "file"}{a.size ? ` · ${(a.size / 1024).toFixed(0)} KB` : ""}</p>
+                    </div>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => download(a.path)}>
+                    <Download className="h-4 w-4 mr-1" /> Download
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </Card>
+
+          <Card className="p-5">
+            <h3 className="font-display text-lg">Send message to customer</h3>
+            <p className="text-sm text-muted-foreground">Goes into their Messages inbox. Attach files if needed.</p>
+            <form onSubmit={submitMsg} className="mt-4 space-y-3">
+              <div className="grid gap-3 md:grid-cols-2">
+                <div>
+                  <Label>Category (label)</Label>
+                  <Input value={category} onChange={(e) => setCategory(e.target.value)} placeholder="e.g. Update" />
+                </div>
+                <div>
+                  <Label>Category color</Label>
+                  <div className="flex items-center gap-2">
+                    <input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-9 w-14 rounded border border-border bg-transparent" />
+                    <Input value={color} onChange={(e) => setColor(e.target.value)} className="flex-1" />
+                  </div>
+                </div>
+              </div>
+              <div>
+                <Label>Subject</Label>
+                <Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="(optional)" />
+              </div>
+              <div>
+                <Label>Message</Label>
+                <Textarea rows={5} value={body} onChange={(e) => setBody(e.target.value)} />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between">
+                  <Label>Attachments</Label>
+                  <div className="flex gap-2">
+                    <input ref={fileRef} type="file" multiple hidden onChange={(e) => pickAdd(e.target.files)} />
+                    <input ref={replaceRef} type="file" hidden onChange={(e) => replace(e.target.files)} />
+                    <Button type="button" size="sm" variant="outline" onClick={() => fileRef.current?.click()} disabled={uploading}>
+                      <Paperclip className="h-4 w-4 mr-1" /> {uploading ? "Uploading…" : "Add file"}
+                    </Button>
+                  </div>
+                </div>
+                {adminFiles.length > 0 && (
+                  <ul className="mt-2 space-y-2">
+                    {adminFiles.map((f, i) => (
+                      <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
+                        <span className="truncate">{f.name}</span>
+                        <div className="flex gap-1">
+                          <Button type="button" size="sm" variant="ghost" onClick={() => { setReplaceIdx(i); replaceRef.current?.click(); }}>
+                            <RefreshCcw className="h-4 w-4" />
+                          </Button>
+                          <Button type="button" size="sm" variant="ghost" onClick={() => removeFile(i)}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div className="flex justify-end">
+                <Button type="submit" disabled={sending}>{sending ? "Sending…" : "Send message"}</Button>
+              </div>
+            </form>
+          </Card>
+        </div>
+
+        <aside className="space-y-3">
+          <Card className="p-5 space-y-2 text-sm">
+            <Row k="Price" v={formatUsd(Number(o.price))} />
+            <Row k="Pricing" v={`${formatUsd(Number(o.unit_price))} ${PRICING_LABEL[model]}`} />
+            {model !== "per_project" && <Row k="Quantity" v={Number(o.quantity).toLocaleString()} />}
+            <Row k="Delivery" v={`${o.delivery_days} days`} />
+            <Row k="Expected" v={formatLongDate(new Date(o.expected_delivery))} />
+            <Row k="Placed" v={new Date(o.created_at).toLocaleString()} />
+          </Card>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function Row({ k, v }: { k: string; v: React.ReactNode }) {
+  return <div className="flex justify-between"><span className="text-muted-foreground">{k}</span><span>{v}</span></div>;
+}

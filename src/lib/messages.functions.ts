@@ -6,7 +6,7 @@ export const listInbox = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("user_messages")
-      .select("id, subject, body, cta_label, cta_href, read_at, created_at")
+      .select("id, subject, body, category, color, admin_files, cta_label, cta_href, read_at, created_at")
       .eq("user_id", context.userId)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
@@ -40,6 +40,25 @@ export const markInboxRead = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const signInboxAttachment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { path: string }) => i)
+  .handler(async ({ data, context }) => {
+    // Verify the file path belongs to a message this user owns.
+    const { data: rows } = await context.supabase
+      .from("user_messages")
+      .select("admin_files")
+      .eq("user_id", context.userId);
+    const allowed = (rows ?? []).some((r: any) =>
+      Array.isArray(r.admin_files) && r.admin_files.some((f: any) => f.path === data.path),
+    );
+    if (!allowed) throw new Error("Not allowed");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: signed, error } = await supabaseAdmin.storage.from("order-uploads").createSignedUrl(data.path, 300, { download: true });
+    if (error || !signed) throw new Error(error?.message ?? "Failed");
+    return { url: signed.signedUrl };
+  });
+
 export const broadcastMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: {
@@ -47,6 +66,8 @@ export const broadcastMessage = createServerFn({ method: "POST" })
     body: string;
     cta_label?: string;
     cta_href?: string;
+    category?: string;
+    color?: string;
     target: "all" | "specific";
     user_ids?: string[];
   }) => input)
@@ -75,6 +96,8 @@ export const broadcastMessage = createServerFn({ method: "POST" })
       sender_id: context.userId,
       subject: data.subject?.trim() || null,
       body: data.body.trim(),
+      category: data.category?.trim() || null,
+      color: data.color?.trim() || null,
       cta_label: data.cta_label?.trim() || null,
       cta_href: data.cta_href?.trim() || null,
     }));
