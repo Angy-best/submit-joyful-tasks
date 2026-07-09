@@ -146,7 +146,7 @@ function AdminServices() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">Tasks grouped by category (A → K).</p>
+        <p className="text-sm text-muted-foreground">Tasks grouped by category. New categories and tasks are added to the bottom.</p>
         <div className="flex gap-2">
           <Button size="sm" variant="outline" onClick={addCategory}><Plus className="h-4 w-4 mr-1" />Add category</Button>
           <Button size="sm" onClick={() => startNew()}><Plus className="h-4 w-4 mr-1" />Add task</Button>
