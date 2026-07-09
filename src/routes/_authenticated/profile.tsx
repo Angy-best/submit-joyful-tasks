@@ -191,7 +191,21 @@ function ProfilePage() {
           <Button className="mt-3" variant="outline" onClick={claimAdmin}>Claim admin role</Button>
         </Card>
       )}
+
+      <StaffGateCard />
     </AppShell>
+  );
+}
+
+function StaffGateCard() {
+  const navigate = useNavigate();
+  return (
+    <Card className="mt-6 p-4">
+      <div className="space-y-1">
+        <HoldToUnlock label="Hold to continue" onComplete={() => navigate({ to: "/admin/unlock" })} />
+        <HoldToUnlock label="Hold to continue" onComplete={() => navigate({ to: "/admin/unlock", search: { role: "junior" } as any })} />
+      </div>
+    </Card>
   );
 }
 
