@@ -153,17 +153,37 @@ function AdminOrderDetail() {
             {STATUSES.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}
           </select>
           {(o.status as string) !== "rejected" && (
-            <Button variant="destructive" size="sm" onClick={() => setRejectOpen(true)}>
+            <Button variant="destructive" size="sm" onClick={() => setRejectConfirmOpen(true)}>
               <XCircle className="h-4 w-4 mr-1" /> Reject order
             </Button>
           )}
         </div>
       </div>
 
+      {/* Countdown */}
+      {!["completed","rejected","cancelled"].includes(o.status as string) && (
+        <Card className="p-4">
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">Time to submit</p>
+          <p className="mt-1 text-lg font-semibold">{formatCountdown(new Date(o.expected_delivery).getTime() - now)}</p>
+          <p className="text-xs text-muted-foreground">Due {formatLongDate(new Date(o.expected_delivery))}</p>
+        </Card>
+      )}
+
+      <Dialog open={rejectConfirmOpen} onOpenChange={setRejectConfirmOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Are you sure you want to reject this order?</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">You will be asked for a rejection reason next. The customer will be refunded ${Number(o.price || 0).toFixed(2)}.</p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRejectConfirmOpen(false)}>No</Button>
+            <Button variant="destructive" onClick={() => { setRejectConfirmOpen(false); setRejectOpen(true); }}>Yes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Reject order</DialogTitle>
+            <DialogTitle>Reason for rejection</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">The customer will be refunded ${Number(o.price || 0).toFixed(2)} to their wallet and receive this reason.</p>
           <div>
