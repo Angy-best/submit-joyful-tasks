@@ -55,6 +55,7 @@ export function PopupAdRenderer() {
       : "items-center";
 
   async function dismiss(withResponse = false) {
+    if (!ad) return;
     try {
       await respond({
         data: {
