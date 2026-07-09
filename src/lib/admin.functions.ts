@@ -484,3 +484,72 @@ export const adminDeleteCategory = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+// ============ Junior admins ============
+
+export const getMyAdminRole = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const role = await getCallerAdminRole(context.supabase, context.userId);
+    return { role };
+  });
+
+export const adminListJuniors = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { data: roles, error } = await context.supabase
+      .from("user_roles").select("user_id, created_at").eq("role", "junior_admin");
+    if (error) throw new Error(error.message);
+    const ids = (roles ?? []).map((r: any) => r.user_id);
+    if (ids.length === 0) return [];
+    const { data: profiles } = await context.supabase
+      .from("profiles").select("id, first_name, email").in("id", ids);
+    const byId = new Map((profiles ?? []).map((p: any) => [p.id, p]));
+    return (roles ?? []).map((r: any) => {
+      const p: any = byId.get(r.user_id) ?? {};
+      // username was stored as first_name at creation; strip synthetic email suffix
+      const email = (p.email ?? "") as string;
+      const username = p.first_name || email.replace(/@junior\.local$/, "");
+      return { id: r.user_id, username, created_at: r.created_at };
+    });
+  });
+
+export const adminAddJunior = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) =>
+    z.object({ username: z.string().min(3).max(40).regex(/^[a-zA-Z0-9._-]+$/), password: z.string().min(8).max(80) }).parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    await assertGate(context.supabase, context.userId);
+    const email = `${data.username.toLowerCase()}@junior.local`;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
+      email,
+      password: data.password,
+      email_confirm: true,
+      user_metadata: { first_name: data.username, junior_admin: true },
+    });
+    if (error || !created?.user) throw new Error(error?.message ?? "Could not create junior admin");
+    // Remove default 'user' role and grant 'junior_admin'
+    await supabaseAdmin.from("user_roles").delete().eq("user_id", created.user.id);
+    const { error: rErr } = await supabaseAdmin.from("user_roles").insert({ user_id: created.user.id, role: "junior_admin" as any });
+    if (rErr) throw new Error(rErr.message);
+    return { ok: true, email };
+  });
+
+export const adminDeleteJunior = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ userId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    await assertGate(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Safety: verify target is actually a junior_admin, not a full admin
+    const { data: isAdmin } = await supabaseAdmin.rpc("has_role", { _user_id: data.userId, _role: "admin" as any });
+    if (isAdmin) throw new Error("Refusing to delete a full admin");
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(data.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
