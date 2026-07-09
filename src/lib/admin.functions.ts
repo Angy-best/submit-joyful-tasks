@@ -7,6 +7,15 @@ async function assertAdmin(supabase: any, userId: string) {
   if (!data) throw new Error("Forbidden");
 }
 
+export async function assertActiveUser(supabase: any, userId: string) {
+  const { data } = await supabase.from("profiles").select("status").eq("id", userId).maybeSingle();
+  const s = (data as any)?.status ?? "active";
+  if (s === "deactivated") throw new Error("Your account is deactivated. Reactivate it in Profile to continue.");
+  if (s === "deleted") throw new Error("This account has been deleted.");
+  if (s === "suspended") throw new Error("Your account is suspended. Contact support.");
+}
+
+
 async function assertGate(supabase: any, userId: string) {
   const { data } = await supabase
     .from("admin_gate_sessions")
