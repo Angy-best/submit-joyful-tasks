@@ -7,6 +7,22 @@ async function assertAdmin(supabase: any, userId: string) {
   if (!data) throw new Error("Forbidden");
 }
 
+async function getCallerAdminRole(supabase: any, userId: string): Promise<"admin" | "junior_admin" | null> {
+  const [{ data: isAdmin }, { data: isJunior }] = await Promise.all([
+    supabase.rpc("has_role", { _user_id: userId, _role: "admin" as any }),
+    supabase.rpc("has_role", { _user_id: userId, _role: "junior_admin" as any }),
+  ]);
+  if (isAdmin) return "admin";
+  if (isJunior) return "junior_admin";
+  return null;
+}
+
+async function assertAdminOrJunior(supabase: any, userId: string): Promise<"admin" | "junior_admin"> {
+  const role = await getCallerAdminRole(supabase, userId);
+  if (!role) throw new Error("Forbidden");
+  return role;
+}
+
 export async function assertActiveUser(supabase: any, userId: string) {
   const { data } = await supabase.from("profiles").select("status").eq("id", userId).maybeSingle();
   const s = (data as any)?.status ?? "active";
