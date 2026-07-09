@@ -16,7 +16,7 @@ import { Clock, Wallet, X, RefreshCw, Eye } from "lucide-react";
 import { LANGUAGES } from "@/lib/languages";
 import { COUNTRIES } from "@/lib/countries";
 import { FilePreviewDialog, type PreviewFile } from "@/components/FilePreviewDialog";
-import { saveDraft, deleteDraft, getDraft, hasContent } from "@/lib/drafts";
+import { saveDraft, deleteDraft, getDraft } from "@/lib/drafts";
 
 // Per-slug extra selection fields (dropdowns) rendered alongside standard fields.
 type ExtraSpec = { key: string; label: string; required: boolean; options: string[] };
