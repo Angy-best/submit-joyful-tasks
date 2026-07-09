@@ -33,7 +33,10 @@ export const createSupportTicket = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => CreateTicketInput.parse(i))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    const { assertActiveUser } = await import("@/lib/admin.functions");
+    await assertActiveUser(supabase, userId);
     const { data: row, error } = await (supabase as any)
+
       .from("support_tickets")
       .insert({ user_id: userId, subject: data.subject, body: data.body })
       .select("id")
