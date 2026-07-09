@@ -20,6 +20,8 @@ import { formatUsd } from "@/lib/pricing";
 import { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, ExternalLink, Lock } from "lucide-react";
 import { toast } from "sonner";
+import { ShareExportMenu } from "@/components/ShareExportMenu";
+import { exportListAsPdf, exportListAsXlsx, type ExportColumn } from "@/lib/export-list";
 
 export const Route = createFileRoute("/_authenticated/admin/users")({
   component: AdminUsers,
@@ -61,6 +63,19 @@ function AdminUsers() {
     return true;
   });
 
+  const userColumns: ExportColumn<any>[] = [
+    { key: "user_code", label: "User ID", get: (u) => u.user_code ?? "" },
+    { key: "name", label: "Name", get: (u) => `${u.first_name ?? ""} ${u.last_name ?? ""}`.trim() },
+    { key: "email", label: "Email", get: (u) => u.email ?? "" },
+    { key: "country", label: "Country", get: (u) => u.country ?? "" },
+    { key: "status", label: "Status", get: (u) => u.status ?? "active" },
+    { key: "wallet_balance", label: "Wallet (USD)", get: (u) => Number(u.wallet_balance ?? 0).toFixed(2) },
+    { key: "order_count", label: "Orders", get: (u) => u.order_count ?? 0 },
+    { key: "created_at", label: "Joined", get: (u) => u.created_at ? new Date(u.created_at).toLocaleString() : "" },
+  ];
+  function sharePdf() { exportListAsPdf({ title: "Users", columns: userColumns, rows: filtered, filename: `users-${Date.now()}.pdf` }); }
+  function shareXlsx() { exportListAsXlsx({ sheet: "Users", columns: userColumns, rows: filtered, filename: `users-${Date.now()}.xlsx` }); }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -89,6 +104,7 @@ function AdminUsers() {
             <SelectItem value="no_orders">No orders</SelectItem>
           </SelectContent>
         </Select>
+        <ShareExportMenu onPdf={sharePdf} onXlsx={shareXlsx} />
         <p className="ml-auto text-xs text-muted-foreground">{filtered.length} users</p>
       </div>
 
