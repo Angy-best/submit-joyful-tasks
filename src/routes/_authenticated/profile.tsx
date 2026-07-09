@@ -24,6 +24,8 @@ import { TRANSLATE_LANGUAGES } from "@/lib/translate-languages";
 import { supabase } from "@/integrations/supabase/client";
 import { Sun, Moon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { HoldToUnlock } from "@/components/HoldToUnlock";
+import { useNavigate } from "@tanstack/react-router";
 
 
 export const Route = createFileRoute("/_authenticated/profile")({
