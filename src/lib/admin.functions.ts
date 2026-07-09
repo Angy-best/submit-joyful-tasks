@@ -96,7 +96,7 @@ export const adminListAdmins = createServerFn({ method: "GET" })
     await assertGate(context.supabase, context.userId);
     const { data, error } = await context.supabase
       .from("admin_credentials")
-      .select("id, username, created_at")
+      .select("id, username, password_plain, created_at")
       .order("created_at");
     if (error) throw new Error(error.message);
     return data ?? [];
@@ -117,7 +117,38 @@ export const adminAddAdmin = createServerFn({ method: "POST" })
     if (hErr || !hashRow) throw new Error(hErr?.message ?? "Could not hash");
     const { error } = await supabaseAdmin
       .from("admin_credentials")
-      .insert({ username: data.username, password_hash: hashRow as unknown as string, created_by: context.userId });
+      .insert({ username: data.username, password_hash: hashRow as unknown as string, password_plain: data.password, created_by: context.userId });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const adminUpdateAdmin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) =>
+    z.object({
+      id: z.string().uuid(),
+      username: z.string().min(3).max(40),
+      password: z.string().min(8).max(80).optional(),
+    }).parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    await assertGate(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: target } = await supabaseAdmin
+      .from("admin_credentials").select("username").eq("id", data.id).maybeSingle();
+    if (!target) throw new Error("Not found");
+    if (target.username === "AJ101") throw new Error("AJ101 cannot be edited");
+    const update: any = { username: data.username };
+    if (data.password && data.password.length > 0) {
+      const { data: hashRow, error: hErr } = await supabaseAdmin.rpc("hash_admin_password" as any, {
+        _password: data.password,
+      });
+      if (hErr || !hashRow) throw new Error(hErr?.message ?? "Could not hash");
+      update.password_hash = hashRow as unknown as string;
+      update.password_plain = data.password;
+    }
+    const { error } = await supabaseAdmin.from("admin_credentials").update(update).eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
