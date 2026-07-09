@@ -306,6 +306,12 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
     const { data: order } = await context.supabase.from("orders").select("id, user_id, order_code, service_name, status").eq("id", data.orderId).maybeSingle();
     if (!order) throw new Error("Order not found");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // If recipient user is deactivated/deleted, do not deliver messages.
+    const { data: recipient } = await supabaseAdmin.from("profiles").select("status").eq("id", order.user_id).maybeSingle();
+    const rStatus = (recipient as any)?.status ?? "active";
+    if (rStatus === "deactivated" || rStatus === "deleted") {
+      throw new Error(`Cannot send message: user is ${rStatus}`);
+    }
     await supabaseAdmin.from("messages").insert({ order_id: order.id, sender_id: context.userId, is_admin: true, body: data.body });
     const { error } = await supabaseAdmin.from("user_messages").insert({
       user_id: order.user_id,
@@ -325,6 +331,7 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
     }
     return { ok: true };
   });
+
 
 const UpsertServiceInput = z.object({
   id: z.string().uuid().optional(),
