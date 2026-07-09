@@ -18,7 +18,7 @@ export const Route = createFileRoute("/_authenticated/admin/orders_/$id")({
   component: AdminOrderDetail,
 });
 
-const STATUSES = ["ordered","in_progress","completed","revision_requested","rejected"] as const;
+
 
 type AdminFile = { name: string; path: string; size?: number; mime?: string };
 
@@ -112,10 +112,8 @@ function AdminOrderDetail() {
     finally { setSending(false); }
   }
 
-  async function setStatus(status: string) {
-    try { await upd({ data: { orderId: id, status: status as any } }); toast.success("Status updated"); qc.invalidateQueries({ queryKey: ["admin-order", id] }); }
-    catch (e: any) { toast.error(e?.message ?? "Failed"); }
-  }
+
+
 
   if (!data) return <p className="text-sm text-muted-foreground">Loading…</p>;
   const o = data.order;
