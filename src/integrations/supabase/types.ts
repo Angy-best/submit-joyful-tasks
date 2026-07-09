@@ -20,6 +20,7 @@ export type Database = {
           created_by: string | null
           id: string
           password_hash: string
+          password_plain: string | null
           updated_at: string
           username: string
         }
@@ -28,6 +29,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           password_hash: string
+          password_plain?: string | null
           updated_at?: string
           username: string
         }
@@ -36,6 +38,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           password_hash?: string
+          password_plain?: string | null
           updated_at?: string
           username?: string
         }
