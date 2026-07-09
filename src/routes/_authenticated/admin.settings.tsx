@@ -44,6 +44,15 @@ function AdminSettings() {
 
 // ============ Pause orders ============
 
+function DirtyFooter({ dirty, onSave }: { dirty: boolean; onSave: () => void }) {
+  return (
+    <div className="flex items-center gap-3">
+      <Button onClick={onSave} disabled={!dirty}>{dirty ? "Save changes" : "Saved"}</Button>
+      {dirty && <span className="text-xs text-orange-600 dark:text-orange-400">Unsaved changes</span>}
+    </div>
+  );
+}
+
 function PauseCard({ settings, save, qc }: any) {
   const cur = settings?.orders_pause ?? { enabled: false, until: null, message: "" };
   const [enabled, setEnabled] = useState(!!cur.enabled);
@@ -54,6 +63,9 @@ function PauseCard({ settings, save, qc }: any) {
     setUntil(cur.until ? new Date(cur.until).toISOString().slice(0, 10) : "");
     setMessage(cur.message || "");
   }, [settings]); // eslint-disable-line
+
+  const curUntil = cur.until ? new Date(cur.until).toISOString().slice(0, 10) : "";
+  const dirty = enabled !== !!cur.enabled || until !== curUntil || message !== (cur.message || "");
 
   async function submit() {
     try {
@@ -72,7 +84,7 @@ function PauseCard({ settings, save, qc }: any) {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="font-display text-xl">Pause new orders</h2>
-          <p className="text-sm text-muted-foreground">Show a "task overload" message so users can't place new orders.</p>
+          <p className="text-sm text-muted-foreground">Show a "task overload" message so users can't place new orders. Click Save to apply changes.</p>
         </div>
         <Switch checked={enabled} onCheckedChange={setEnabled} />
       </div>
@@ -87,7 +99,7 @@ function PauseCard({ settings, save, qc }: any) {
           <Textarea rows={2} value={message} onChange={(e) => setMessage(e.target.value)} />
         </div>
       </div>
-      <Button onClick={submit}>Save</Button>
+      <DirtyFooter dirty={dirty} onSave={submit} />
     </Card>
   );
 }
@@ -98,6 +110,9 @@ function OrderCapsCard({ settings, save, qc }: any) {
   const cur = settings?.order_caps ?? { per_day: 0, per_week: 0, per_month: 0, per_year: 0 };
   const [caps, setCaps] = useState(cur);
   useEffect(() => { setCaps(settings?.order_caps ?? cur); }, [settings]); // eslint-disable-line
+
+  const dirty = (["per_day", "per_week", "per_month", "per_year"] as const)
+    .some((k) => Number(caps[k] ?? 0) !== Number(cur[k] ?? 0));
 
   async function submit() {
     try {
@@ -116,7 +131,7 @@ function OrderCapsCard({ settings, save, qc }: any) {
     <Card className="p-5 space-y-4">
       <div>
         <h2 className="font-display text-xl">Order caps</h2>
-        <p className="text-sm text-muted-foreground">Set 0 to disable a cap. Users hitting a cap see the same "task overload" message.</p>
+        <p className="text-sm text-muted-foreground">Set 0 to disable a cap. Click Save to apply changes.</p>
       </div>
       <div className="grid gap-3 md:grid-cols-4">
         {(["per_day", "per_week", "per_month", "per_year"] as const).map((k) => (
@@ -126,7 +141,7 @@ function OrderCapsCard({ settings, save, qc }: any) {
           </div>
         ))}
       </div>
-      <Button onClick={submit}>Save</Button>
+      <DirtyFooter dirty={dirty} onSave={submit} />
     </Card>
   );
 }
@@ -148,6 +163,8 @@ function UploadLimitsCard({ settings, save, qc }: any) {
   const [limits, setLimits] = useState<Record<string, number>>(cur);
   useEffect(() => { setLimits(settings?.upload_limits_mb ?? def); }, [settings]); // eslint-disable-line
 
+  const dirty = Object.keys(LIMIT_LABELS).some((k) => Number(limits[k] ?? 0) !== Number((cur as any)[k] ?? 0));
+
   async function submit() {
     try {
       const clean: Record<string, number> = {};
@@ -162,7 +179,7 @@ function UploadLimitsCard({ settings, save, qc }: any) {
     <Card className="p-5 space-y-4">
       <div>
         <h2 className="font-display text-xl">Attachment size limits</h2>
-        <p className="text-sm text-muted-foreground">Maximum file size a user can upload for each attachment type.</p>
+        <p className="text-sm text-muted-foreground">Maximum file size a user can upload for each attachment type. Click Save to apply changes.</p>
       </div>
       <div className="grid gap-3 md:grid-cols-3">
         {Object.entries(LIMIT_LABELS).map(([k, label]) => (
@@ -172,10 +189,11 @@ function UploadLimitsCard({ settings, save, qc }: any) {
           </div>
         ))}
       </div>
-      <Button onClick={submit}>Save</Button>
+      <DirtyFooter dirty={dirty} onSave={submit} />
     </Card>
   );
 }
+
 
 // ============ Notification sounds ============
 
