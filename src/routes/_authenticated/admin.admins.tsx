@@ -342,8 +342,6 @@ function CredRow({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
-  );
-}
 
 function EditDialog({
   open, title, row, onClose, onSave, usernameHint,
