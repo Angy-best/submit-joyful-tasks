@@ -33,7 +33,6 @@ function AdminSettings() {
 
   return (
     <div className="space-y-8">
-      <SecurityLinkCard />
       <PauseCard settings={settings} save={save} qc={qc} />
       <OrderCapsCard settings={settings} save={save} qc={qc} />
       <RevisionSettingsCard settings={settings} save={save} qc={qc} />
@@ -43,22 +42,6 @@ function AdminSettings() {
       <NotificationSoundsCard settings={settings} save={save} qc={qc} />
       <FilesCard />
     </div>
-  );
-}
-
-function SecurityLinkCard() {
-  return (
-    <Card className="p-6">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          <h2 className="font-display text-2xl">Security</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Review user and admin sessions, IPs, devices, and activity logs. Suspend accounts or terminate active sessions.
-          </p>
-        </div>
-        <Button asChild><Link to="/admin/security">Open security settings</Link></Button>
-      </div>
-    </Card>
   );
 }
 
