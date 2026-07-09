@@ -12,6 +12,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { formatUsd, formatLongDate, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 import { useMemo, useState } from "react";
 import { MoreVertical, Download, Receipt } from "lucide-react";
+import { ShareExportMenu } from "@/components/ShareExportMenu";
+import { exportListAsPdf, exportListAsXlsx, type ExportColumn } from "@/lib/export-list";
 import { generateReceiptPdf } from "@/lib/receipt";
 import { toast } from "sonner";
 
@@ -19,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/admin/orders")({
   component: AdminOrders,
 });
 
-type Filter = "all" | "completed" | "cancelled" | "rejected" | "overdue_tomorrow" | "overdue_2days" | "custom";
+type Filter = "all" | "completed" | "cancelled" | "rejected" | "overdue_tomorrow" | "custom";
 
 function AdminOrders() {
   const list = useServerFn(adminListOrders);
@@ -33,7 +35,6 @@ function AdminOrders() {
   const filtered = useMemo(() => {
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
-    const in2 = new Date(today); in2.setDate(in2.getDate() + 2);
     const notDone = (s: string) => s !== "completed" && s !== "rejected" && s !== "cancelled";
 
     return (data ?? []).filter((o: any) => {
@@ -46,11 +47,6 @@ function AdminOrders() {
         const d = new Date(o.expected_delivery); d.setHours(0, 0, 0, 0);
         return d.getTime() === tomorrow.getTime();
       }
-      if (filter === "overdue_2days") {
-        if (!notDone(o.status) || !o.expected_delivery) return false;
-        const d = new Date(o.expected_delivery); d.setHours(0, 0, 0, 0);
-        return d.getTime() === in2.getTime();
-      }
       if (filter === "custom") {
         const t = new Date(o.created_at).getTime();
         if (from && t < new Date(from + "T00:00:00").getTime()) return false;
@@ -59,6 +55,18 @@ function AdminOrders() {
       return true;
     });
   }, [data, q, filter, from, to]);
+
+  const orderColumns: ExportColumn<any>[] = [
+    { key: "order_code", label: "Order code", get: (o) => o.order_code ?? "" },
+    { key: "service_name", label: "Service", get: (o) => o.service_name ?? "" },
+    { key: "status", label: "Status", get: (o) => String(o.status ?? "").replaceAll("_", " ") },
+    { key: "price", label: "Price (USD)", get: (o) => Number(o.price ?? 0).toFixed(2) },
+    { key: "expected_delivery", label: "Expected delivery", get: (o) => o.expected_delivery ? new Date(o.expected_delivery).toLocaleDateString() : "" },
+    { key: "created_at", label: "Placed", get: (o) => new Date(o.created_at).toLocaleString() },
+    { key: "user_id", label: "User ID", get: (o) => o.user_id ?? "" },
+  ];
+  function shareOrdersPdf() { exportListAsPdf({ title: "Orders", columns: orderColumns, rows: filtered, filename: `orders-${Date.now()}.pdf` }); }
+  function shareOrdersXlsx() { exportListAsXlsx({ sheet: "Orders", columns: orderColumns, rows: filtered, filename: `orders-${Date.now()}.xlsx` }); }
 
   async function openReceipt(orderId: string) {
     try {
@@ -80,8 +88,7 @@ function AdminOrders() {
     { key: "completed", label: "Completed" },
     { key: "cancelled", label: "Cancelled" },
     { key: "rejected", label: "Rejected" },
-    { key: "overdue_tomorrow", label: "Overdue tomorrow" },
-    { key: "overdue_2days", label: "Overdue in 2 days" },
+    { key: "overdue_tomorrow", label: "Overdue in one day" },
     { key: "custom", label: "Custom" },
   ];
 
@@ -89,6 +96,7 @@ function AdminOrders() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
         <Input placeholder="Search orders…" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-sm" />
+        <ShareExportMenu onPdf={shareOrdersPdf} onXlsx={shareOrdersXlsx} />
         <div className="flex flex-wrap gap-1">
           {FILTERS.map((f) => (
             <Button key={f.key} size="sm" variant={filter === f.key ? "default" : "outline"} onClick={() => setFilter(f.key)}>
