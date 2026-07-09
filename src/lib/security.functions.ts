@@ -60,16 +60,19 @@ export const logSession = createServerFn({ method: "POST" })
     return { session_id: row?.id as string | undefined };
   });
 
-async function assertAdmin(supabase: any, userId: string) {
+async function isAdmin(supabase: any, userId: string) {
   const { data } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
-  if (!data) throw new Error("Forbidden");
+  return !!data;
+}
+async function assertAdmin(supabase: any, userId: string) {
+  if (!(await isAdmin(supabase, userId))) throw new Error("Forbidden");
 }
 
 export const adminListSecurityUsers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ kind: z.enum(["user", "admin"]) }).parse(i))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    if (!(await isAdmin(context.supabase, context.userId))) return { rows: [], owner_id: null };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     // Source of truth: auth.users (includes accounts without a profiles row, e.g. AJ101 admin)
