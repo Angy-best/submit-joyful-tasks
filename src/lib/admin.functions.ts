@@ -205,18 +205,8 @@ export const adminListUsers = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(1000);
     if (error) throw new Error(error.message);
-    const ids = (data ?? []).map((u: any) => u.id);
-    // Exclude admins from the customer list — staff credentials are not customers.
-    let staffIds = new Set<string>();
-    if (ids.length) {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: staffRoles } = await supabaseAdmin
-        .from("user_roles").select("user_id, role").in("user_id", ids);
-      for (const r of (staffRoles ?? []) as any[]) {
-        if (r.role === "admin") staffIds.add(r.user_id);
-      }
-    }
-    const customers = (data ?? []).filter((u: any) => !staffIds.has(u.id) && !(u.email ?? "").endsWith("@junior.local"));
+    // Username/password admins live in admin_credentials, not profiles. Every profile row is a real signup user.
+    const customers = (data ?? []).filter((u: any) => !(u.email ?? "").endsWith("@junior.local"));
     const customerIds = customers.map((u: any) => u.id);
     let countsByUser: Record<string, number> = {};
     if (customerIds.length) {

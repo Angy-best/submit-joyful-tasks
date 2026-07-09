@@ -123,7 +123,7 @@ function WalletPage() {
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                 />
-                <p className="mt-1 text-xs text-muted-foreground">Minimum $5.00 · Maximum $7,000.00</p>
+                
               </div>
               <div>
                 <Label>Payment method</Label>
