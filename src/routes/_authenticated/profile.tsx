@@ -180,6 +180,8 @@ function ProfilePage() {
       <PersonalizationCard current={profile?.theme ?? "light"} save={savePrefs} qc={qc} />
       <ReportBugCard submit={submitTicket} />
 
+      <DangerZoneCard status={(profile as any)?.status ?? "active"} />
+
       {!profile?.is_admin && (
         <Card className="mt-6 p-6">
           <h3 className="font-display text-lg">Bootstrap admin</h3>
@@ -188,6 +190,90 @@ function ProfilePage() {
         </Card>
       )}
     </AppShell>
+  );
+}
+
+function DangerZoneCard({ status }: { status: string }) {
+  const router = useRouter();
+  const deactivate = useServerFn(deactivateMyAccount);
+  const reactivate = useServerFn(reactivateMyAccount);
+  const deleteAcct = useServerFn(deleteMyAccount);
+  const [mode, setMode] = useState<null | "deactivate" | "reactivate" | "delete">(null);
+  const [confirming, setConfirming] = useState(false);
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const isDeactivated = status === "deactivated";
+
+  function ask(next: "deactivate" | "reactivate" | "delete") {
+    setMode(next);
+    setConfirming(true);
+  }
+
+  async function proceed() {
+    if (!mode || !password) { toast.error("Enter your password"); return; }
+    setBusy(true);
+    try {
+      if (mode === "deactivate") { await deactivate({ data: { password } }); toast.success("Account deactivated"); }
+      else if (mode === "reactivate") { await reactivate({ data: { password } }); toast.success("Account reactivated"); }
+      else {
+        await deleteAcct({ data: { password } });
+        toast.success("Account deleted");
+        await supabase.auth.signOut();
+        router.navigate({ to: "/" });
+        return;
+      }
+      setPassword("");
+      setMode(null);
+      window.location.reload();
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <Card className="mt-6 p-6 border-destructive/40">
+      <h2 className="font-display text-xl text-destructive">Your account</h2>
+      <p className="text-sm text-muted-foreground">
+        {isDeactivated
+          ? "Your account is currently deactivated. Reactivate it with your password to use ordering, funds, messages, and support again."
+          : "Deactivate your account temporarily, or delete it permanently. Both require your login password."}
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {isDeactivated ? (
+          <Button variant="default" onClick={() => ask("reactivate")}>Reactivate account</Button>
+        ) : (
+          <Button variant="outline" onClick={() => ask("deactivate")}>Deactivate account</Button>
+        )}
+        <Button variant="destructive" onClick={() => ask("delete")}>Delete account</Button>
+      </div>
+
+      <AlertDialog open={confirming} onOpenChange={(o) => { setConfirming(o); if (!o) { setMode(null); setPassword(""); } }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {mode === "delete" && "Delete your account?"}
+              {mode === "deactivate" && "Deactivate your account?"}
+              {mode === "reactivate" && "Reactivate your account?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {mode === "delete" && "This is permanent. You will not be able to sign in again and your data will be marked deleted."}
+              {mode === "deactivate" && "You can log back in and reactivate any time. While deactivated you cannot order tasks, add funds, report bugs, or receive admin messages."}
+              {mode === "reactivate" && "Restore full access to your account."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="grid gap-2 py-2">
+            <Label>Login password</Label>
+            <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>No, cancel</AlertDialogCancel>
+            <AlertDialogAction disabled={busy} onClick={(e) => { e.preventDefault(); proceed(); }}>
+              {busy ? "Working…" : "Yes, continue"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </Card>
   );
 }
 
