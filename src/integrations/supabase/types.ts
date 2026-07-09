@@ -14,6 +14,51 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_credentials: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          password_hash: string
+          updated_at: string
+          username: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          password_hash: string
+          updated_at?: string
+          username: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          password_hash?: string
+          updated_at?: string
+          username?: string
+        }
+        Relationships: []
+      }
+      admin_gate_sessions: {
+        Row: {
+          created_at: string
+          unlocked_until: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          unlocked_until: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          unlocked_until?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       messages: {
         Row: {
           body: string
@@ -336,7 +381,10 @@ export type Database = {
       }
       user_messages: {
         Row: {
+          admin_files: Json
           body: string
+          category: string | null
+          color: string | null
           created_at: string
           cta_href: string | null
           cta_label: string | null
@@ -347,7 +395,10 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          admin_files?: Json
           body: string
+          category?: string | null
+          color?: string | null
           created_at?: string
           cta_href?: string | null
           cta_label?: string | null
@@ -358,7 +409,10 @@ export type Database = {
           user_id: string
         }
         Update: {
+          admin_files?: Json
           body?: string
+          category?: string | null
+          color?: string | null
           created_at?: string
           cta_href?: string | null
           cta_label?: string | null
@@ -437,6 +491,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      cmp_admin_password: {
+        Args: { _password: string; _username: string }
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -444,6 +502,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      hash_admin_password: { Args: { _password: string }; Returns: string }
     }
     Enums: {
       app_role: "admin" | "user"

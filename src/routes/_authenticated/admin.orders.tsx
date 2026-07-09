@@ -24,7 +24,7 @@ function AdminOrders() {
   const filtered = (data ?? []).filter((o: any) => !q || o.order_code.toLowerCase().includes(q.toLowerCase()) || o.service_name.toLowerCase().includes(q.toLowerCase()));
 
   async function setStatus(id: string, status: string) {
-    try { await upd({ data: { orderId: id, status: status as any } }); toast.success("Updated"); qc.invalidateQueries(); }
+    try { await upd({ data: { orderId: id, status: status as any } }); toast.success("Updated"); qc.invalidateQueries({ queryKey: ["admin-orders"] }); }
     catch (e: any) { toast.error(e?.message ?? "Failed"); }
   }
 
@@ -35,7 +35,7 @@ function AdminOrders() {
         {filtered.map((o: any) => (
           <div key={o.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
             <div>
-              <Link to="/orders/$id" params={{ id: o.id }} className="font-medium hover:underline">{o.service_name}</Link>
+              <Link to="/admin/orders/$id" params={{ id: o.id }} className="font-medium hover:underline">{o.service_name}</Link>
               <p className="text-xs text-muted-foreground font-mono">{o.order_code} · {new Date(o.created_at).toLocaleDateString()}</p>
             </div>
             <div className="flex items-center gap-3">
@@ -46,7 +46,7 @@ function AdminOrders() {
                 className="rounded-md border border-border bg-background px-2 py-1 text-sm">
                 {STATUSES.map(s => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}
               </select>
-              <Link to="/orders/$id" params={{ id: o.id }}><Button variant="outline" size="sm">Open</Button></Link>
+              <Link to="/admin/orders/$id" params={{ id: o.id }}><Button variant="outline" size="sm">Open</Button></Link>
             </div>
           </div>
         ))}

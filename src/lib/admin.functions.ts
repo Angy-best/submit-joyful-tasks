@@ -7,6 +7,112 @@ async function assertAdmin(supabase: any, userId: string) {
   if (!data) throw new Error("Forbidden");
 }
 
+async function assertGate(supabase: any, userId: string) {
+  const { data } = await supabase
+    .from("admin_gate_sessions")
+    .select("unlocked_until")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!data || new Date(data.unlocked_until).getTime() < Date.now()) {
+    throw new Error("Gate locked");
+  }
+}
+
+// ============ Gate ============
+
+export const adminGateStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (!isAdmin) return { admin: false, unlocked: false };
+    const { data } = await context.supabase
+      .from("admin_gate_sessions")
+      .select("unlocked_until")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    const unlocked = !!data && new Date(data.unlocked_until).getTime() > Date.now();
+    return { admin: true, unlocked };
+  });
+
+export const adminGateLogin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ username: z.string().min(1), password: z.string().min(1) }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: ok } = await supabaseAdmin.rpc("cmp_admin_password" as any, {
+      _username: data.username,
+      _password: data.password,
+    });
+    if (ok !== true) throw new Error("Invalid admin credentials");
+
+    const until = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString();
+    const { error: upErr } = await context.supabase
+      .from("admin_gate_sessions")
+      .upsert({ user_id: context.userId, unlocked_until: until });
+    if (upErr) throw new Error(upErr.message);
+    return { ok: true, unlocked_until: until };
+  });
+
+export const adminGateLogout = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await context.supabase.from("admin_gate_sessions").delete().eq("user_id", context.userId);
+    return { ok: true };
+  });
+
+// ============ Admin credentials management ============
+
+export const adminListAdmins = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    await assertGate(context.supabase, context.userId);
+    const { data, error } = await context.supabase
+      .from("admin_credentials")
+      .select("id, username, created_at")
+      .order("created_at");
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });
+
+export const adminAddAdmin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) =>
+    z.object({ username: z.string().min(3).max(40), password: z.string().min(8).max(80) }).parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    await assertGate(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: hashRow, error: hErr } = await supabaseAdmin.rpc("hash_admin_password" as any, {
+      _password: data.password,
+    });
+    if (hErr || !hashRow) throw new Error(hErr?.message ?? "Could not hash");
+    const { error } = await supabaseAdmin
+      .from("admin_credentials")
+      .insert({ username: data.username, password_hash: hashRow as unknown as string, created_by: context.userId });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const adminDeleteAdmin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    await assertGate(context.supabase, context.userId);
+    const { count } = await context.supabase
+      .from("admin_credentials")
+      .select("id", { count: "exact", head: true });
+    if ((count ?? 0) <= 1) throw new Error("Cannot delete the last admin credential");
+    const { error } = await context.supabase.from("admin_credentials").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+// ============ Orders / Users / Services (existing) ============
+
 export const adminListOrders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -15,7 +121,7 @@ export const adminListOrders = createServerFn({ method: "GET" })
       .from("orders")
       .select("id, order_code, service_name, user_id, price, status, expected_delivery, created_at")
       .order("created_at", { ascending: false })
-      .limit(200);
+      .limit(500);
     if (error) throw new Error(error.message);
     return data ?? [];
   });
@@ -28,9 +134,25 @@ export const adminListUsers = createServerFn({ method: "GET" })
       .from("profiles")
       .select("id, user_code, first_name, last_name, email, country, wallet_balance, created_at")
       .order("created_at", { ascending: false })
-      .limit(500);
+      .limit(1000);
     if (error) throw new Error(error.message);
     return data ?? [];
+  });
+
+export const adminUserDetail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ userId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const uid = data.userId;
+    const [{ data: profile }, { data: orders }, { data: txs }] = await Promise.all([
+      context.supabase.from("profiles").select("*").eq("id", uid).maybeSingle(),
+      context.supabase.from("orders").select("id, order_code, service_name, price, status, created_at").eq("user_id", uid).order("created_at", { ascending: false }),
+      context.supabase.from("wallet_transactions").select("*").eq("user_id", uid).order("created_at", { ascending: false }),
+    ]);
+    const deposits = (txs ?? []).filter((t: any) => t.type === "deposit").reduce((s: number, t: any) => s + Number(t.amount || 0), 0);
+    const spent = (orders ?? []).reduce((s: number, o: any) => s + Number(o.price || 0), 0);
+    return { profile, orders: orders ?? [], transactions: txs ?? [], totals: { deposits, spent, orderCount: (orders ?? []).length } };
   });
 
 const UpdateOrderInput = z.object({
@@ -47,6 +169,63 @@ export const adminUpdateOrder = createServerFn({ method: "POST" })
     if (data.status) patch.status = data.status;
     if (data.expected_delivery) patch.expected_delivery = data.expected_delivery;
     const { error } = await context.supabase.from("orders").update(patch).eq("id", data.orderId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const adminOrderDetail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ orderId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { data: order } = await context.supabase.from("orders").select("*").eq("id", data.orderId).maybeSingle();
+    if (!order) throw new Error("Not found");
+    const { data: profile } = await context.supabase
+      .from("profiles").select("id, user_code, first_name, last_name, email").eq("id", order.user_id).maybeSingle();
+    return { order, profile };
+  });
+
+export const adminSignedUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ path: z.string().min(1) }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: signed, error } = await supabaseAdmin.storage.from("order-uploads").createSignedUrl(data.path, 300, { download: true });
+    if (error || !signed) throw new Error(error?.message ?? "Could not sign");
+    return { url: signed.signedUrl };
+  });
+
+export const adminSendOrderMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) =>
+    z.object({
+      orderId: z.string().uuid(),
+      subject: z.string().max(200).optional(),
+      body: z.string().min(1),
+      category: z.string().max(60).optional(),
+      color: z.string().max(20).optional(),
+      files: z.array(z.object({ name: z.string(), path: z.string(), size: z.number().optional(), mime: z.string().optional() })).optional(),
+    }).parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { data: order } = await context.supabase.from("orders").select("id, user_id, order_code, service_name").eq("id", data.orderId).maybeSingle();
+    if (!order) throw new Error("Order not found");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Also drop into the order thread
+    await supabaseAdmin.from("messages").insert({ order_id: order.id, sender_id: context.userId, is_admin: true, body: data.body });
+    const { error } = await supabaseAdmin.from("user_messages").insert({
+      user_id: order.user_id,
+      sender_id: context.userId,
+      subject: data.subject || `Update on order ${order.order_code}`,
+      body: data.body,
+      category: data.category ?? null,
+      color: data.color ?? null,
+      admin_files: data.files ?? [],
+      cta_label: "View order",
+      cta_href: `/orders/${order.id}`,
+    });
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -77,26 +256,47 @@ export const adminUpsertService = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-export const adminStats = createServerFn({ method: "GET" })
+export const adminStats = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((i: unknown) =>
+    z.object({ from: z.string().optional(), to: z.string().optional() }).parse(i ?? {}),
+  )
+  .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
+    const from = data.from ? new Date(data.from) : null;
+    const to = data.to ? new Date(data.to) : null;
+    const inRange = (iso: string) => {
+      const d = new Date(iso).getTime();
+      if (from && d < from.getTime()) return false;
+      if (to && d > to.getTime()) return false;
+      return true;
+    };
+
+    const { data: orders } = await context.supabase.from("orders").select("status, price, created_at").limit(5000);
+    const { data: txs } = await context.supabase.from("wallet_transactions").select("amount, type, created_at").limit(5000);
+    const { data: users } = await context.supabase.from("profiles").select("id, created_at").limit(5000);
+
+    const ordersR = (orders ?? []).filter((o: any) => inRange(o.created_at));
+    const txsR = (txs ?? []).filter((t: any) => inRange(t.created_at));
+    const usersR = (users ?? []).filter((u: any) => inRange(u.created_at));
+
     const today = new Date(); today.setHours(0,0,0,0);
-    const { data: orders } = await context.supabase.from("orders").select("status, price, created_at").limit(2000);
-    const { data: txs } = await context.supabase.from("wallet_transactions").select("amount, type").limit(2000);
-    const todayCount = (orders ?? []).filter(o => new Date(o.created_at) >= today).length;
-    const inProgress = (orders ?? []).filter(o => o.status === "in_progress").length;
-    const completed = (orders ?? []).filter(o => o.status === "completed").length;
-    const pendingRev = (orders ?? []).filter(o => o.status === "revision_requested").length;
-    const revenue = (orders ?? []).reduce((s, o) => s + Number(o.price || 0), 0);
-    const deposits = (txs ?? []).filter(t => t.type === "deposit").reduce((s, t) => s + Number(t.amount || 0), 0);
-    return { todayCount, inProgress, completed, pendingRev, revenue, deposits };
+    return {
+      todayCount: (orders ?? []).filter((o: any) => new Date(o.created_at) >= today).length,
+      orderCount: ordersR.length,
+      inProgress: (orders ?? []).filter((o: any) => o.status === "in_progress").length,
+      completed: (orders ?? []).filter((o: any) => o.status === "completed").length,
+      pendingRev: (orders ?? []).filter((o: any) => o.status === "revision_requested").length,
+      revenue: ordersR.reduce((s: number, o: any) => s + Number(o.price || 0), 0),
+      deposits: txsR.filter((t: any) => t.type === "deposit").reduce((s: number, t: any) => s + Number(t.amount || 0), 0),
+      userCount: usersR.length,
+      totalUsers: (users ?? []).length,
+    };
   });
 
 export const promoteSelfToAdmin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    // Allowed only if there are ZERO admins in the system (bootstrap).
     const { count } = await context.supabase
       .from("user_roles").select("*", { count: "exact", head: true }).eq("role", "admin");
     if ((count ?? 0) > 0) throw new Error("Admin already exists");
