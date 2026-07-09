@@ -268,16 +268,9 @@ function EditDialog({
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // reset on open
-  useState(() => {
-    if (row) { setUsername(row.username); setPassword(""); }
-    return undefined;
-  });
-  // Sync when row changes
-  if (row && open && username === "" && row.username) {
-    // primitive one-time sync
-    setUsername(row.username);
-  }
+  useEffect(() => {
+    if (open && row) { setUsername(row.username); setPassword(""); }
+  }, [open, row?.id]);
 
   async function save() {
     if (username.length < 3) { toast.error("Username must be at least 3 characters"); return; }
