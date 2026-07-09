@@ -180,10 +180,9 @@ function UploadLimitsCard({ settings, save, qc }: any) {
 // ============ Notification sounds ============
 
 const SOUND_KINDS: { key: string; label: string }[] = [
-  { key: "new_order", label: "New order" },
+  { key: "order_message", label: "New order message" },
   { key: "support_ticket", label: "New support ticket" },
   { key: "bug_report", label: "Bug report / ticket reply" },
-  { key: "order_message", label: "New order message" },
 ];
 
 function NotificationSoundsCard({ settings, save, qc }: any) {
