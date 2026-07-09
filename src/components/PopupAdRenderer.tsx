@@ -62,8 +62,9 @@ export function PopupAdRenderer() {
   }
 
   const isReview = ad.category === "review";
-  const recommendQ = ad.survey_config?.recommend_question ?? "How likely are you to recommend Submit Tasks to others?";
-  const satisfactionQ = ad.survey_config?.satisfaction_question ?? "How satisfied are you with your overall experience?";
+  const sc = (ad as any).survey_config as { recommend_question?: string; satisfaction_question?: string } | null | undefined;
+  const recommendQ = sc?.recommend_question ?? "How likely are you to recommend Submit Tasks to others?";
+  const satisfactionQ = sc?.satisfaction_question ?? "How satisfied are you with your overall experience?";
 
   return (
     <div role="dialog" aria-modal="true" className={cn("fixed inset-0 z-[80] flex justify-center bg-black/40 backdrop-blur-sm px-4", wrapperPos)}>
