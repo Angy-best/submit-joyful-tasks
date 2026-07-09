@@ -9,7 +9,7 @@ const AdInput = z.object({
   cta_href: z.string().max(500).optional().nullable(),
   category: z.enum(["promo", "external", "review"]).default("promo"),
   position: z.enum(["center", "top", "bottom"]).default("center"),
-  trigger_when: z.enum(["immediate", "after_5s", "on_order_page"]).default("immediate"),
+  trigger_when: z.enum(["immediate", "after_5s", "after_10s", "after_5min", "on_order_page"]).default("immediate"),
   rating_prompt: z.boolean().default(false),
   active: z.boolean().default(true),
   audience: z.enum(["all", "ordered", "non_ordered"]).default("all"),
