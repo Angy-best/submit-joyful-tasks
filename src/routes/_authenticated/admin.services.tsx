@@ -1,20 +1,25 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { adminUpsertService } from "@/lib/admin.functions";
+import { adminUpsertService, adminDeleteService, adminDeleteCategory } from "@/lib/admin.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { formatUsd, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 import { toast } from "sonner";
 import { useMemo, useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/services")({
   component: AdminServices,
 });
+
 const MODELS: PricingModel[] = ["per_word","per_minute","per_slide","per_page","per_email","per_design","per_project"];
 
 function categoryLetter(c: string): string {
