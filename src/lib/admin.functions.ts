@@ -431,3 +431,23 @@ export const adminListNotifications = createServerFn({ method: "GET" })
     notifications.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
     return notifications.slice(0, 200);
   });
+
+export const adminDeleteService = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { error } = await context.supabase.from("services").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const adminDeleteCategory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ category: z.string().min(1) }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { error } = await context.supabase.from("services").delete().eq("category", data.category);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
