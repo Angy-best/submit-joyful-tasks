@@ -243,7 +243,7 @@ function AdminAdminsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <JuniorPreviewDialog open={showPreview} onClose={() => setShowPreview(false)} />
+      
     </div>
   );
 }
