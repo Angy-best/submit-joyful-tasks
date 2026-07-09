@@ -108,11 +108,25 @@ function PauseCard({ settings, save, qc }: any) {
 
 function OrderCapsCard({ settings, save, qc }: any) {
   const cur = settings?.order_caps ?? { per_day: 0, per_week: 0, per_month: 0, per_year: 0 };
-  const [caps, setCaps] = useState(cur);
-  useEffect(() => { setCaps(settings?.order_caps ?? cur); }, [settings]); // eslint-disable-line
+  const toField = (v: any) => (v == null || Number(v) === 0 ? "" : String(v));
+  const [caps, setCaps] = useState<Record<string, string>>({
+    per_day: toField(cur.per_day),
+    per_week: toField(cur.per_week),
+    per_month: toField(cur.per_month),
+    per_year: toField(cur.per_year),
+  });
+  useEffect(() => {
+    const c = settings?.order_caps ?? cur;
+    setCaps({
+      per_day: toField(c.per_day),
+      per_week: toField(c.per_week),
+      per_month: toField(c.per_month),
+      per_year: toField(c.per_year),
+    });
+  }, [settings]); // eslint-disable-line
 
   const dirty = (["per_day", "per_week", "per_month", "per_year"] as const)
-    .some((k) => Number(caps[k] ?? 0) !== Number(cur[k] ?? 0));
+    .some((k) => (Number(caps[k]) || 0) !== Number(cur[k] ?? 0));
 
   async function submit() {
     try {
@@ -131,13 +145,19 @@ function OrderCapsCard({ settings, save, qc }: any) {
     <Card className="p-5 space-y-4">
       <div>
         <h2 className="font-display text-xl">Order caps</h2>
-        <p className="text-sm text-muted-foreground">Set 0 to disable a cap. Click Save to apply changes.</p>
+        <p className="text-sm text-muted-foreground">Leave blank to disable a cap. Click Save to apply changes.</p>
       </div>
       <div className="grid gap-3 md:grid-cols-4">
         {(["per_day", "per_week", "per_month", "per_year"] as const).map((k) => (
           <div key={k}>
             <Label className="capitalize">{k.replace("per_", "Per ")}</Label>
-            <Input type="number" min={0} value={caps[k] ?? 0} onChange={(e) => setCaps({ ...caps, [k]: Number(e.target.value) })} />
+            <Input
+              type="number"
+              min={0}
+              placeholder=""
+              value={caps[k]}
+              onChange={(e) => setCaps({ ...caps, [k]: e.target.value })}
+            />
           </div>
         ))}
       </div>
