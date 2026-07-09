@@ -50,10 +50,12 @@ function AdminServices() {
   const [confirmDelCat, setConfirmDelCat] = useState<string | null>(null);
 
   const categories = useMemo(() => {
-    const set = new Set<string>();
-    (data ?? []).forEach((s: any) => s.category && set.add(s.category));
-    extraCategories.forEach(c => set.add(c));
-    return Array.from(set).sort((a, b) => categoryLetter(a).localeCompare(categoryLetter(b)) || a.localeCompare(b));
+    // Preserve first-seen order from DB (already ordered by sort_order),
+    // then append newly-created extra categories at the bottom.
+    const seen: string[] = [];
+    (data ?? []).forEach((s: any) => { if (s.category && !seen.includes(s.category)) seen.push(s.category); });
+    extraCategories.forEach(c => { if (!seen.includes(c)) seen.push(c); });
+    return seen;
   }, [data, extraCategories]);
 
   const grouped = useMemo(() => {
@@ -71,8 +73,10 @@ function AdminServices() {
       arr.push(s);
       map.set(s.category, arr);
     });
-    return Array.from(map.entries()).sort(([a], [b]) => categoryLetter(a).localeCompare(categoryLetter(b)) || a.localeCompare(b));
-  }, [data]);
+    return categories
+      .map((c) => [c, map.get(c) ?? []] as [string, any[]])
+      .filter(([, items]) => items.length > 0);
+  }, [data, categories]);
 
   function startEdit(s: any) { setEditingId(s.id); setForm({ ...s }); }
 
