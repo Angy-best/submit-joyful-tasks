@@ -315,3 +315,12 @@ function AdminOrderDetail() {
 function Row({ k, v }: { k: string; v: React.ReactNode }) {
   return <div className="flex justify-between"><span className="text-muted-foreground">{k}</span><span>{v}</span></div>;
 }
+
+function formatCountdown(ms: number) {
+  if (ms <= 0) return "Overdue";
+  const totalMin = Math.floor(ms / 60000);
+  const days = Math.floor(totalMin / (60 * 24));
+  const hours = Math.floor((totalMin % (60 * 24)) / 60);
+  const mins = totalMin % 60;
+  return `${days}d ${hours}h ${mins}m remaining`;
+}
