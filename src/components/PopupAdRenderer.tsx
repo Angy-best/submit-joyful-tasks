@@ -22,6 +22,7 @@ export function PopupAdRenderer() {
   const [step, setStep] = useState(1);
   const [rating, setRating] = useState<number | null>(null);
   const [recommend, setRecommend] = useState<string>("");
+  const [recommendOther, setRecommendOther] = useState<string>("");
   const [satisfaction, setSatisfaction] = useState<string>("");
   const [feedback, setFeedback] = useState<string>("");
 
@@ -30,10 +31,13 @@ export function PopupAdRenderer() {
   const [readyToShow, setReadyToShow] = useState(false);
   useEffect(() => {
     setReadyToShow(false);
-    setStep(1); setRating(null); setRecommend(""); setSatisfaction(""); setFeedback("");
+    setStep(1); setRating(null); setRecommend(""); setRecommendOther(""); setSatisfaction(""); setFeedback("");
     if (!ad) return;
-    const t = ad.trigger_when === "after_5s" ? 5000 : 0;
-    const timer = setTimeout(() => setReadyToShow(true), t);
+    const delay =
+      ad.trigger_when === "after_5s" ? 5000 :
+      ad.trigger_when === "after_10s" ? 10000 :
+      ad.trigger_when === "after_5min" ? 5 * 60 * 1000 : 0;
+    const timer = setTimeout(() => setReadyToShow(true), delay);
     return () => clearTimeout(timer);
   }, [ad?.id]); // eslint-disable-line
 
@@ -44,13 +48,14 @@ export function PopupAdRenderer() {
 
   async function submit(withResponse = false) {
     if (!ad) return;
+    const recommendFinal = recommend === "Other" ? (recommendOther.trim() || "Other") : recommend;
     try {
       await respond({
         data: {
           ad_id: ad.id,
           dismissed: true,
           rating: withResponse ? rating ?? undefined : undefined,
-          recommend: withResponse ? recommend || undefined : undefined,
+          recommend: withResponse ? recommendFinal || undefined : undefined,
           feedback: withResponse ? feedback || undefined : undefined,
           responses: withResponse ? { satisfaction: satisfaction || undefined } : undefined,
         },
@@ -98,16 +103,25 @@ export function PopupAdRenderer() {
               <div>
                 <p className="text-sm font-medium mb-2">{recommendQ}</p>
                 <div className="flex flex-wrap gap-1">
-                  {RECOMMEND_OPTIONS.map((r) => (
+                  {[...RECOMMEND_OPTIONS, "Other"].map((r) => (
                     <button key={r} type="button" onClick={() => setRecommend(r)}
                       className={cn("rounded-full border px-3 py-1 text-xs", recommend === r ? "border-primary bg-primary text-primary-foreground" : "border-border")}>
                       {r}
                     </button>
                   ))}
                 </div>
+                {recommend === "Other" && (
+                  <Textarea
+                    className="mt-2"
+                    rows={2}
+                    value={recommendOther}
+                    onChange={(e) => setRecommendOther(e.target.value)}
+                    placeholder="Tell us your answer"
+                  />
+                )}
                 <div className="mt-4 flex justify-between">
                   <Button size="sm" variant="outline" onClick={() => setStep(1)}>Back</Button>
-                  <Button size="sm" disabled={!recommend} onClick={() => setStep(3)}>Next</Button>
+                  <Button size="sm" disabled={!recommend || (recommend === "Other" && !recommendOther.trim())} onClick={() => setStep(3)}>Next</Button>
                 </div>
               </div>
             )}
