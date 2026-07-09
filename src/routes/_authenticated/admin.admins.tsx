@@ -60,14 +60,17 @@ function AdminAdminsPage() {
         {(data ?? []).map((a: any) => (
           <div key={a.id} className="flex items-center justify-between p-4">
             <div>
-              <p className="font-medium">{a.username}</p>
+              <p className="font-medium">{a.username}{a.username === "AJ101" && <span className="ml-2 text-xs rounded bg-primary/10 text-primary px-1.5 py-0.5">Owner · protected</span>}</p>
               <p className="text-xs text-muted-foreground">Added {new Date(a.created_at).toLocaleDateString()}</p>
             </div>
-            <Button variant="outline" size="sm" onClick={() => remove(a.id)}>
-              <Trash2 className="h-4 w-4 mr-1" /> Remove
-            </Button>
+            {a.username !== "AJ101" && (
+              <Button variant="outline" size="sm" onClick={() => remove(a.id)}>
+                <Trash2 className="h-4 w-4 mr-1" /> Remove
+              </Button>
+            )}
           </div>
         ))}
+
         {(!data || data.length === 0) && <p className="p-10 text-center text-sm text-muted-foreground">No admin logins.</p>}
       </Card>
     </div>
