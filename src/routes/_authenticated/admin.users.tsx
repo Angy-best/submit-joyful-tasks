@@ -277,6 +277,7 @@ function UserDetails({ userId, status }: { userId: string; status: UserStatus })
           {data.transactions.length === 0 && <p className="p-4 text-center text-xs text-muted-foreground">No transactions.</p>}
         </div>
       </div>
+      </fieldset>
     </div>
   );
 }
