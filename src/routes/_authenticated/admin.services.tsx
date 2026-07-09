@@ -244,9 +244,14 @@ function EditForm({ form, setForm, categories, onSave, onCancel, onDelete }: any
       <div><Label>Slug</Label><Input value={form.slug ?? ""} onChange={(e) => setForm({...form, slug: e.target.value})} placeholder="auto from name" /></div>
       <div className="md:col-span-4"><Label>Description</Label><Input value={form.description ?? ""} onChange={(e) => setForm({...form, description: e.target.value})} /></div>
       <label className="flex items-end gap-2 text-sm"><input type="checkbox" checked={!!form.active} onChange={(e) => setForm({...form, active: e.target.checked})} /> Active</label>
-      <div className="flex items-end gap-2">
+      <div className="flex items-end gap-2 flex-wrap md:col-span-2">
         <Button size="sm" onClick={onSave}>Save</Button>
         <Button size="sm" variant="outline" onClick={onCancel}>Cancel</Button>
+        {onDelete && (
+          <Button size="sm" variant="destructive" onClick={onDelete}>
+            <Trash2 className="h-4 w-4 mr-1" />Delete task
+          </Button>
+        )}
       </div>
     </div>
   );
