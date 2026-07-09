@@ -13,7 +13,17 @@ export const Route = createFileRoute("/_authenticated/admin")({
     const uid = data.user?.id;
     if (!uid) throw redirect({ to: "/auth" });
     const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", uid);
-    if (!(roles ?? []).some(r => r.role === "admin")) throw redirect({ to: "/dashboard" });
+    const roleList = (roles ?? []).map((r: any) => r.role);
+    const isAdmin = roleList.includes("admin");
+    const isJunior = roleList.includes("junior_admin");
+    if (!isAdmin && !isJunior) throw redirect({ to: "/dashboard" });
+
+    if (isJunior && !isAdmin) {
+      // Junior admins: allow orders + notifications only. Redirect elsewhere.
+      const allowed = location.pathname.startsWith("/admin/orders") || location.pathname.startsWith("/admin/notifications");
+      if (!allowed) throw redirect({ to: "/admin/orders" });
+      return;
+    }
 
     if (location.pathname !== "/admin/unlock") {
       const { data: gate } = await supabase
