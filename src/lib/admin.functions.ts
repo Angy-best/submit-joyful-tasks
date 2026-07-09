@@ -48,15 +48,16 @@ async function assertGate(supabase: any, userId: string) {
 export const adminGateStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
-    if (!isAdmin) return { admin: false, unlocked: false };
+    const role = await getCallerAdminRole(context.supabase, context.userId);
+    if (!role) return { admin: false, unlocked: false, role: null as null };
+    if (role === "junior_admin") return { admin: true, unlocked: true, role };
     const { data } = await context.supabase
       .from("admin_gate_sessions")
       .select("unlocked_until")
       .eq("user_id", context.userId)
       .maybeSingle();
     const unlocked = !!data && new Date(data.unlocked_until).getTime() > Date.now();
-    return { admin: true, unlocked };
+    return { admin: true, unlocked, role };
   });
 
 export const adminGateLogin = createServerFn({ method: "POST" })
