@@ -105,37 +105,63 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Logo />
         </div>
         <nav className="flex-1 space-y-1 p-3">
-          {NAV.map(({ to, label, icon: Icon }) => {
-            const active = pathname === to || pathname.startsWith(to + "/");
-            const showBadge = to === "/messages" && unread > 0;
-            return (
-              <Link key={to} to={to} onClick={() => setOpen(false)}
+          {profile?.is_junior ? (
+            <>
+              <Link to="/admin/orders" onClick={() => setOpen(false)}
                 className={cn(
                   "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                  active
+                  pathname.startsWith("/admin/orders")
                     ? "bg-sidebar-accent text-sidebar-accent-foreground"
                     : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
                 )}>
-                <Icon className={cn("h-5 w-5", active && "text-primary")} />
-                <span className="flex-1">{label}</span>
-                {showBadge && (
-                  <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1.5 py-0.5 text-xs font-semibold text-white">
-                    {unread > 99 ? "99+" : unread}
-                  </span>
-                )}
+                <ShoppingBag className="h-5 w-5" /> Orders
               </Link>
-            );
-          })}
-          {profile?.is_admin && (
-            <Link to="/admin" onClick={() => setOpen(false)}
-              className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium mt-4 border-t border-sidebar-border pt-4",
-                pathname.startsWith("/admin") ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60",
-              )}>
-              <ShieldCheck className="h-5 w-5" /> Admin Panel
-            </Link>
+              <Link to="/admin/notifications" onClick={() => setOpen(false)}
+                className={cn(
+                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                  pathname.startsWith("/admin/notifications")
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                    : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
+                )}>
+                <Bell className="h-5 w-5" /> Notifications
+              </Link>
+            </>
+          ) : (
+            <>
+              {NAV.map(({ to, label, icon: Icon }) => {
+                const active = pathname === to || pathname.startsWith(to + "/");
+                const showBadge = to === "/messages" && unread > 0;
+                return (
+                  <Link key={to} to={to} onClick={() => setOpen(false)}
+                    className={cn(
+                      "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                      active
+                        ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                        : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
+                    )}>
+                    <Icon className={cn("h-5 w-5", active && "text-primary")} />
+                    <span className="flex-1">{label}</span>
+                    {showBadge && (
+                      <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1.5 py-0.5 text-xs font-semibold text-white">
+                        {unread > 99 ? "99+" : unread}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+              {profile?.is_admin && (
+                <Link to="/admin" onClick={() => setOpen(false)}
+                  className={cn(
+                    "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium mt-4 border-t border-sidebar-border pt-4",
+                    pathname.startsWith("/admin") ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60",
+                  )}>
+                  <ShieldCheck className="h-5 w-5" /> Admin Panel
+                </Link>
+              )}
+            </>
           )}
         </nav>
+
         <div className="border-t border-sidebar-border p-3 space-y-1">
           {hasStashedAdmin && (
             <button onClick={returnToAdmin} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium bg-primary/10 text-primary hover:bg-primary/20">
