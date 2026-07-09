@@ -1,10 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  adminListAdmins, adminAddAdmin, adminUpdateAdmin, adminDeleteAdmin,
-  adminListJuniors, adminAddJunior, adminUpdateJunior, adminDeleteJunior,
-} from "@/lib/admin.functions";
+import { adminListAdmins, adminAddAdmin, adminUpdateAdmin, adminDeleteAdmin } from "@/lib/admin.functions";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,10 +15,8 @@ import {
 } from "@/components/ui/dialog";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Trash2, Pencil, Eye, EyeOff, LogIn } from "lucide-react";
+import { Trash2, Pencil, Eye, EyeOff } from "lucide-react";
 import { PasswordInput } from "@/components/PasswordInput";
-import { supabase } from "@/integrations/supabase/client";
-import { useNavigate } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_authenticated/admin/admins")({
   component: AdminAdminsPage,
@@ -52,31 +47,15 @@ function AdminAdminsPage() {
   const add = useServerFn(adminAddAdmin);
   const upd = useServerFn(adminUpdateAdmin);
   const del = useServerFn(adminDeleteAdmin);
-  const listJr = useServerFn(adminListJuniors);
-  const addJr = useServerFn(adminAddJunior);
-  const updJr = useServerFn(adminUpdateJunior);
-  const delJr = useServerFn(adminDeleteJunior);
   const qc = useQueryClient();
 
   const { data } = useQuery({ queryKey: ["admin-admins"], queryFn: () => list() });
-  const { data: juniors } = useQuery({ queryKey: ["admin-juniors"], queryFn: () => listJr() });
 
   const [u, setU] = useState("");
   const [p, setP] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmDelAdmin, setConfirmDelAdmin] = useState<Row | null>(null);
   const [editAdmin, setEditAdmin] = useState<Row | null>(null);
-
-  const [ju, setJu] = useState("");
-  const [jp, setJp] = useState("");
-  const [busyJr, setBusyJr] = useState(false);
-  const [confirmDelJr, setConfirmDelJr] = useState<Row | null>(null);
-  const [editJr, setEditJr] = useState<Row | null>(null);
-  const [signInAs, setSignInAs] = useState<Row | null>(null);
-  const [signingInId, setSigningInId] = useState<string | null>(null);
-  const navigate = useNavigate();
-
-  
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -95,53 +74,6 @@ function AdminAdminsPage() {
     if (!confirmDelAdmin) return;
     try { await del({ data: { id: confirmDelAdmin.id } }); toast.success("Removed"); setConfirmDelAdmin(null); qc.invalidateQueries({ queryKey: ["admin-admins"] }); }
     catch (err: any) { toast.error(err?.message ?? "Failed"); }
-  }
-
-  async function submitJr(e: React.FormEvent) {
-    e.preventDefault();
-    if (ju.length < 3 || jp.length < 8) { toast.error("Username ≥ 3 (letters, numbers, . _ -), password ≥ 8"); return; }
-    setBusyJr(true);
-    try {
-      const res: any = await addJr({ data: { username: ju, password: jp } });
-      toast.success(`Junior admin added. Sign-in email: ${res.email}`);
-      setJu(""); setJp("");
-      qc.invalidateQueries({ queryKey: ["admin-juniors"] });
-    } catch (err: any) { toast.error(err?.message ?? "Failed"); }
-    finally { setBusyJr(false); }
-  }
-
-  async function doDelJr() {
-    if (!confirmDelJr) return;
-    try { await delJr({ data: { userId: confirmDelJr.id } }); toast.success("Junior admin removed"); setConfirmDelJr(null); qc.invalidateQueries({ queryKey: ["admin-juniors"] }); }
-    catch (err: any) { toast.error(err?.message ?? "Failed"); }
-  }
-
-  async function signInJunior(jr: Row) {
-    if (!jr.password_plain) { toast.error("Password is not stored for this junior admin. Edit and save a password first."); return; }
-    setSigningInId(jr.id);
-    try {
-      // Stash the current admin session so we can hop back without re-entering the password.
-      const { data: sess } = await supabase.auth.getSession();
-      if (sess?.session?.access_token && sess?.session?.refresh_token) {
-        window.sessionStorage.setItem(
-          "admin_session_stash",
-          JSON.stringify({ access_token: sess.session.access_token, refresh_token: sess.session.refresh_token }),
-        );
-      }
-      const { error } = await supabase.auth.signInWithPassword({
-        email: `${jr.username.toLowerCase()}@junior.local`,
-        password: jr.password_plain,
-      });
-      if (error) { toast.error(error.message); return; }
-      await qc.cancelQueries();
-      qc.clear();
-      setSignInAs(null);
-      navigate({ to: "/admin/orders", replace: true });
-    } catch (err: any) {
-      toast.error(err?.message ?? "Failed to sign in");
-    } finally {
-      setSigningInId(null);
-    }
   }
 
   return (
@@ -186,46 +118,6 @@ function AdminAdminsPage() {
         </Card>
       </section>
 
-      {/* Junior admins */}
-      <section className="space-y-3">
-        <div>
-          <h2 className="font-display text-2xl">Junior admins</h2>
-        </div>
-        <Card className="p-5">
-          <h3 className="font-medium">Add junior admin</h3>
-          <p className="text-sm text-muted-foreground">They sign in at the normal login screen using <span className="font-mono">username@junior.local</span> and this password.</p>
-          <form onSubmit={submitJr} className="mt-4 grid gap-3 md:grid-cols-3">
-            <div><Label>Username</Label><Input value={ju} onChange={(e) => setJu(e.target.value)} placeholder="e.g. joel" /></div>
-            <div><Label>Password</Label><PasswordInput value={jp} onChange={(e) => setJp(e.target.value)} /></div>
-            <div className="flex items-end"><Button type="submit" disabled={busyJr}>Add junior admin</Button></div>
-          </form>
-        </Card>
-
-        <Card className="divide-y divide-border">
-          {(juniors ?? []).map((j: Row) => (
-            <div key={j.id} className="flex items-start justify-between gap-4 p-4">
-              <div className="min-w-0 flex-1">
-                <p className="font-medium">{j.username}</p>
-                <p className="text-xs text-muted-foreground mb-1">Added {new Date(j.created_at).toLocaleDateString()}</p>
-                <CredentialCell username={j.username} password={j.password_plain} />
-              </div>
-              <div className="flex flex-col sm:flex-row gap-2 shrink-0">
-                <Button variant="default" size="sm" onClick={() => setSignInAs(j)} disabled={!j.password_plain || signingInId === j.id}>
-                  <LogIn className="h-4 w-4 mr-1" /> Sign in
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => setEditJr(j)}>
-                  <Pencil className="h-4 w-4 mr-1" /> Edit
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => setConfirmDelJr(j)}>
-                  <Trash2 className="h-4 w-4 mr-1" /> Remove
-                </Button>
-              </div>
-            </div>
-          ))}
-          {(!juniors || juniors.length === 0) && <p className="p-10 text-center text-sm text-muted-foreground">No junior admins yet.</p>}
-        </Card>
-      </section>
-
       {/* Edit admin dialog */}
       <EditDialog
         open={!!editAdmin}
@@ -236,20 +128,6 @@ function AdminAdminsPage() {
           if (!editAdmin) return;
           await upd({ data: { id: editAdmin.id, username, password: password || undefined } });
           qc.invalidateQueries({ queryKey: ["admin-admins"] });
-        }}
-      />
-
-      {/* Edit junior dialog */}
-      <EditDialog
-        open={!!editJr}
-        title="Edit junior admin"
-        row={editJr}
-        onClose={() => setEditJr(null)}
-        usernameHint="letters, numbers, . _ -"
-        onSave={async (username, password) => {
-          if (!editJr) return;
-          await updJr({ data: { userId: editJr.id, username, password: password || undefined } });
-          qc.invalidateQueries({ queryKey: ["admin-juniors"] });
         }}
       />
 
@@ -266,56 +144,18 @@ function AdminAdminsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={!!confirmDelJr} onOpenChange={(o) => !o && setConfirmDelJr(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remove this junior admin?</AlertDialogTitle>
-            <AlertDialogDescription>"{confirmDelJr?.username}" will lose all access and cannot sign in again.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>No</AlertDialogCancel>
-            <AlertDialogAction onClick={(e) => { e.preventDefault(); doDelJr(); }}>Yes, remove</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog open={!!signInAs} onOpenChange={(o) => !o && setSignInAs(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Sign in as {signInAs?.username}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              You will be signed out of the admin account and signed in as this junior admin.
-              To return, sign out and log back in with your admin account.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>No</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={async (e) => {
-                e.preventDefault();
-                const jr = signInAs;
-                if (jr) await signInJunior(jr);
-              }}
-              disabled={!!signingInId}
-            >
-              Yes, sign in
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }
 
 function EditDialog({
-  open, title, row, onClose, onSave, usernameHint,
+  open, title, row, onClose, onSave,
 }: {
   open: boolean;
   title: string;
   row: Row | null;
   onClose: () => void;
   onSave: (username: string, password: string) => Promise<void>;
-  usernameHint?: string;
 }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -351,7 +191,6 @@ function EditDialog({
           <div>
             <Label>Username</Label>
             <Input value={username} onChange={(e) => setUsername(e.target.value)} />
-            {usernameHint && <p className="text-xs text-muted-foreground mt-1">{usernameHint}</p>}
           </div>
           <div>
             <Label>Password</Label>
