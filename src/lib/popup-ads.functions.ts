@@ -54,7 +54,7 @@ export const adminListAds = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
     const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
-    if (!isAdmin) throw new Error("Forbidden");
+    if (!isAdmin) return [] as any[];
     const { data } = await supabase.from("popup_ads").select("*").order("created_at", { ascending: false });
     return data ?? [];
   });
