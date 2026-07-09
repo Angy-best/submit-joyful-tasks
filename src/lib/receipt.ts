@@ -15,13 +15,40 @@ export type ReceiptOrder = {
   created_at: string;
 };
 
+// Draw the Submit Tasks logo (red mountain mark) at (x,y) with given size (pt).
+function drawLogo(doc: jsPDF, x: number, y: number, size = 36) {
+  const s = size / 48; // artwork is on a 48x48 grid
+  const p = (px: number, py: number): [number, number] => [x + px * s, y + py * s];
+  doc.setFillColor(229, 57, 53); // #E53935
+  // left leg
+  const l1 = p(6, 42), l2 = p(20, 42), l3 = p(26, 30), l4 = p(19, 30);
+  (doc as any).triangle(l1[0], l1[1], l2[0], l2[1], l3[0], l3[1], "F");
+  (doc as any).triangle(l1[0], l1[1], l3[0], l3[1], l4[0], l4[1], "F");
+  // right leg
+  const r1 = p(42, 42), r2 = p(28, 42), r3 = p(22, 30), r4 = p(29, 30);
+  (doc as any).triangle(r1[0], r1[1], r2[0], r2[1], r3[0], r3[1], "F");
+  (doc as any).triangle(r1[0], r1[1], r3[0], r3[1], r4[0], r4[1], "F");
+  // peak
+  const t1 = p(24, 6), t2 = p(14, 26), t3 = p(34, 26);
+  (doc as any).triangle(t1[0], t1[1], t2[0], t2[1], t3[0], t3[1], "F");
+  // inner cutout (white)
+  doc.setFillColor(255, 255, 255);
+  const i1 = p(24, 18), i2 = p(20, 26), i3 = p(28, 26);
+  (doc as any).triangle(i1[0], i1[1], i2[0], i2[1], i3[0], i3[1], "F");
+}
+
 export function generateReceiptPdf(order: ReceiptOrder, customerName?: string) {
   const doc = new jsPDF({ unit: "pt", format: "letter" });
   const left = 56;
+  const right = 556;
   let y = 64;
+
+  // Logo top-right
+  drawLogo(doc, right - 36, y - 6, 36);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(22);
+  doc.setTextColor(20);
   doc.text("Submit Tasks", left, y);
   doc.setFontSize(12);
   doc.setFont("helvetica", "normal");
@@ -30,7 +57,7 @@ export function generateReceiptPdf(order: ReceiptOrder, customerName?: string) {
   y += 28;
 
   doc.setDrawColor(200);
-  doc.line(left, y, 556, y);
+  doc.line(left, y, right, y);
   y += 24;
 
   const rows: [string, string][] = [
@@ -57,12 +84,12 @@ export function generateReceiptPdf(order: ReceiptOrder, customerName?: string) {
   }
 
   y += 12;
-  doc.line(left, y, 556, y);
+  doc.line(left, y, right, y);
   y += 24;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(14);
   doc.text("Total paid", left, y);
-  doc.text(formatUsd(Number(order.price)), 556, y, { align: "right" });
+  doc.text(formatUsd(Number(order.price)), right, y, { align: "right" });
 
   y += 40;
   doc.setFont("helvetica", "normal");

@@ -97,26 +97,41 @@ function OrderDetail() {
             </div>
           </Card>
 
-          {order.status === "completed" && (order.revision_count ?? 0) < 1 && (
-            <Card className="p-5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-display text-lg">Request Revision</h3>
-                  <p className="text-sm text-muted-foreground">One revision allowed per order · $5 fee</p>
+          {(() => {
+            const used = order.revision_count ?? 0;
+            const MAX = 3;
+            const FREE = 1;
+            const nextIsFree = used < FREE;
+            const canRequest = order.status === "completed" && used < MAX;
+            if (!canRequest && used >= MAX) {
+              return <p className="text-sm text-muted-foreground">You have used all {MAX} allowed revisions on this order.</p>;
+            }
+            if (!canRequest) return null;
+            const fee = nextIsFree ? 0 : 5;
+            return (
+              <Card className="p-5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-display text-lg">Request Revision</h3>
+                    <p className="text-sm text-muted-foreground">
+                      {nextIsFree
+                        ? `First revision is free · ${MAX - used - 1} paid revisions after this ($5 each)`
+                        : `Revision fee $5 · ${MAX - used - 1} paid revision${MAX - used - 1 === 1 ? "" : "s"} left after this`}
+                    </p>
+                  </div>
+                  <Button variant="outline" onClick={() => setRevisionOpen(!revisionOpen)}><RefreshCcw className="mr-1 h-4 w-4" /> Request</Button>
                 </div>
-                <Button variant="outline" onClick={() => setRevisionOpen(!revisionOpen)}><RefreshCcw className="mr-1 h-4 w-4" /> Request</Button>
-              </div>
-              {revisionOpen && (
-                <div className="mt-4">
-                  <Textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Describe what needs to change (min 10 chars)…" />
-                  <Button className="mt-2" onClick={submitRevision} disabled={notes.trim().length < 10}>Pay $5 & submit revision</Button>
-                </div>
-              )}
-            </Card>
-          )}
-          {(order.revision_count ?? 0) >= 1 && order.status !== "revision_requested" && order.status !== "revision_in_progress" && (
-            <p className="text-sm text-muted-foreground">✓ Your one allowed revision has already been used.</p>
-          )}
+                {revisionOpen && (
+                  <div className="mt-4">
+                    <Textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Describe what needs to change (min 10 chars)…" />
+                    <Button className="mt-2" onClick={submitRevision} disabled={notes.trim().length < 10}>
+                      {fee > 0 ? `Pay $${fee} & submit revision` : "Submit free revision"}
+                    </Button>
+                  </div>
+                )}
+              </Card>
+            );
+          })()}
         </div>
 
         <aside className="space-y-3">
@@ -127,7 +142,7 @@ function OrderDetail() {
             <Row k="Delivery" v={`${order.delivery_days} days`} />
             <Row k="Expected" v={formatLongDate(new Date(order.expected_delivery))} />
             <Row k="Placed" v={new Date(order.created_at).toLocaleString()} />
-            <Row k="Revisions used" v={`${order.revision_count ?? 0} / 1`} />
+            <Row k="Revisions used" v={`${order.revision_count ?? 0} / 3`} />
           </Card>
         </aside>
       </div>

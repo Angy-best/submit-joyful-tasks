@@ -5,7 +5,8 @@ import { AppShell, useProfile } from "@/components/AppShell";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { adminListNotifications } from "@/lib/admin.functions";
-import { useEffect, useState } from "react";
+import { getAppSettings } from "@/lib/settings.functions";
+import { useEffect, useRef, useState } from "react";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   beforeLoad: async ({ location }) => {
@@ -40,11 +41,49 @@ const TABS = [
   { to: "/admin/broadcast", label: "Messages" },
   { to: "/admin/admins", label: "Admins" },
   { to: "/admin/support", label: "Support" },
+  { to: "/admin/settings", label: "Settings" },
 ];
 
-function useUnreadCount() {
+
+function useAdminAlerts(notifications: any[] | undefined) {
+  const loadSettings = useServerFn(getAppSettings);
+  const { data: settings } = useQuery({ queryKey: ["app-settings"], queryFn: () => loadSettings(), staleTime: 60000 });
+  const knownKeys = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!notifications) return;
+    // First run: seed known keys; do not alert on the initial load.
+    if (knownKeys.current === null) {
+      knownKeys.current = new Set(notifications.map((n) => n.key));
+      return;
+    }
+    const sounds = (settings?.notification_sounds ?? {}) as Record<string, string | null>;
+    const fresh = notifications.filter((n) => !knownKeys.current!.has(n.key));
+    for (const n of fresh) {
+      knownKeys.current!.add(n.key);
+      // Play sound (if configured for the kind)
+      const path = sounds[n.kind];
+      if (path) {
+        supabase.storage.from("order-uploads").createSignedUrl(path, 300).then(({ data }) => {
+          if (!data) return;
+          const a = new Audio(data.signedUrl);
+          a.play().catch(() => {});
+        });
+      }
+      // Browser push
+      if ("Notification" in window && Notification.permission === "granted") {
+        try { new Notification(n.title, { body: n.body || "" }); } catch {}
+      }
+    }
+  }, [notifications, settings]);
+}
+
+function AdminLayout() {
+  const { pathname } = useLocation();
+  useProfile();
+  const isUnlock = pathname === "/admin/unlock";
   const fn = useServerFn(adminListNotifications);
-  const { data } = useQuery({ queryKey: ["admin-notifications"], queryFn: () => fn(), refetchInterval: 30000 });
+  const { data: notifications } = useQuery({ queryKey: ["admin-notifications"], queryFn: () => fn(), refetchInterval: 30000 });
+  useAdminAlerts(notifications);
   const [seen, setSeen] = useState<Set<string>>(new Set());
   useEffect(() => {
     const read = () => {
@@ -55,14 +94,7 @@ function useUnreadCount() {
     window.addEventListener("admin-notif-seen", read as any);
     return () => { window.removeEventListener("storage", read); window.removeEventListener("admin-notif-seen", read as any); };
   }, []);
-  return (data ?? []).filter((i: any) => !seen.has(i.key)).length;
-}
-
-function AdminLayout() {
-  const { pathname } = useLocation();
-  useProfile();
-  const isUnlock = pathname === "/admin/unlock";
-  const unread = useUnreadCount();
+  const unread = (notifications ?? []).filter((i: any) => !seen.has(i.key)).length;
   return (
     <AppShell>
       <div className="flex items-baseline justify-between">

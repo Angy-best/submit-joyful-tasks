@@ -71,8 +71,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         "fixed inset-y-0 left-0 z-40 w-64 flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border transition-transform lg:flex lg:translate-x-0",
         open ? "flex translate-x-0" : "hidden -translate-x-full",
       )}>
-        <div className="flex items-center gap-2 px-6 py-6 border-b border-sidebar-border">
+        <div className="flex items-center justify-between gap-2 px-6 py-6 border-b border-sidebar-border">
           <Logo />
+          <button
+            onClick={() => setOpen(false)}
+            aria-label="Close menu"
+            className="lg:hidden rounded-md p-1.5 hover:bg-sidebar-accent/60"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
         </div>
         <nav className="flex-1 space-y-1 p-3">
           {NAV.map(({ to, label, icon: Icon }) => {
