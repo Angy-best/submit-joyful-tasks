@@ -120,6 +120,7 @@ function AdminOrderDetail() {
   if (!data) return <p className="text-sm text-muted-foreground">Loading…</p>;
   const o = data.order;
   const p = data.profile;
+  const isJunior = (data as any).role === "junior_admin";
   const attachments: any[] = Array.isArray(o.attachments) ? o.attachments : [];
   const model = o.pricing_model as PricingModel;
 
