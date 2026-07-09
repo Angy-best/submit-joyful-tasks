@@ -16,7 +16,7 @@ import {
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Trash2, Pencil, Eye, EyeOff, ShoppingCart, Bell, LockKeyhole } from "lucide-react";
 import { PasswordInput } from "@/components/PasswordInput";
