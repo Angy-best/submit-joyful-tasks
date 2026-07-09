@@ -153,7 +153,7 @@ export const adminSetUserStatus = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) =>
     z.object({
       userId: z.string().uuid(),
-      status: z.enum(["active", "suspended", "deactivated"]),
+      status: z.enum(["active", "suspended", "deactivated", "deleted"]),
     }).parse(i),
   )
   .handler(async ({ data, context }) => {

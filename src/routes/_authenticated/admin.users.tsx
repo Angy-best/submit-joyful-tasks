@@ -6,16 +6,27 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { formatUsd } from "@/lib/pricing";
 import { useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, ExternalLink } from "lucide-react";
+import { ChevronDown, ChevronRight, ExternalLink, Lock } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/admin/users")({
   component: AdminUsers,
 });
 
-type StatusFilter = "all" | "active" | "suspended" | "deactivated" | "ordered" | "no_orders";
+type UserStatus = "active" | "suspended" | "deactivated" | "deleted";
+type StatusFilter = "all" | UserStatus | "ordered" | "no_orders";
 
 function AdminUsers() {
   const list = useServerFn(adminListUsers);
@@ -33,7 +44,7 @@ function AdminUsers() {
 
   const filtered = (data ?? []).filter((u: any) => {
     if (country !== "all" && u.country !== country) return false;
-    if (status === "active" || status === "suspended" || status === "deactivated") {
+    if (status === "active" || status === "suspended" || status === "deactivated" || status === "deleted") {
       if ((u.status ?? "active") !== status) return false;
     }
     if (status === "ordered" && (u.order_count ?? 0) === 0) return false;
@@ -73,12 +84,14 @@ function AdminUsers() {
             <SelectItem value="active">Active</SelectItem>
             <SelectItem value="suspended">Suspended</SelectItem>
             <SelectItem value="deactivated">Deactivated</SelectItem>
+            <SelectItem value="deleted">Deleted</SelectItem>
             <SelectItem value="ordered">Has ordered</SelectItem>
             <SelectItem value="no_orders">No orders</SelectItem>
           </SelectContent>
         </Select>
         <p className="ml-auto text-xs text-muted-foreground">{filtered.length} users</p>
       </div>
+
 
       <Card className="divide-y divide-border">
         {filtered.map((u: any) => (
@@ -96,13 +109,19 @@ function AdminUsers() {
 }
 
 function UserRow({ user, open, onToggle }: { user: any; open: boolean; onToggle: () => void }) {
-  const st = (user.status ?? "active") as "active" | "suspended" | "deactivated";
+  const st = (user.status ?? "active") as UserStatus;
+  const rowClass =
+    st === "deleted" ? "bg-red-50 dark:bg-red-950/30"
+    : st === "deactivated" ? "bg-orange-50 dark:bg-orange-950/20"
+    : st === "suspended" ? "bg-amber-900/10 dark:bg-amber-900/20"
+    : "";
   const badgeClass =
-    st === "suspended" ? "bg-amber-100 text-amber-700"
-    : st === "deactivated" ? "bg-red-100 text-red-700"
+    st === "deleted" ? "bg-red-600 text-white"
+    : st === "suspended" ? "bg-[#7c4a1e] text-white"
+    : st === "deactivated" ? "bg-orange-500 text-white"
     : "bg-emerald-100 text-emerald-700";
   return (
-    <div>
+    <div className={rowClass}>
       <button
         onClick={onToggle}
         className="flex w-full items-center justify-between p-4 text-left hover:bg-secondary/40"
@@ -126,20 +145,22 @@ function UserRow({ user, open, onToggle }: { user: any; open: boolean; onToggle:
   );
 }
 
-function UserDetails({ userId, status }: { userId: string; status: "active" | "suspended" | "deactivated" }) {
+function UserDetails({ userId, status }: { userId: string; status: UserStatus }) {
   const qc = useQueryClient();
   const fn = useServerFn(adminUserDetail);
   const setStatus = useServerFn(adminSetUserStatus);
+  const [confirmSuspend, setConfirmSuspend] = useState(false);
   const { data, isLoading } = useQuery({
     queryKey: ["admin-user", userId],
     queryFn: () => fn({ data: { userId } }),
   });
 
-  async function changeStatus(next: "active" | "suspended" | "deactivated") {
+  async function changeStatus(next: "active" | "suspended" | "deleted") {
     try {
       await setStatus({ data: { userId, status: next } });
       toast.success(`User marked ${next}`);
       qc.invalidateQueries({ queryKey: ["admin-users"] });
+      qc.invalidateQueries({ queryKey: ["admin-user", userId] });
     } catch (e: any) {
       toast.error(e.message ?? "Failed");
     }
@@ -148,27 +169,46 @@ function UserDetails({ userId, status }: { userId: string; status: "active" | "s
   if (isLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
   if (!data?.profile) return <div className="p-6 text-sm">Not found.</div>;
 
+  const frozen = status === "deleted";
+
   return (
-    <div className="border-t border-border bg-secondary/20 p-5 space-y-5">
+    <div className="relative border-t border-border bg-secondary/20 p-5 space-y-5">
+      {frozen && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-red-500/10 backdrop-blur-[1px]">
+          <div className="pointer-events-auto flex items-center gap-2 rounded-md bg-red-600 px-3 py-1.5 text-xs font-medium text-white shadow">
+            <Lock className="h-3.5 w-3.5" /> Account deleted — actions disabled
+          </div>
+        </div>
+      )}
+      <fieldset disabled={frozen} className={frozen ? "opacity-60 pointer-events-none select-none" : ""}>
       <div className="grid gap-3 sm:grid-cols-3 text-sm">
         <Stat label="Total deposited" value={formatUsd(data.totals.deposits)} />
         <Stat label="Total spent" value={formatUsd(data.totals.spent)} />
         <Stat label="Orders placed" value={String(data.totals.orderCount)} />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 mt-5">
         <span className="text-xs text-muted-foreground mr-1">Status:</span>
-        {(["active", "suspended", "deactivated"] as const).map((s) => (
-          <Button
-            key={s}
-            size="sm"
-            variant={status === s ? "default" : "outline"}
-            onClick={() => changeStatus(s)}
-            className="capitalize"
-          >
-            {s}
-          </Button>
-        ))}
+        <Button
+          size="sm"
+          variant={status === "active" ? "default" : "outline"}
+          onClick={() => changeStatus("active")}
+        >
+          Active
+        </Button>
+        <Button
+          size="sm"
+          variant={status === "suspended" ? "default" : "outline"}
+          onClick={() => setConfirmSuspend(true)}
+        >
+          Suspend
+        </Button>
+        <span
+          title="Only the user can deactivate their own account"
+          className="inline-flex items-center rounded-md border border-dashed border-border px-2.5 py-1 text-xs text-muted-foreground"
+        >
+          Deactivated {status === "deactivated" ? "(current)" : "— user-only"}
+        </span>
         <Link
           to="/admin/users/$id"
           params={{ id: userId }}
@@ -177,6 +217,24 @@ function UserDetails({ userId, status }: { userId: string; status: "active" | "s
           Open full page <ExternalLink className="h-3 w-3" />
         </Link>
       </div>
+
+      <AlertDialog open={confirmSuspend} onOpenChange={setConfirmSuspend}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Suspend this user?</AlertDialogTitle>
+            <AlertDialogDescription>
+              They will be blocked from placing new orders until you set them back to active.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>No, cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { setConfirmSuspend(false); changeStatus("suspended"); }}>
+              Yes, suspend
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
 
       <div>
         <h4 className="text-sm font-medium mb-2">Recent orders</h4>
@@ -219,6 +277,7 @@ function UserDetails({ userId, status }: { userId: string; status: "active" | "s
           {data.transactions.length === 0 && <p className="p-4 text-center text-xs text-muted-foreground">No transactions.</p>}
         </div>
       </div>
+      </fieldset>
     </div>
   );
 }
