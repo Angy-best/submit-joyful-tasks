@@ -71,7 +71,7 @@ function AdminAdminsPage() {
   const [confirmDelJr, setConfirmDelJr] = useState<Row | null>(null);
   const [editJr, setEditJr] = useState<Row | null>(null);
 
-  const [showPreview, setShowPreview] = useState(false);
+  
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
