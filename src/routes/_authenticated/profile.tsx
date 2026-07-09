@@ -183,6 +183,7 @@ function ProfilePage() {
       <ChangePasswordCard email={profile?.email ?? ""} />
       <LanguageCard current={profile?.language ?? "English"} save={savePrefs} qc={qc} />
       <PersonalizationCard current={profile?.theme ?? "light"} save={savePrefs} qc={qc} />
+      <TwoFactorPinCard />
       <ReportBugCard submit={submitTicket} />
 
       <DangerZoneCard status={(profile as any)?.status ?? "active"} />
@@ -300,24 +301,36 @@ function DangerZoneCard({ status }: { status: string }) {
 }
 
 function ChangePasswordCard({ email }: { email: string }) {
+  const [open, setOpen] = useState(false);
   const [oldPw, setOldPw] = useState("");
   const [newPw, setNewPw] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState<"current" | "new">("current");
 
-  async function submit(e: React.FormEvent) {
+  async function verifyCurrent(e: React.FormEvent) {
     e.preventDefault();
     if (!email) { toast.error("No email on file"); return; }
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password: oldPw });
+      if (error) throw new Error("Current password is incorrect");
+      setStep("new");
+    } catch (err: any) {
+      toast.error(err?.message ?? "Verification failed");
+    } finally { setBusy(false); }
+  }
+
+  async function changePw(e: React.FormEvent) {
+    e.preventDefault();
     if (newPw.length < 6) { toast.error("New password must be at least 6 characters"); return; }
     if (newPw !== confirm) { toast.error("New passwords do not match"); return; }
     setBusy(true);
     try {
-      const { error: aErr } = await supabase.auth.signInWithPassword({ email, password: oldPw });
-      if (aErr) throw new Error("Current password is incorrect");
-      const { error: uErr } = await supabase.auth.updateUser({ password: newPw });
-      if (uErr) throw new Error(uErr.message);
+      const { error } = await supabase.auth.updateUser({ password: newPw });
+      if (error) throw new Error(error.message);
       toast.success("Password changed. Use it next time you sign in.");
-      setOldPw(""); setNewPw(""); setConfirm("");
+      setOldPw(""); setNewPw(""); setConfirm(""); setStep("current"); setOpen(false);
     } catch (err: any) {
       toast.error(err?.message ?? "Could not change password");
     } finally { setBusy(false); }
@@ -325,26 +338,151 @@ function ChangePasswordCard({ email }: { email: string }) {
 
   return (
     <Card className="mt-6 p-6">
-      <h2 className="font-display text-xl">Change password</h2>
-      <p className="text-sm text-muted-foreground">Verify your current password, then set a new one.</p>
-      <form className="mt-4 grid gap-4 md:max-w-md" onSubmit={submit}>
+      <div className="flex items-center justify-between gap-4">
         <div>
-          <Label>Current password</Label>
-          <PasswordInput value={oldPw} onChange={(e) => setOldPw(e.target.value)} autoComplete="current-password" />
+          <h2 className="font-display text-xl">Change password</h2>
+          <p className="text-sm text-muted-foreground">Update your login password.</p>
         </div>
-        <div>
-          <Label>New password</Label>
-          <PasswordInput value={newPw} onChange={(e) => setNewPw(e.target.value)} autoComplete="new-password" />
-        </div>
-        <div>
-          <Label>Confirm new password</Label>
-          <PasswordInput value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
-        </div>
+        <Button onClick={() => { setStep("current"); setOldPw(""); setNewPw(""); setConfirm(""); setOpen(true); }}>
+          Change password
+        </Button>
+      </div>
 
-        <div className="flex justify-end">
-          <Button type="submit" disabled={busy}>{busy ? "Updating…" : "Update password"}</Button>
+      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setStep("current"); setOldPw(""); setNewPw(""); setConfirm(""); } }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{step === "current" ? "Confirm current password" : "Set a new password"}</DialogTitle>
+            <DialogDescription>
+              {step === "current" ? "Enter your current password to continue." : "Choose a new password and confirm it."}
+            </DialogDescription>
+          </DialogHeader>
+          {step === "current" ? (
+            <form className="grid gap-3" onSubmit={verifyCurrent}>
+              <div>
+                <Label>Current password</Label>
+                <PasswordInput value={oldPw} onChange={(e) => setOldPw(e.target.value)} autoComplete="current-password" autoFocus />
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+                <Button type="submit" disabled={busy || !oldPw}>{busy ? "Checking…" : "Continue"}</Button>
+              </DialogFooter>
+            </form>
+          ) : (
+            <form className="grid gap-3" onSubmit={changePw}>
+              <div>
+                <Label>New password</Label>
+                <PasswordInput value={newPw} onChange={(e) => setNewPw(e.target.value)} autoComplete="new-password" autoFocus />
+              </div>
+              <div>
+                <Label>Confirm new password</Label>
+                <PasswordInput value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setStep("current")}>Back</Button>
+                <Button type="submit" disabled={busy}>{busy ? "Updating…" : "Update password"}</Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+    </Card>
+  );
+}
+
+function TwoFactorPinCard() {
+  const setPin = useServerFn(setMyPin);
+  const disablePin = useServerFn(disableMyPin);
+  const getStatus = useServerFn(getMyPinStatus);
+  const qc = useQueryClient();
+  const { data: status } = useQuery({ queryKey: ["pin-status"], queryFn: () => getStatus() });
+  const enabled = !!status?.enabled;
+
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<"set" | "disable">("set");
+  const [pin, setPin1] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!/^\d{4}$/.test(pin)) { toast.error("PIN must be 4 digits"); return; }
+    setBusy(true);
+    try {
+      if (mode === "set") {
+        if (pin !== confirm) { toast.error("PINs do not match"); setBusy(false); return; }
+        await setPin({ data: { pin, enabled: true } });
+        toast.success("PIN saved. You'll enter it after every login.");
+      } else {
+        await disablePin({ data: { pin } });
+        toast.success("PIN disabled");
+      }
+      setOpen(false); setPin1(""); setConfirm("");
+      qc.invalidateQueries({ queryKey: ["pin-status"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <Card className="mt-6 p-6">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h2 className="font-display text-xl">Two-factor PIN</h2>
+          <p className="text-sm text-muted-foreground">
+            {enabled
+              ? "A 4-digit PIN is required after every login."
+              : "Add a 4-digit PIN that will be asked after every login."}
+          </p>
         </div>
-      </form>
+        <div className="flex gap-2">
+          <Button variant={enabled ? "outline" : "default"} onClick={() => { setMode("set"); setPin1(""); setConfirm(""); setOpen(true); }}>
+            {enabled ? "Change PIN" : "Set PIN"}
+          </Button>
+          {enabled && (
+            <Button variant="destructive" onClick={() => { setMode("disable"); setPin1(""); setConfirm(""); setOpen(true); }}>
+              Disable
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setPin1(""); setConfirm(""); } }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{mode === "set" ? (enabled ? "Change PIN" : "Set PIN") : "Disable PIN"}</DialogTitle>
+            <DialogDescription>
+              {mode === "set" ? "Choose a 4-digit code. You will enter it after every sign-in." : "Enter your current PIN to disable."}
+            </DialogDescription>
+          </DialogHeader>
+          <form className="grid gap-3" onSubmit={submit}>
+            <div>
+              <Label>{mode === "set" ? "New PIN" : "Current PIN"}</Label>
+              <Input
+                value={pin}
+                onChange={(e) => setPin1(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                inputMode="numeric" maxLength={4} autoFocus
+                className="text-center text-xl tracking-[0.6em]"
+              />
+            </div>
+            {mode === "set" && (
+              <div>
+                <Label>Confirm PIN</Label>
+                <Input
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                  inputMode="numeric" maxLength={4}
+                  className="text-center text-xl tracking-[0.6em]"
+                />
+              </div>
+            )}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={busy || pin.length !== 4}>
+                {busy ? "Saving…" : mode === "set" ? "Save PIN" : "Disable PIN"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }
@@ -425,6 +563,7 @@ function PersonalizationCard({ current, save, qc }: { current: string; save: any
 }
 
 function ReportBugCard({ submit }: { submit: any }) {
+  const [open, setOpen] = useState(false);
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   async function send(e: React.FormEvent) {
@@ -434,21 +573,41 @@ function ReportBugCard({ submit }: { submit: any }) {
     try {
       await submit({ data: { subject: "Bug report", body: body.trim() } });
       toast.success("Thanks, our team will look into it");
-      setBody("");
+      setBody(""); setOpen(false);
     } catch (e: any) { toast.error(e?.message ?? "Could not send"); }
     finally { setBusy(false); }
   }
   return (
     <Card className="mt-6 p-6">
-      <h2 className="font-display text-xl">Report a bug</h2>
-      <p className="text-sm text-muted-foreground">Tell us about any issue you encountered.</p>
-      <form className="mt-4 grid gap-3" onSubmit={send}>
-        <Textarea rows={5} placeholder="What happened and what you expected."
-          value={body} onChange={(e) => setBody(e.target.value)} />
-        <div className="flex justify-end">
-          <Button type="submit" disabled={busy}>{busy ? "Sending…" : "Send bug report"}</Button>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h2 className="font-display text-xl">Report a bug</h2>
+          <p className="text-sm text-muted-foreground">Tell us about any issue you encountered.</p>
         </div>
-      </form>
+        <Button variant="outline" onClick={() => setOpen(true)}>Report a bug</Button>
+      </div>
+
+      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setBody(""); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Report a bug</DialogTitle>
+            <DialogDescription>Describe what happened and what you expected.</DialogDescription>
+          </DialogHeader>
+          <form className="grid gap-3" onSubmit={send}>
+            <Textarea
+              rows={6}
+              autoFocus
+              placeholder="What happened and what you expected."
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            />
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={busy}>{busy ? "Sending…" : "Submit"}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

@@ -35,10 +35,139 @@ function AdminSettings() {
     <div className="space-y-8">
       <PauseCard settings={settings} save={save} qc={qc} />
       <OrderCapsCard settings={settings} save={save} qc={qc} />
+      <RevisionSettingsCard settings={settings} save={save} qc={qc} />
+      <WalletLimitsCard settings={settings} save={save} qc={qc} />
+      <SessionExpiryCard settings={settings} save={save} qc={qc} />
       <UploadLimitsCard settings={settings} save={save} qc={qc} />
       <NotificationSoundsCard settings={settings} save={save} qc={qc} />
       <FilesCard />
     </div>
+  );
+}
+
+function RevisionSettingsCard({ settings, save, qc }: any) {
+  const cur = settings?.revisions ?? { free_count: 1, paid_count: 2, paid_price: 5 };
+  const [free, setFree] = useState<string>(String(cur.free_count ?? 1));
+  const [paid, setPaid] = useState<string>(String(cur.paid_count ?? 2));
+  const [price, setPrice] = useState<string>(String(cur.paid_price ?? 5));
+  useEffect(() => {
+    setFree(String(cur.free_count ?? 1));
+    setPaid(String(cur.paid_count ?? 2));
+    setPrice(String(cur.paid_price ?? 5));
+  }, [settings]); // eslint-disable-line
+
+  const dirty =
+    Number(free) !== Number(cur.free_count ?? 1) ||
+    Number(paid) !== Number(cur.paid_count ?? 2) ||
+    Number(price) !== Number(cur.paid_price ?? 5);
+
+  async function submit() {
+    try {
+      await save({ data: { key: "revisions", value: {
+        free_count: Math.max(0, Number(free) || 0),
+        paid_count: Math.max(0, Number(paid) || 0),
+        paid_price: Math.max(0, Number(price) || 0),
+      } } });
+      toast.success("Revision settings saved");
+      qc.invalidateQueries({ queryKey: ["app-settings"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+
+  return (
+    <Card className="p-5 space-y-4">
+      <div>
+        <h2 className="font-display text-xl">Revisions</h2>
+        <p className="text-sm text-muted-foreground">Free and paid revision allowance per order, plus the price per paid revision.</p>
+      </div>
+      <div className="grid gap-3 md:grid-cols-3">
+        <div>
+          <Label>Free revisions</Label>
+          <Input type="number" min={0} value={free} onChange={(e) => setFree(e.target.value)} />
+        </div>
+        <div>
+          <Label>Paid revisions</Label>
+          <Input type="number" min={0} value={paid} onChange={(e) => setPaid(e.target.value)} />
+        </div>
+        <div>
+          <Label>Price per paid revision (USD)</Label>
+          <Input type="number" min={0} step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} />
+        </div>
+      </div>
+      <DirtyFooter dirty={dirty} onSave={submit} />
+    </Card>
+  );
+}
+
+function WalletLimitsCard({ settings, save, qc }: any) {
+  const cur = settings?.wallet_limits ?? { min: 5, max: 7000 };
+  const [min, setMin] = useState<string>(String(cur.min ?? 5));
+  const [max, setMax] = useState<string>(String(cur.max ?? 7000));
+  useEffect(() => {
+    setMin(String(cur.min ?? 5));
+    setMax(String(cur.max ?? 7000));
+  }, [settings]); // eslint-disable-line
+  const dirty = Number(min) !== Number(cur.min ?? 5) || Number(max) !== Number(cur.max ?? 7000);
+
+  async function submit() {
+    const mn = Math.max(0, Number(min) || 0);
+    const mx = Math.max(mn, Number(max) || 0);
+    try {
+      await save({ data: { key: "wallet_limits", value: { min: mn, max: mx } } });
+      toast.success("Wallet limits saved");
+      qc.invalidateQueries({ queryKey: ["app-settings"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+
+  return (
+    <Card className="p-5 space-y-4">
+      <div>
+        <h2 className="font-display text-xl">Wallet top-up limits</h2>
+        <p className="text-sm text-muted-foreground">Minimum and maximum amount a user can add to their wallet in a single top-up.</p>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        <div>
+          <Label>Minimum (USD)</Label>
+          <Input type="number" min={0} step="0.01" value={min} onChange={(e) => setMin(e.target.value)} />
+        </div>
+        <div>
+          <Label>Maximum (USD)</Label>
+          <Input type="number" min={0} step="0.01" value={max} onChange={(e) => setMax(e.target.value)} />
+        </div>
+      </div>
+      <DirtyFooter dirty={dirty} onSave={submit} />
+    </Card>
+  );
+}
+
+function SessionExpiryCard({ settings, save, qc }: any) {
+  const cur = Number(settings?.session_expiry_days ?? 3);
+  const [days, setDays] = useState<string>(String(cur));
+  useEffect(() => { setDays(String(cur)); }, [settings]); // eslint-disable-line
+  const dirty = Number(days) !== cur;
+
+  async function submit() {
+    const v = Math.max(1, Math.min(365, Number(days) || 1));
+    try {
+      await save({ data: { key: "session_expiry_days", value: v } });
+      toast.success("Session expiry saved");
+      qc.invalidateQueries({ queryKey: ["app-settings"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+
+  return (
+    <Card className="p-5 space-y-4">
+      <div>
+        <h2 className="font-display text-xl">User session expiry</h2>
+        <p className="text-sm text-muted-foreground">How many days a signed-in user stays logged in before being asked to sign in again.</p>
+      </div>
+      <div className="grid gap-3 md:grid-cols-3">
+        <div>
+          <Label>Days</Label>
+          <Input type="number" min={1} max={365} value={days} onChange={(e) => setDays(e.target.value)} />
+        </div>
+      </div>
+      <DirtyFooter dirty={dirty} onSave={submit} />
+    </Card>
   );
 }
 

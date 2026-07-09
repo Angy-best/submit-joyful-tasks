@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
@@ -10,6 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { broadcastMessage, listUsersForBroadcast } from "@/lib/messages.functions";
+import { adminListAds, adminCreateAd, adminToggleAd, adminDeleteAd } from "@/lib/popup-ads.functions";
+import { Trash2, Power } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/broadcast")({
   head: () => ({ meta: [{ title: "Messages · Admin" }, { name: "robots", content: "noindex" }] }),
@@ -17,6 +19,15 @@ export const Route = createFileRoute("/_authenticated/admin/broadcast")({
 });
 
 function BroadcastPage() {
+  return (
+    <div className="space-y-8">
+      <MessageBroadcastCard />
+      <PopupAdsCard />
+    </div>
+  );
+}
+
+function MessageBroadcastCard() {
   const send = useServerFn(broadcastMessage);
   const fetchUsers = useServerFn(listUsersForBroadcast);
   const { data: users } = useQuery({ queryKey: ["broadcast-users"], queryFn: () => fetchUsers() });
@@ -147,3 +158,147 @@ function BroadcastPage() {
     </Card>
   );
 }
+
+function PopupAdsCard() {
+  const qc = useQueryClient();
+  const listAds = useServerFn(adminListAds);
+  const createAd = useServerFn(adminCreateAd);
+  const toggle = useServerFn(adminToggleAd);
+  const del = useServerFn(adminDeleteAd);
+
+  const { data: ads } = useQuery({ queryKey: ["popup-ads-admin"], queryFn: () => listAds() });
+
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [cta_label, setCtaLabel] = useState("");
+  const [cta_href, setCtaHref] = useState("");
+  const [category, setCategory] = useState<"promo" | "external" | "review">("promo");
+  const [position, setPosition] = useState<"center" | "top" | "bottom">("center");
+  const [trigger_when, setTrigger] = useState<"immediate" | "after_5s" | "on_order_page">("immediate");
+  const [rating_prompt, setRating] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!body.trim()) { toast.error("Message body is required"); return; }
+    setBusy(true);
+    try {
+      await createAd({ data: {
+        title: title || null, body,
+        cta_label: cta_label || null, cta_href: cta_href || null,
+        category, position, trigger_when,
+        rating_prompt: category === "review" ? rating_prompt : false,
+        active: true,
+      } });
+      toast.success("Pop-up advert created");
+      setTitle(""); setBody(""); setCtaLabel(""); setCtaHref("");
+      setCategory("promo"); setPosition("center"); setTrigger("immediate"); setRating(false);
+      qc.invalidateQueries({ queryKey: ["popup-ads-admin"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <Card className="p-6">
+      <h2 className="font-display text-2xl">Pop-up advert</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Show a modal to every user. Each user can dismiss with X and won't see it again.
+      </p>
+
+      <form className="mt-6 grid gap-4" onSubmit={submit}>
+        <div>
+          <Label>Message body *</Label>
+          <Textarea rows={4} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Message shown to users" required />
+        </div>
+        <div>
+          <Label>Title (optional)</Label>
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Optional title" />
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-3">
+          <div>
+            <Label>Category</Label>
+            <select className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={category} onChange={(e) => setCategory(e.target.value as any)}>
+              <option value="promo">Promote a task</option>
+              <option value="external">Buy / purchase (external)</option>
+              <option value="review">Review / feedback</option>
+            </select>
+          </div>
+          <div>
+            <Label>Position</Label>
+            <select className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={position} onChange={(e) => setPosition(e.target.value as any)}>
+              <option value="center">Center</option>
+              <option value="top">Top</option>
+              <option value="bottom">Bottom</option>
+            </select>
+          </div>
+          <div>
+            <Label>When to show</Label>
+            <select className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={trigger_when} onChange={(e) => setTrigger(e.target.value as any)}>
+              <option value="immediate">Immediately</option>
+              <option value="after_5s">After 5 seconds</option>
+              <option value="on_order_page">On order page</option>
+            </select>
+          </div>
+        </div>
+
+        {category !== "review" && (
+          <div className="grid gap-4 md:grid-cols-2">
+            <div>
+              <Label>CTA button label (optional)</Label>
+              <Input value={cta_label} onChange={(e) => setCtaLabel(e.target.value)} placeholder="e.g. Order now" />
+            </div>
+            <div>
+              <Label>CTA link (optional)</Label>
+              <Input value={cta_href} onChange={(e) => setCtaHref(e.target.value)} placeholder="/services or https://…" />
+            </div>
+          </div>
+        )}
+
+        {category === "review" && (
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox checked={rating_prompt} onCheckedChange={(v) => setRating(!!v)} />
+            Ask for star rating, recommend likelihood, and optional feedback.
+          </label>
+        )}
+
+        <div className="flex justify-end">
+          <Button type="submit" disabled={busy}>{busy ? "Publishing…" : "Publish pop-up"}</Button>
+        </div>
+      </form>
+
+      <div className="mt-8">
+        <h3 className="font-display text-lg">Active & past pop-ups</h3>
+        <div className="mt-3 space-y-2">
+          {(ads ?? []).length === 0 && <p className="text-sm text-muted-foreground">No pop-ups yet.</p>}
+          {(ads ?? []).map((a: any) => (
+            <div key={a.id} className="flex items-start justify-between gap-3 rounded-md border border-border p-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-secondary px-2 py-0.5 text-xs">{a.category}</span>
+                  <span className="rounded-full bg-secondary px-2 py-0.5 text-xs">{a.position}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-xs ${a.active ? "bg-green-500/10 text-green-700 dark:text-green-400" : "bg-secondary text-muted-foreground"}`}>
+                    {a.active ? "Active" : "Off"}
+                  </span>
+                </div>
+                {a.title && <p className="mt-1 font-medium truncate">{a.title}</p>}
+                <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{a.body}</p>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <Button size="sm" variant="ghost" onClick={async () => { await toggle({ data: { id: a.id, active: !a.active } }); qc.invalidateQueries({ queryKey: ["popup-ads-admin"] }); }} aria-label="Toggle">
+                  <Power className="h-4 w-4" />
+                </Button>
+                <Button size="sm" variant="ghost" onClick={async () => { if (!confirm("Delete this pop-up?")) return; await del({ data: { id: a.id } }); qc.invalidateQueries({ queryKey: ["popup-ads-admin"] }); }} aria-label="Delete">
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const _keepLinkImportForTypecheck = Link;

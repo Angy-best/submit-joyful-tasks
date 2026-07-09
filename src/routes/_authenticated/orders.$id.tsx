@@ -57,7 +57,7 @@ function OrderDetail() {
 
   return (
     <AppShell>
-      <Link to="/orders" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-3 w-3" /> All orders</Link>
+      <button onClick={() => window.history.length > 1 ? window.history.back() : (window.location.href = "/orders")} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-3 w-3" /> Back</button>
       <div className="mt-3 flex flex-wrap items-baseline justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-wide text-muted-foreground">{order.category}</p>
