@@ -71,18 +71,40 @@ export const adminListSecurityUsers = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // Source of truth: auth.users (includes accounts without a profiles row, e.g. AJ101 admin)
+    const { data: authList } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 });
+    const authUsers = (authList?.users ?? []) as any[];
+
     const { data: roles } = await supabaseAdmin.from("user_roles").select("user_id, role");
     const adminIds = new Set((roles ?? []).filter((r: any) => r.role === "admin").map((r: any) => r.user_id));
-    const { data: profiles } = await supabaseAdmin
-      .from("profiles")
-      .select("id, first_name, last_name, email, user_code, status, created_at")
-      .order("created_at", { ascending: true });
-    const filtered = (profiles ?? []).filter((p: any) =>
-      data.kind === "admin" ? adminIds.has(p.id) : !adminIds.has(p.id),
-    );
-    // Attach last_seen from sessions
-    const ids = filtered.map((p: any) => p.id);
-    let lastSeenMap: Record<string, string> = {};
+
+    const authIds = authUsers.map((u) => u.id);
+    const { data: profiles } = authIds.length
+      ? await supabaseAdmin.from("profiles").select("id, first_name, last_name, email, user_code, status, created_at").in("id", authIds as any)
+      : { data: [] as any[] };
+    const profileMap = new Map<string, any>((profiles ?? []).map((p: any) => [p.id, p]));
+
+    // Merge auth + profile, then filter by kind
+    const merged = authUsers.map((u) => {
+      const p = profileMap.get(u.id) ?? {};
+      const meta = u.user_metadata ?? {};
+      return {
+        id: u.id,
+        email: p.email ?? u.email ?? null,
+        first_name: p.first_name ?? meta.first_name ?? (u.email ? String(u.email).split("@")[0] : ""),
+        last_name: p.last_name ?? meta.last_name ?? "",
+        user_code: p.user_code ?? "—",
+        status: p.status ?? "active",
+        created_at: p.created_at ?? u.created_at,
+      };
+    });
+    const filtered = merged
+      .filter((p) => (data.kind === "admin" ? adminIds.has(p.id) : !adminIds.has(p.id)))
+      .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+
+    const ids = filtered.map((p) => p.id);
+    const lastSeenMap: Record<string, string> = {};
     if (ids.length) {
       const { data: sessions } = await supabaseAdmin
         .from("user_sessions" as any)
@@ -92,10 +114,10 @@ export const adminListSecurityUsers = createServerFn({ method: "GET" })
         if (!lastSeenMap[s.user_id] || s.last_seen > lastSeenMap[s.user_id]) lastSeenMap[s.user_id] = s.last_seen;
       }
     }
-    // First admin (oldest) is protected owner
-    let ownerId: string | null = null;
-    if (data.kind === "admin" && filtered.length) ownerId = filtered[0].id;
-    return { rows: filtered.map((p: any) => ({ ...p, last_seen: lastSeenMap[p.id] ?? null })), owner_id: ownerId };
+    // Owner = oldest admin overall (across all admins, not just current filter)
+    const allAdmins = merged.filter((m) => adminIds.has(m.id)).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+    const ownerId = allAdmins[0]?.id ?? null;
+    return { rows: filtered.map((p) => ({ ...p, last_seen: lastSeenMap[p.id] ?? null })), owner_id: ownerId };
   });
 
 export const adminGetUserSecurityDetail = createServerFn({ method: "GET" })
