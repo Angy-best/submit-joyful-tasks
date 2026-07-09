@@ -221,3 +221,70 @@ export const sendMessage = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+// ============ Overdue handling (user-side) ============
+
+const OrderIdInput = z.object({ orderId: z.string().uuid() });
+
+export const extendOrderDelivery = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => OrderIdInput.parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: order } = await supabase.from("orders").select("*").eq("id", data.orderId).eq("user_id", userId).maybeSingle();
+    if (!order) throw new Error("Order not found");
+    if (["completed","rejected","cancelled"].includes(order.status as string)) throw new Error("Order is closed");
+    const next = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const { error } = await supabase.from("orders").update({ expected_delivery: next }).eq("id", order.id);
+    if (error) throw new Error(error.message);
+    return { ok: true, expected_delivery: next };
+  });
+
+export const cancelOrderRefund = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => OrderIdInput.parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: order } = await supabase.from("orders").select("*").eq("id", data.orderId).eq("user_id", userId).maybeSingle();
+    if (!order) throw new Error("Order not found");
+    if (["completed","rejected","cancelled"].includes(order.status as string)) throw new Error("Order is closed");
+
+    const price = Number(order.price || 0);
+    const { data: profile } = await supabase.from("profiles").select("wallet_balance").eq("id", userId).maybeSingle();
+    const newBalance = Math.round((Number(profile?.wallet_balance || 0) + price) * 100) / 100;
+    await supabase.from("profiles").update({ wallet_balance: newBalance }).eq("id", userId);
+    await supabase.from("wallet_transactions").insert({
+      user_id: userId, amount: price, type: "refund",
+      description: `Order cancelled (overdue) · ${order.order_code}`,
+      order_id: order.id, balance_after: newBalance,
+    });
+    const { error } = await supabase.from("orders").update({ status: "cancelled" as any }).eq("id", order.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const notifyOverdueIfNeeded = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => OrderIdInput.parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: order } = await supabase.from("orders").select("id, order_code, service_name, expected_delivery, status")
+      .eq("id", data.orderId).eq("user_id", userId).maybeSingle();
+    if (!order) return { ok: false };
+    if (["completed","rejected","cancelled"].includes(order.status as string)) return { ok: false };
+    if (new Date(order.expected_delivery).getTime() >= Date.now()) return { ok: false };
+    const { data: existing } = await supabase.from("user_messages")
+      .select("id").eq("user_id", userId).eq("category", "Delayed Submission")
+      .ilike("subject", `%${order.order_code}%`).limit(1);
+    if (existing && existing.length) return { ok: true, already: true };
+    await supabase.from("user_messages").insert({
+      user_id: userId,
+      subject: `Delayed submission · ${order.order_code}`,
+      body: `We're sorry — your order "${order.service_name}" is running past its expected delivery. Please choose to wait up to 48 more hours for delivery, or cancel and get a full refund to your wallet.`,
+      category: "Delayed Submission",
+      color: "#f97316",
+      cta_label: "Open order",
+      cta_href: `/orders/${order.id}`,
+    });
+    return { ok: true };
+  });
