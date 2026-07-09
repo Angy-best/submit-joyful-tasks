@@ -108,7 +108,7 @@ export const adminListSecurityUsers = createServerFn({ method: "GET" })
       }
     }
 
-    const baseUsers = [...(profiles ?? [])];
+    const baseUsers: any[] = [...(profiles ?? [])];
     for (const u of authUsers) {
       if (!profileMap.has(u.id)) {
         const meta = u.user_metadata ?? {};
@@ -132,7 +132,7 @@ export const adminListSecurityUsers = createServerFn({ method: "GET" })
       const meta = u.user_metadata ?? {};
       const credential = adminCredentialByUserId.get(p.id);
       return {
-        id: u.id,
+        id: p.id,
         user_id: p.id,
         credential_id: credential?.id ?? null,
         kind: "user" as const,
