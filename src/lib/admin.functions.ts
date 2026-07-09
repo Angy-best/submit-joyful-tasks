@@ -194,13 +194,14 @@ export const adminListUsers = createServerFn({ method: "GET" })
     // Exclude admins from the customer list — staff credentials are not customers.
     let staffIds = new Set<string>();
     if (ids.length) {
-      const { data: staffRoles } = await context.supabase
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: staffRoles } = await supabaseAdmin
         .from("user_roles").select("user_id, role").in("user_id", ids);
       for (const r of (staffRoles ?? []) as any[]) {
         if (r.role === "admin") staffIds.add(r.user_id);
       }
     }
-    const customers = (data ?? []).filter((u: any) => !staffIds.has(u.id));
+    const customers = (data ?? []).filter((u: any) => !staffIds.has(u.id) && !(u.email ?? "").endsWith("@junior.local"));
     const customerIds = customers.map((u: any) => u.id);
     let countsByUser: Record<string, number> = {};
     if (customerIds.length) {
