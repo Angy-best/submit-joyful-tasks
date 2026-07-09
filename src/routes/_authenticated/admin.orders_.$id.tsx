@@ -1,23 +1,24 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { adminOrderDetail, adminSignedUrl, adminSendOrderMessage, adminUpdateOrder } from "@/lib/admin.functions";
+import { adminOrderDetail, adminSignedUrl, adminSendOrderMessage, adminUpdateOrder, adminRejectOrder } from "@/lib/admin.functions";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { formatUsd, formatLongDate, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
-import { ArrowLeft, Download, File as FileIcon, Paperclip, Trash2, RefreshCcw } from "lucide-react";
-import { useRef, useState } from "react";
+import { ArrowLeft, Download, File as FileIcon, Paperclip, Trash2, RefreshCcw, XCircle } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/admin/orders_/$id")({
   component: AdminOrderDetail,
 });
 
-const STATUSES = ["ordered","in_progress","waiting_for_client","completed","revision_requested","revision_in_progress","cancelled","archived"] as const;
+const STATUSES = ["ordered","in_progress","completed","revision_requested","rejected"] as const;
 
 type AdminFile = { name: string; path: string; size?: number; mime?: string };
 
