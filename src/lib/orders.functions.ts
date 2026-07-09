@@ -46,6 +46,8 @@ export const createOrder = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => CreateOrderInput.parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    const { assertActiveUser } = await import("@/lib/admin.functions");
+    await assertActiveUser(supabase, userId);
 
     const { data: service, error: sErr } = await supabase
       .from("services")
@@ -54,6 +56,7 @@ export const createOrder = createServerFn({ method: "POST" })
       .eq("active", true)
       .maybeSingle();
     if (sErr || !service) throw new Error("Service unavailable");
+
 
     const price = computePrice(service.pricing_model as any, Number(service.unit_price), data.quantity);
     if (price <= 0) throw new Error("Order price must be greater than zero");
