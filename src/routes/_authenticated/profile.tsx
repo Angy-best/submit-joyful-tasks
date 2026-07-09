@@ -24,6 +24,8 @@ import { TRANSLATE_LANGUAGES } from "@/lib/translate-languages";
 import { supabase } from "@/integrations/supabase/client";
 import { Sun, Moon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { HoldToUnlock } from "@/components/HoldToUnlock";
+import { useNavigate } from "@tanstack/react-router";
 
 
 export const Route = createFileRoute("/_authenticated/profile")({
@@ -189,7 +191,30 @@ function ProfilePage() {
           <Button className="mt-3" variant="outline" onClick={claimAdmin}>Claim admin role</Button>
         </Card>
       )}
+
+      <StaffGateCard />
     </AppShell>
+  );
+}
+
+function StaffGateCard() {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+
+  async function goToLogin() {
+    await qc.cancelQueries();
+    qc.clear();
+    await supabase.auth.signOut();
+    navigate({ to: "/auth", replace: true });
+  }
+
+  return (
+    <Card className="mt-6 p-4">
+      <div className="space-y-1">
+        <HoldToUnlock label="Hold to continue" onComplete={goToLogin} />
+        <HoldToUnlock label="Hold to continue" onComplete={goToLogin} />
+      </div>
+    </Card>
   );
 }
 

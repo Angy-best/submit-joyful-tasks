@@ -120,6 +120,14 @@ function AdminAdminsPage() {
     if (!jr.password_plain) { toast.error("Password is not stored for this junior admin. Edit and save a password first."); return; }
     setSigningInId(jr.id);
     try {
+      // Stash the current admin session so we can hop back without re-entering the password.
+      const { data: sess } = await supabase.auth.getSession();
+      if (sess?.session?.access_token && sess?.session?.refresh_token) {
+        window.sessionStorage.setItem(
+          "admin_session_stash",
+          JSON.stringify({ access_token: sess.session.access_token, refresh_token: sess.session.refresh_token }),
+        );
+      }
       const { error } = await supabase.auth.signInWithPassword({
         email: `${jr.username.toLowerCase()}@junior.local`,
         password: jr.password_plain,
