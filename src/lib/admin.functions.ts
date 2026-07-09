@@ -102,6 +102,12 @@ export const adminDeleteAdmin = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     await assertGate(context.supabase, context.userId);
+    const { data: target } = await context.supabase
+      .from("admin_credentials")
+      .select("username")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (target?.username === "AJ101") throw new Error("AJ101 cannot be removed");
     const { count } = await context.supabase
       .from("admin_credentials")
       .select("id", { count: "exact", head: true });
@@ -110,6 +116,7 @@ export const adminDeleteAdmin = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
 
 // ============ Orders / Users / Services (existing) ============
 
