@@ -135,10 +135,56 @@ function OrdersList() {
             )}
           >
             {t.label}
+            {t.key === "drafts" && drafts.length > 0 && (
+              <span className="ml-1 inline-flex min-w-[1.25rem] h-5 items-center justify-center rounded-full bg-primary text-primary-foreground text-[10px] px-1.5 font-semibold">{drafts.length}</span>
+            )}
             {tab === t.key && <span className="absolute inset-x-0 -bottom-px h-0.5 bg-primary" />}
           </button>
         ))}
       </div>
+
+      {tab === "drafts" && (
+        <div className="mt-6 space-y-4">
+          {drafts.map((d) => (
+            <Card key={d.slug} className="p-5 md:p-6">
+              <div className="flex items-start gap-4">
+                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+                  <PencilLine className="h-6 w-6" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-start justify-between gap-3 flex-wrap">
+                    <div className="min-w-0">
+                      <h3 className="text-lg font-semibold truncate">{d.serviceName || d.slug}</h3>
+                      <p className="text-xs text-muted-foreground mt-0.5 truncate">{d.title || "Untitled draft"}</p>
+                      <span className="inline-flex items-center gap-1 mt-2 rounded-full px-2.5 py-0.5 text-xs font-medium bg-secondary text-foreground">
+                        {d.reason === "insufficient_funds" ? "Payment not completed" : "Not submitted"}
+                      </span>
+                    </div>
+                    <p className="text-sm text-muted-foreground shrink-0">
+                      {new Date(d.updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                    </p>
+                  </div>
+                  <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <Button asChild className="w-full">
+                      <Link to="/order/$slug" params={{ slug: d.slug }}>Resume order</Link>
+                    </Button>
+                    <Button variant="outline" className="w-full" onClick={() => { deleteDraft(d.slug); toast.success("Draft deleted"); }}>
+                      <Trash2 className="mr-2 h-4 w-4" /> Delete draft
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          ))}
+          {drafts.length === 0 && (
+            <Card className="p-12 text-center text-sm text-muted-foreground">
+              No drafts. Orders you start but don't submit will appear here.
+            </Card>
+          )}
+        </div>
+      )}
+
+      {tab !== "drafts" && (
 
       <div className="mt-6 space-y-4">
         {filtered.map((o) => {
