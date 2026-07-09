@@ -155,14 +155,8 @@ function AdminAdminsPage() {
 
       {/* Junior admins */}
       <section className="space-y-3">
-        <div className="flex items-start justify-between gap-4 flex-wrap">
-          <div>
-            <h2 className="font-display text-2xl">Junior admins</h2>
-            <p className="text-sm text-muted-foreground">Limited access: orders and notifications only. No prices, no user email, country, or phone.</p>
-          </div>
-          <Button variant="outline" size="sm" onClick={() => setShowPreview(true)}>
-            <Eye className="h-4 w-4 mr-1" /> Preview junior admin panel
-          </Button>
+        <div>
+          <h2 className="font-display text-2xl">Junior admins</h2>
         </div>
         <Card className="p-5">
           <h3 className="font-medium">Add junior admin</h3>
