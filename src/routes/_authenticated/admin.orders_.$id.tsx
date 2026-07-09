@@ -295,9 +295,9 @@ function AdminOrderDetail() {
 
         <aside className="space-y-3">
           <Card className="p-5 space-y-2 text-sm">
-            {!isJunior && <Row k="Price" v={formatUsd(Number(o.price))} />}
-            {!isJunior && <Row k="Pricing" v={`${formatUsd(Number(o.unit_price))} ${PRICING_LABEL[model]}`} />}
-            {!isJunior && model !== "per_project" && <Row k="Quantity" v={Number(o.quantity).toLocaleString()} />}
+            <Row k="Price" v={formatUsd(Number(o.price))} />
+            <Row k="Pricing" v={`${formatUsd(Number(o.unit_price))} ${PRICING_LABEL[model]}`} />
+            {model !== "per_project" && <Row k="Quantity" v={Number(o.quantity).toLocaleString()} />}
             <Row k="Delivery" v={`${o.delivery_days} days`} />
             <Row k="Expected" v={formatLongDate(new Date(o.expected_delivery))} />
             <Row k="Placed" v={new Date(o.created_at).toLocaleString()} />
