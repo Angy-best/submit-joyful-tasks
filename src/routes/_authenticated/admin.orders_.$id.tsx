@@ -150,9 +150,6 @@ function AdminOrderDetail() {
           <p className="text-sm font-mono text-muted-foreground">{o.order_code}</p>
         </div>
         <div className="flex items-center gap-2">
-          <select value={STATUSES.includes(o.status as any) ? o.status : "ordered"} onChange={(e) => setStatus(e.target.value)} className="rounded-md border border-border bg-background px-2 py-1 text-sm">
-            {STATUSES.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}
-          </select>
           {(o.status as string) !== "rejected" && !isJunior && (
             <Button variant="destructive" size="sm" onClick={() => setRejectConfirmOpen(true)}>
               <XCircle className="h-4 w-4 mr-1" /> Reject order
@@ -160,6 +157,7 @@ function AdminOrderDetail() {
           )}
         </div>
       </div>
+
 
       {/* Countdown */}
       {!["completed","rejected","cancelled"].includes(o.status as string) && (
