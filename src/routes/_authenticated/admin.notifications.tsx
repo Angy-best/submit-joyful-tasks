@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Star, Bell, Bug, MessageSquare, ShoppingCart, RefreshCcw, LifeBuoy } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
+import { StatusTag as StatusBadge } from "./admin.orders";
 
 export const Route = createFileRoute("/_authenticated/admin/notifications")({
   head: () => ({ meta: [{ title: "Notifications · Admin" }, { name: "robots", content: "noindex" }] }),
