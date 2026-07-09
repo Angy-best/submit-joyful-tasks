@@ -237,7 +237,8 @@ function PopupAdsCard() {
             <Label>When to show</Label>
             <select className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={trigger_when} onChange={(e) => setTrigger(e.target.value as any)}>
               <option value="immediate">Immediately</option>
-              <option value="after_5s">After 5 seconds</option>
+              <option value="after_10s">10 seconds after entering Submit Tasks</option>
+              <option value="after_5min">5 minutes after entering Submit Tasks</option>
               <option value="on_order_page">On order page</option>
             </select>
           </div>
