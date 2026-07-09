@@ -79,7 +79,7 @@ export const adminListSecurityUsers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ kind: z.enum(["user", "admin"]) }).parse(i))
   .handler(async ({ data, context }) => {
-    if (!(await isAdmin(context.supabase, context.userId))) return { rows: [], owner_id: null };
+    if (!(await isAdmin(context.supabase, context.userId))) return { rows: [], owner_id: null, denied: true };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: authList } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 });
@@ -199,6 +199,7 @@ export const adminListSecurityUsers = createServerFn({ method: "GET" })
     return {
       rows: filtered.map((p) => ({ ...p, last_seen: p.user_id ? lastSeenMap[p.user_id] ?? null : null })),
       owner_id: primaryAdminUserId ?? null,
+      denied: false,
     };
   });
 

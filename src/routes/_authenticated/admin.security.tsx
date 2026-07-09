@@ -46,14 +46,17 @@ function statusColor(s: string) {
 
 function ListView({ kind, onSelect }: { kind: "user" | "admin"; onSelect: (row: { userId: string | null; credentialId: string | null }) => void }) {
   const fn = useServerFn(adminListSecurityUsers);
-  const { data } = useQuery({ queryKey: ["security-list", kind], queryFn: () => fn({ data: { kind } }) });
+  const { data, isLoading, isFetching, error } = useQuery({ queryKey: ["security-list", kind], queryFn: () => fn({ data: { kind } }) });
   const rows = data?.rows ?? [];
   const ownerId = data?.owner_id;
   return (
     <Card className="p-4">
       <h2 className="font-display text-xl mb-3">{kind === "admin" ? "Admin" : "User"}</h2>
       <div className="divide-y divide-border">
-        {rows.length === 0 && <p className="text-sm text-muted-foreground py-4">No {kind === "admin" ? "admin" : "user"} records yet.</p>}
+        {(isLoading || isFetching) && <p className="text-sm text-muted-foreground py-4">Loading {kind === "admin" ? "admin" : "user"} records…</p>}
+        {error && <p className="text-sm text-destructive py-4">Could not load {kind === "admin" ? "admin" : "user"} records. Please refresh and try again.</p>}
+        {data?.denied && <p className="text-sm text-destructive py-4">Your admin access is still being verified. Unlock the admin panel again, then return to Security.</p>}
+        {!isLoading && !isFetching && !error && !data?.denied && rows.length === 0 && <p className="text-sm text-muted-foreground py-4">No {kind === "admin" ? "admin" : "user"} records yet.</p>}
         {rows.map((u: any) => (
           <button key={`${u.kind}-${u.credential_id ?? u.user_id ?? u.id}`} onClick={() => onSelect({ userId: u.user_id ?? null, credentialId: u.credential_id ?? null })}
             className="w-full flex items-center justify-between gap-3 py-3 text-left hover:bg-secondary/40 rounded px-2">
