@@ -406,6 +406,7 @@ function OrderPage() {
               onUpload={upload}
               onRemove={removeAttachment}
               onReplace={replaceAttachment}
+              onPreview={previewAttachment}
               uploading={uploading === f}
             />
           ))}
@@ -431,12 +432,13 @@ function OrderPage() {
           {!canAfford && price > 0 && (
             <Link to="/wallet"><Button variant="outline" className="w-full">Add funds</Button></Link>
           )}
-          <Button className="w-full" onClick={submit} disabled={busy || price <= 0 || !canAfford}>
+          <Button className="w-full" onClick={submit} disabled={busy || price <= 0}>
             {busy ? "Placing order…" : `Pay ${formatUsd(price)} & submit`}
           </Button>
           <p className="text-center text-xs text-muted-foreground">Wallet is charged when you submit.</p>
         </aside>
       </div>
+      <FilePreviewDialog file={preview} onClose={() => setPreview(null)} />
     </AppShell>
   );
 }
