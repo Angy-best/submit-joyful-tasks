@@ -150,6 +150,7 @@ function UserDetails({ userId, status }: { userId: string; status: UserStatus })
   const fn = useServerFn(adminUserDetail);
   const setStatus = useServerFn(adminSetUserStatus);
   const [confirmSuspend, setConfirmSuspend] = useState(false);
+  const [confirmReactivate, setConfirmReactivate] = useState(false);
   const { data, isLoading } = useQuery({
     queryKey: ["admin-user", userId],
     queryFn: () => fn({ data: { userId } }),
@@ -203,12 +204,18 @@ function UserDetails({ userId, status }: { userId: string; status: UserStatus })
         >
           Suspend
         </Button>
-        <span
-          title="Only the user can deactivate their own account"
-          className="inline-flex items-center rounded-md border border-dashed border-border px-2.5 py-1 text-xs text-muted-foreground"
-        >
-          Deactivated {status === "deactivated" ? "(current)" : "— user-only"}
-        </span>
+        {status === "deactivated" ? (
+          <Button size="sm" variant="default" onClick={() => setConfirmReactivate(true)}>
+            Reactivate user
+          </Button>
+        ) : (
+          <span
+            title="Only the user can deactivate their own account"
+            className="inline-flex items-center rounded-md border border-dashed border-border px-2.5 py-1 text-xs text-muted-foreground"
+          >
+            Deactivated — user-only
+          </span>
+        )}
         <Link
           to="/admin/users/$id"
           params={{ id: userId }}
@@ -234,6 +241,24 @@ function UserDetails({ userId, status }: { userId: string; status: UserStatus })
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <AlertDialog open={confirmReactivate} onOpenChange={setConfirmReactivate}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Reactivate this user?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to reactivate this user? They will regain full access.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>No</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { setConfirmReactivate(false); changeStatus("active"); }}>
+              Yes, reactivate
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
 
 
       <div>

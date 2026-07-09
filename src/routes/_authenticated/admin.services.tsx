@@ -1,20 +1,25 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { adminUpsertService } from "@/lib/admin.functions";
+import { adminUpsertService, adminDeleteService, adminDeleteCategory } from "@/lib/admin.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { formatUsd, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 import { toast } from "sonner";
 import { useMemo, useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/services")({
   component: AdminServices,
 });
+
 const MODELS: PricingModel[] = ["per_word","per_minute","per_slide","per_page","per_email","per_design","per_project"];
 
 function categoryLetter(c: string): string {
@@ -28,6 +33,8 @@ function slugify(s: string) {
 
 function AdminServices() {
   const upsert = useServerFn(adminUpsertService);
+  const delService = useServerFn(adminDeleteService);
+  const delCategory = useServerFn(adminDeleteCategory);
   const qc = useQueryClient();
   const { data } = useQuery({
     queryKey: ["admin-services"],
@@ -39,6 +46,8 @@ function AdminServices() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<any>({});
   const [extraCategories, setExtraCategories] = useState<string[]>([]);
+  const [confirmDelTask, setConfirmDelTask] = useState<{ id: string; name: string } | null>(null);
+  const [confirmDelCat, setConfirmDelCat] = useState<string | null>(null);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -106,6 +115,28 @@ function AdminServices() {
     } catch (e: any) { toast.error(e?.message ?? "Failed"); }
   }
 
+  async function doDeleteTask() {
+    if (!confirmDelTask) return;
+    try {
+      await delService({ data: { id: confirmDelTask.id } });
+      toast.success("Task deleted");
+      setConfirmDelTask(null);
+      setEditingId(null);
+      qc.invalidateQueries({ queryKey: ["admin-services"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+
+  async function doDeleteCategory() {
+    if (!confirmDelCat) return;
+    try {
+      await delCategory({ data: { category: confirmDelCat } });
+      toast.success(`Deleted category "${confirmDelCat}"`);
+      setExtraCategories(prev => prev.filter(c => c !== confirmDelCat));
+      setConfirmDelCat(null);
+      qc.invalidateQueries({ queryKey: ["admin-services"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+
   const editingNew = editingId === "__new__";
 
   return (
@@ -121,7 +152,7 @@ function AdminServices() {
       {editingNew && (
         <Card className="p-4">
           <h3 className="font-medium mb-2">New task</h3>
-          <EditForm form={form} setForm={setForm} categories={categories} onSave={save} onCancel={() => setEditingId(null)} />
+          <EditForm form={form} setForm={setForm} categories={categories} onSave={save} onCancel={() => setEditingId(null)} onDelete={null} />
         </Card>
       )}
 
@@ -129,13 +160,18 @@ function AdminServices() {
         <section key={cat}>
           <div className="flex items-center justify-between mb-2">
             <h2 className="font-display text-lg">{cat}</h2>
-            <Button size="sm" variant="ghost" onClick={() => startNew(cat)}><Plus className="h-4 w-4 mr-1" />Add to {cat.split(".")[0] || cat}</Button>
+            <div className="flex gap-2">
+              <Button size="sm" variant="ghost" onClick={() => startNew(cat)}><Plus className="h-4 w-4 mr-1" />Add to {cat.split(".")[0] || cat}</Button>
+              <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setConfirmDelCat(cat)}>
+                <Trash2 className="h-4 w-4 mr-1" />Delete category
+              </Button>
+            </div>
           </div>
           <Card className="divide-y divide-border">
             {items.map((s: any) => (
               <div key={s.id} className="p-4 space-y-2">
                 {editingId === s.id ? (
-                  <EditForm form={form} setForm={setForm} categories={categories} onSave={save} onCancel={() => setEditingId(null)} />
+                  <EditForm form={form} setForm={setForm} categories={categories} onSave={save} onCancel={() => setEditingId(null)} onDelete={() => setConfirmDelTask({ id: s.id, name: s.name })} />
                 ) : (
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -150,11 +186,42 @@ function AdminServices() {
           </Card>
         </section>
       ))}
+
+      <AlertDialog open={!!confirmDelTask} onOpenChange={(o) => !o && setConfirmDelTask(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this task?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete "{confirmDelTask?.name}"? This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>No</AlertDialogCancel>
+            <AlertDialogAction onClick={(e) => { e.preventDefault(); doDeleteTask(); }}>Yes, delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!confirmDelCat} onOpenChange={(o) => !o && setConfirmDelCat(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this category?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete "{confirmDelCat}"? All tasks in this category will be deleted too. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>No</AlertDialogCancel>
+            <AlertDialogAction onClick={(e) => { e.preventDefault(); doDeleteCategory(); }}>Yes, delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
 
-function EditForm({ form, setForm, categories, onSave, onCancel }: any) {
+
+function EditForm({ form, setForm, categories, onSave, onCancel, onDelete }: any) {
   return (
     <div className="grid gap-2 md:grid-cols-6">
       <div className="md:col-span-2"><Label>Name</Label><Input value={form.name ?? ""} onChange={(e) => setForm({...form, name: e.target.value})} /></div>
@@ -177,9 +244,14 @@ function EditForm({ form, setForm, categories, onSave, onCancel }: any) {
       <div><Label>Slug</Label><Input value={form.slug ?? ""} onChange={(e) => setForm({...form, slug: e.target.value})} placeholder="auto from name" /></div>
       <div className="md:col-span-4"><Label>Description</Label><Input value={form.description ?? ""} onChange={(e) => setForm({...form, description: e.target.value})} /></div>
       <label className="flex items-end gap-2 text-sm"><input type="checkbox" checked={!!form.active} onChange={(e) => setForm({...form, active: e.target.checked})} /> Active</label>
-      <div className="flex items-end gap-2">
+      <div className="flex items-end gap-2 flex-wrap md:col-span-2">
         <Button size="sm" onClick={onSave}>Save</Button>
         <Button size="sm" variant="outline" onClick={onCancel}>Cancel</Button>
+        {onDelete && (
+          <Button size="sm" variant="destructive" onClick={onDelete}>
+            <Trash2 className="h-4 w-4 mr-1" />Delete task
+          </Button>
+        )}
       </div>
     </div>
   );

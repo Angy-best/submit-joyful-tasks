@@ -7,6 +7,15 @@ async function assertAdmin(supabase: any, userId: string) {
   if (!data) throw new Error("Forbidden");
 }
 
+export async function assertActiveUser(supabase: any, userId: string) {
+  const { data } = await supabase.from("profiles").select("status").eq("id", userId).maybeSingle();
+  const s = (data as any)?.status ?? "active";
+  if (s === "deactivated") throw new Error("Your account is deactivated. Reactivate it in Profile to continue.");
+  if (s === "deleted") throw new Error("This account has been deleted.");
+  if (s === "suspended") throw new Error("Your account is suspended. Contact support.");
+}
+
+
 async function assertGate(supabase: any, userId: string) {
   const { data } = await supabase
     .from("admin_gate_sessions")
@@ -297,6 +306,12 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
     const { data: order } = await context.supabase.from("orders").select("id, user_id, order_code, service_name, status").eq("id", data.orderId).maybeSingle();
     if (!order) throw new Error("Order not found");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // If recipient user is deactivated/deleted, do not deliver messages.
+    const { data: recipient } = await supabaseAdmin.from("profiles").select("status").eq("id", order.user_id).maybeSingle();
+    const rStatus = (recipient as any)?.status ?? "active";
+    if (rStatus === "deactivated" || rStatus === "deleted") {
+      throw new Error(`Cannot send message: user is ${rStatus}`);
+    }
     await supabaseAdmin.from("messages").insert({ order_id: order.id, sender_id: context.userId, is_admin: true, body: data.body });
     const { error } = await supabaseAdmin.from("user_messages").insert({
       user_id: order.user_id,
@@ -316,6 +331,7 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
     }
     return { ok: true };
   });
+
 
 const UpsertServiceInput = z.object({
   id: z.string().uuid().optional(),
@@ -414,4 +430,24 @@ export const adminListNotifications = createServerFn({ method: "GET" })
     for (const m of msgsR.data ?? []) notifications.push({ key: `msg-${m.id}`, kind: "order_message", title: "Order message from user", body: m.body?.slice(0, 140) ?? "", at: m.created_at, href: `/admin/orders/${m.order_id}` });
     notifications.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
     return notifications.slice(0, 200);
+  });
+
+export const adminDeleteService = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { error } = await context.supabase.from("services").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const adminDeleteCategory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ category: z.string().min(1) }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { error } = await context.supabase.from("services").delete().eq("category", data.category);
+    if (error) throw new Error(error.message);
+    return { ok: true };
   });
