@@ -78,8 +78,9 @@ function AdminLayout() {
   return (
     <AppShell>
       <div className="flex items-baseline justify-between">
-        <h1 className="font-display text-4xl">Admin Panel</h1>
+        <h1 className="font-display text-4xl">{isJunior ? "Junior admin panel" : "Admin Panel"}</h1>
       </div>
+
       {!isUnlock && (
         <div className="mt-4 flex flex-wrap gap-1 border-b border-border">
           {visibleTabs.map(t => {

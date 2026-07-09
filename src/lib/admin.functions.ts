@@ -205,16 +205,28 @@ export const adminListUsers = createServerFn({ method: "GET" })
       .limit(1000);
     if (error) throw new Error(error.message);
     const ids = (data ?? []).map((u: any) => u.id);
-    let countsByUser: Record<string, number> = {};
+    // Exclude admins and junior admins from the customer list — they're staff, not users.
+    let staffIds = new Set<string>();
     if (ids.length) {
+      const { data: staffRoles } = await context.supabase
+        .from("user_roles").select("user_id, role").in("user_id", ids);
+      for (const r of (staffRoles ?? []) as any[]) {
+        if (r.role === "admin" || r.role === "junior_admin") staffIds.add(r.user_id);
+      }
+    }
+    const customers = (data ?? []).filter((u: any) => !staffIds.has(u.id));
+    const customerIds = customers.map((u: any) => u.id);
+    let countsByUser: Record<string, number> = {};
+    if (customerIds.length) {
       const { data: os } = await context.supabase
-        .from("orders").select("user_id").in("user_id", ids);
+        .from("orders").select("user_id").in("user_id", customerIds);
       for (const o of (os ?? []) as any[]) {
         countsByUser[o.user_id] = (countsByUser[o.user_id] ?? 0) + 1;
       }
     }
-    return (data ?? []).map((u: any) => ({ ...u, order_count: countsByUser[u.id] ?? 0 }));
+    return customers.map((u: any) => ({ ...u, order_count: countsByUser[u.id] ?? 0 }));
   });
+
 
 export const adminSetUserStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

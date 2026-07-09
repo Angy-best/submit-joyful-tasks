@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { adminOrderDetail, adminSignedUrl, adminSendOrderMessage, adminUpdateOrder, adminRejectOrder } from "@/lib/admin.functions";
+import { adminOrderDetail, adminSignedUrl, adminSendOrderMessage, adminRejectOrder } from "@/lib/admin.functions";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,7 +18,7 @@ export const Route = createFileRoute("/_authenticated/admin/orders_/$id")({
   component: AdminOrderDetail,
 });
 
-const STATUSES = ["ordered","in_progress","completed","revision_requested","rejected"] as const;
+
 
 type AdminFile = { name: string; path: string; size?: number; mime?: string };
 
@@ -27,7 +27,7 @@ function AdminOrderDetail() {
   const detail = useServerFn(adminOrderDetail);
   const sign = useServerFn(adminSignedUrl);
   const send = useServerFn(adminSendOrderMessage);
-  const upd = useServerFn(adminUpdateOrder);
+  
   const reject = useServerFn(adminRejectOrder);
   const qc = useQueryClient();
 
@@ -112,10 +112,8 @@ function AdminOrderDetail() {
     finally { setSending(false); }
   }
 
-  async function setStatus(status: string) {
-    try { await upd({ data: { orderId: id, status: status as any } }); toast.success("Status updated"); qc.invalidateQueries({ queryKey: ["admin-order", id] }); }
-    catch (e: any) { toast.error(e?.message ?? "Failed"); }
-  }
+
+
 
   if (!data) return <p className="text-sm text-muted-foreground">Loading…</p>;
   const o = data.order;
@@ -150,9 +148,6 @@ function AdminOrderDetail() {
           <p className="text-sm font-mono text-muted-foreground">{o.order_code}</p>
         </div>
         <div className="flex items-center gap-2">
-          <select value={STATUSES.includes(o.status as any) ? o.status : "ordered"} onChange={(e) => setStatus(e.target.value)} className="rounded-md border border-border bg-background px-2 py-1 text-sm">
-            {STATUSES.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}
-          </select>
           {(o.status as string) !== "rejected" && !isJunior && (
             <Button variant="destructive" size="sm" onClick={() => setRejectConfirmOpen(true)}>
               <XCircle className="h-4 w-4 mr-1" /> Reject order
@@ -160,6 +155,7 @@ function AdminOrderDetail() {
           )}
         </div>
       </div>
+
 
       {/* Countdown */}
       {!["completed","rejected","cancelled"].includes(o.status as string) && (

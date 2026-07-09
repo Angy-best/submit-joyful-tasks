@@ -6,8 +6,8 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useServerFn } from "@tanstack/react-start";
 import { listInbox, markInboxRead, signInboxAttachment } from "@/lib/messages.functions";
-import { useEffect } from "react";
-import { Download, File as FileIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Download, File as FileIcon, ChevronDown, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/messages")({
@@ -20,6 +20,7 @@ function MessagesPage() {
   const fetchInbox = useServerFn(listInbox);
   const markRead = useServerFn(markInboxRead);
   const sign = useServerFn(signInboxAttachment);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const { data: inbox } = useQuery({
     queryKey: ["inbox"],
@@ -61,45 +62,70 @@ function MessagesPage() {
         <div className="mt-6">
           <h2 className="font-display text-xl mb-3">Inbox</h2>
           <div className="space-y-3">
-            {inbox.map((m: any) => (
-              <Card key={m.id} className={`p-4 ${!m.read_at ? "border-l-4 border-l-red-600" : ""}`}>
-                <div className="flex flex-wrap items-center gap-2">
-                  {m.category && (
-                    <span
-                      className="rounded-full px-2 py-0.5 text-xs font-medium text-white"
-                      style={{ backgroundColor: m.color || "#3b82f6" }}
-                    >
-                      {m.category}
-                    </span>
-                  )}
-                  {m.subject && <p className="font-semibold">{m.subject}</p>}
-                </div>
-                <p className="mt-2 text-sm whitespace-pre-wrap">{m.body}</p>
-                {Array.isArray(m.admin_files) && m.admin_files.length > 0 && (
-                  <ul className="mt-3 space-y-1">
-                    {m.admin_files.map((f: any, i: number) => (
-                      <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
-                          <span className="truncate">{f.name}</span>
+            {inbox.map((m: any) => {
+              const isOpen = openId === m.id;
+              const preview = (m.body ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+              const hasMore = (m.body ?? "").length > 120;
+              return (
+                <Card key={m.id} className={`overflow-hidden ${!m.read_at ? "border-l-4 border-l-red-600" : ""}`}>
+                  <button
+                    type="button"
+                    onClick={() => setOpenId(isOpen ? null : m.id)}
+                    className="flex w-full items-start gap-3 p-4 text-left hover:bg-secondary/40"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {m.category && (
+                          <span
+                            className="rounded-full px-2 py-0.5 text-xs font-medium text-white"
+                            style={{ backgroundColor: m.color || "#3b82f6" }}
+                          >
+                            {m.category}
+                          </span>
+                        )}
+                        {m.subject && <p className="font-semibold truncate">{m.subject}</p>}
+                      </div>
+                      {!isOpen && (
+                        <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+                          {preview}{hasMore ? "…" : ""}
+                        </p>
+                      )}
+                      <p className="mt-1 text-xs text-muted-foreground">{new Date(m.created_at).toLocaleString()}</p>
+                    </div>
+                    {isOpen
+                      ? <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" />
+                      : <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" />}
+                  </button>
+                  {isOpen && (
+                    <div className="border-t border-border bg-secondary/20 p-4">
+                      <p className="text-sm whitespace-pre-wrap">{m.body}</p>
+                      {Array.isArray(m.admin_files) && m.admin_files.length > 0 && (
+                        <ul className="mt-3 space-y-1">
+                          {m.admin_files.map((f: any, i: number) => (
+                            <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border bg-card p-2 text-sm">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                                <span className="truncate">{f.name}</span>
+                              </div>
+                              <Button size="sm" variant="outline" onClick={() => download(f.path)}>
+                                <Download className="h-4 w-4 mr-1" /> Download
+                              </Button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {m.cta_label && m.cta_href && (
+                        <div className="mt-3 flex justify-end">
+                          <Button asChild size="sm">
+                            <Link to={m.cta_href}>{m.cta_label}</Link>
+                          </Button>
                         </div>
-                        <Button size="sm" variant="outline" onClick={() => download(f.path)}>
-                          <Download className="h-4 w-4 mr-1" /> Download
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <div className="mt-3 flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">{new Date(m.created_at).toLocaleString()}</span>
-                  {m.cta_label && m.cta_href && (
-                    <Button asChild size="sm">
-                      <Link to={m.cta_href}>{m.cta_label}</Link>
-                    </Button>
+                      )}
+                    </div>
                   )}
-                </div>
-              </Card>
-            ))}
+                </Card>
+              );
+            })}
           </div>
         </div>
       )}
