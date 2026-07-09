@@ -22,6 +22,7 @@ export function PopupAdRenderer() {
   const [step, setStep] = useState(1);
   const [rating, setRating] = useState<number | null>(null);
   const [recommend, setRecommend] = useState<string>("");
+  const [recommendOther, setRecommendOther] = useState<string>("");
   const [satisfaction, setSatisfaction] = useState<string>("");
   const [feedback, setFeedback] = useState<string>("");
 
@@ -30,10 +31,13 @@ export function PopupAdRenderer() {
   const [readyToShow, setReadyToShow] = useState(false);
   useEffect(() => {
     setReadyToShow(false);
-    setStep(1); setRating(null); setRecommend(""); setSatisfaction(""); setFeedback("");
+    setStep(1); setRating(null); setRecommend(""); setRecommendOther(""); setSatisfaction(""); setFeedback("");
     if (!ad) return;
-    const t = ad.trigger_when === "after_5s" ? 5000 : 0;
-    const timer = setTimeout(() => setReadyToShow(true), t);
+    const delay =
+      ad.trigger_when === "after_5s" ? 5000 :
+      ad.trigger_when === "after_10s" ? 10000 :
+      ad.trigger_when === "after_5min" ? 5 * 60 * 1000 : 0;
+    const timer = setTimeout(() => setReadyToShow(true), delay);
     return () => clearTimeout(timer);
   }, [ad?.id]); // eslint-disable-line
 
