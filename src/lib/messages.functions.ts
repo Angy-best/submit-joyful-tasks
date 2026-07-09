@@ -72,10 +72,12 @@ export const broadcastMessage = createServerFn({ method: "POST" })
     user_ids?: string[];
   }) => input)
   .handler(async ({ data, context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
-    });
+    const { data: isAdmin } = await context.supabase
+      .from("user_roles")
+      .select("id")
+      .eq("user_id", context.userId)
+      .eq("role", "admin" as any)
+      .maybeSingle();
     if (!isAdmin) throw new Error("Forbidden");
     if (!data.body || data.body.trim().length < 1) throw new Error("Message body required");
 
@@ -109,10 +111,12 @@ export const broadcastMessage = createServerFn({ method: "POST" })
 export const listUsersForBroadcast = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
-    });
+    const { data: isAdmin } = await context.supabase
+      .from("user_roles")
+      .select("id")
+      .eq("user_id", context.userId)
+      .eq("role", "admin" as any)
+      .maybeSingle();
     if (!isAdmin) throw new Error("Forbidden");
     const { data, error } = await context.supabase
       .from("profiles")

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { AppShell, useProfile } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -24,8 +24,6 @@ import { TRANSLATE_LANGUAGES } from "@/lib/translate-languages";
 import { supabase } from "@/integrations/supabase/client";
 import { Sun, Moon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { HoldToUnlock } from "@/components/HoldToUnlock";
-import { useNavigate } from "@tanstack/react-router";
 
 
 export const Route = createFileRoute("/_authenticated/profile")({
@@ -198,19 +196,15 @@ function ProfilePage() {
 }
 
 function StaffGateCard() {
-  const navigate = useNavigate();
-  const qc = useQueryClient();
-
-  async function goToStaffLogin() {
-    await qc.cancelQueries();
-    qc.clear();
-    await supabase.auth.signOut();
-    navigate({ to: "/staff-login", replace: true });
-  }
-
   return (
-    <div className="mt-8 flex justify-center">
-      <HoldToUnlock onComplete={goToStaffLogin} />
+    <div className="mt-8 flex justify-center pb-2">
+      <Link
+        to="/admin/unlock"
+        className="text-[10px] font-medium text-muted-foreground/35 transition hover:text-muted-foreground"
+        aria-label="Submit Tasks admin panel"
+      >
+        Submit Tasks
+      </Link>
     </div>
   );
 }

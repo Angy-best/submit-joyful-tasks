@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LayoutDashboard, Wallet, ShoppingBag, MessagesSquare, Settings, LifeBuoy, LogOut, Menu, ShieldCheck, Sparkles, Bell } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Logo, LogoMark } from "@/components/Logo";
 import { AppPreferences } from "@/components/AppPreferences";
 import { useServerFn } from "@tanstack/react-start";
@@ -26,7 +26,6 @@ export function useProfile() {
         id: uid,
         email: userRes.user?.email ?? profileRes.data?.email,
         is_admin: (rolesRes.data ?? []).some((r) => r.role === "admin"),
-        is_junior: (rolesRes.data ?? []).some((r) => r.role === "junior_admin"),
       } as any;
     },
   });
@@ -42,15 +41,12 @@ const NAV = [
   { to: "/profile", label: "Profile", icon: Settings },
 ];
 
-const ADMIN_STASH_KEY = "admin_session_stash";
-
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { data: profile } = useProfile();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [hasStashedAdmin, setHasStashedAdmin] = useState(false);
   const fetchUnread = useServerFn(unreadCount);
   const { data: unread = 0 } = useQuery({
     queryKey: ["inbox-unread"],
@@ -59,37 +55,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     refetchInterval: 30000,
   });
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    setHasStashedAdmin(!!window.sessionStorage.getItem(ADMIN_STASH_KEY));
-  }, [profile?.id]);
-
   async function signOut() {
-    if (typeof window !== "undefined") window.sessionStorage.removeItem(ADMIN_STASH_KEY);
     await qc.cancelQueries();
     qc.clear();
     await supabase.auth.signOut();
     navigate({ to: "/auth", replace: true });
-  }
-
-  async function returnToAdmin() {
-    if (typeof window === "undefined") return;
-    const raw = window.sessionStorage.getItem(ADMIN_STASH_KEY);
-    if (!raw) return;
-    try {
-      const { access_token, refresh_token } = JSON.parse(raw);
-      const { error } = await supabase.auth.setSession({ access_token, refresh_token });
-      if (error) throw error;
-      window.sessionStorage.removeItem(ADMIN_STASH_KEY);
-      await qc.cancelQueries();
-      qc.clear();
-      navigate({ to: "/admin", replace: true });
-    } catch {
-      // fallback: sign out to the login page
-      window.sessionStorage.removeItem(ADMIN_STASH_KEY);
-      await supabase.auth.signOut();
-      navigate({ to: "/auth", replace: true });
-    }
   }
 
   const initials = `${profile?.first_name?.[0] ?? ""}${profile?.last_name?.[0] ?? ""}`.toUpperCase() || "U";
@@ -105,69 +75,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Logo />
         </div>
         <nav className="flex-1 space-y-1 p-3">
-          {profile?.is_junior ? (
-            <>
-              <Link to="/admin/orders" onClick={() => setOpen(false)}
+          {NAV.map(({ to, label, icon: Icon }) => {
+            const active = pathname === to || pathname.startsWith(to + "/");
+            const showBadge = to === "/messages" && unread > 0;
+            return (
+              <Link key={to} to={to} onClick={() => setOpen(false)}
                 className={cn(
                   "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                  pathname.startsWith("/admin/orders")
+                  active
                     ? "bg-sidebar-accent text-sidebar-accent-foreground"
                     : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
                 )}>
-                <ShoppingBag className="h-5 w-5" /> Orders
+                <Icon className={cn("h-5 w-5", active && "text-primary")} />
+                <span className="flex-1">{label}</span>
+                {showBadge && (
+                  <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1.5 py-0.5 text-xs font-semibold text-white">
+                    {unread > 99 ? "99+" : unread}
+                  </span>
+                )}
               </Link>
-              <Link to="/admin/notifications" onClick={() => setOpen(false)}
-                className={cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                  pathname.startsWith("/admin/notifications")
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                    : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
-                )}>
-                <Bell className="h-5 w-5" /> Notifications
-              </Link>
-            </>
-          ) : (
-            <>
-              {NAV.map(({ to, label, icon: Icon }) => {
-                const active = pathname === to || pathname.startsWith(to + "/");
-                const showBadge = to === "/messages" && unread > 0;
-                return (
-                  <Link key={to} to={to} onClick={() => setOpen(false)}
-                    className={cn(
-                      "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                      active
-                        ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                        : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
-                    )}>
-                    <Icon className={cn("h-5 w-5", active && "text-primary")} />
-                    <span className="flex-1">{label}</span>
-                    {showBadge && (
-                      <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1.5 py-0.5 text-xs font-semibold text-white">
-                        {unread > 99 ? "99+" : unread}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
-              {profile?.is_admin && (
-                <Link to="/admin" onClick={() => setOpen(false)}
-                  className={cn(
-                    "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium mt-4 border-t border-sidebar-border pt-4",
-                    pathname.startsWith("/admin") ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60",
-                  )}>
-                  <ShieldCheck className="h-5 w-5" /> Admin Panel
-                </Link>
-              )}
-            </>
+            );
+          })}
+          {profile?.is_admin && (
+            <Link to="/admin" onClick={() => setOpen(false)}
+              className={cn(
+                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium mt-4 border-t border-sidebar-border pt-4",
+                pathname.startsWith("/admin") ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60",
+              )}>
+              <ShieldCheck className="h-5 w-5" /> Admin Panel
+            </Link>
           )}
         </nav>
 
         <div className="border-t border-sidebar-border p-3 space-y-1">
-          {hasStashedAdmin && (
-            <button onClick={returnToAdmin} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium bg-primary/10 text-primary hover:bg-primary/20">
-              <ShieldCheck className="h-5 w-5" /> Return to admin
-            </button>
-          )}
           <button onClick={signOut} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground">
             <LogOut className="h-5 w-5" /> Logout
           </button>
@@ -201,15 +141,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
             )}
           </Link>
-          {!profile?.is_junior && (
-            <div className="flex items-center gap-3">
-              <div className="grid h-9 w-9 place-items-center rounded-full bg-primary text-primary-foreground text-sm font-semibold">{initials}</div>
-              <div className="text-sm">
-                <p className="font-medium leading-tight">{profile?.first_name} {profile?.last_name}</p>
-                <p className="text-xs text-muted-foreground">{profile?.user_code}</p>
-              </div>
+          <div className="flex items-center gap-3">
+            <div className="grid h-9 w-9 place-items-center rounded-full bg-primary text-primary-foreground text-sm font-semibold">{initials}</div>
+            <div className="text-sm">
+              <p className="font-medium leading-tight">{profile?.first_name} {profile?.last_name}</p>
+              <p className="text-xs text-muted-foreground">{profile?.user_code}</p>
             </div>
-          )}
+          </div>
         </header>
         <main className="mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-10">
           {children}
