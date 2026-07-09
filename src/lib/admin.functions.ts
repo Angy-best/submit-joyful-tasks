@@ -173,6 +173,57 @@ export const adminUpdateOrder = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const adminRejectOrder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) =>
+    z.object({ orderId: z.string().uuid(), reason: z.string().min(1).max(2000) }).parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: order, error: oErr } = await supabaseAdmin
+      .from("orders").select("id, user_id, price, status, order_code, service_name").eq("id", data.orderId).maybeSingle();
+    if (oErr || !order) throw new Error(oErr?.message ?? "Order not found");
+    if (order.status === "cancelled") throw new Error("Order already cancelled");
+
+    const price = Number(order.price || 0);
+    const { data: profile, error: pErr } = await supabaseAdmin
+      .from("profiles").select("wallet_balance").eq("id", order.user_id).maybeSingle();
+    if (pErr || !profile) throw new Error(pErr?.message ?? "Profile not found");
+    const newBalance = Number(profile.wallet_balance || 0) + price;
+
+    const { error: upErr } = await supabaseAdmin
+      .from("profiles").update({ wallet_balance: newBalance }).eq("id", order.user_id);
+    if (upErr) throw new Error(upErr.message);
+
+    const { error: txErr } = await supabaseAdmin.from("wallet_transactions").insert({
+      user_id: order.user_id,
+      amount: price,
+      type: "refund",
+      description: `Refund for rejected order ${order.order_code}`,
+      order_id: order.id,
+      balance_after: newBalance,
+    });
+    if (txErr) throw new Error(txErr.message);
+
+    const { error: sErr } = await supabaseAdmin
+      .from("orders").update({ status: "cancelled" }).eq("id", order.id);
+    if (sErr) throw new Error(sErr.message);
+
+    await supabaseAdmin.from("user_messages").insert({
+      user_id: order.user_id,
+      sender_id: context.userId,
+      subject: `Rejected Order · ${order.order_code}`,
+      body: `Your order "${order.service_name}" was rejected.\n\nReason: ${data.reason}\n\nYou have been refunded $${price.toFixed(2)} to your wallet.`,
+      category: "Rejected Order",
+      color: "#dc2626",
+      cta_label: "View wallet",
+      cta_href: "/wallet",
+    });
+
+    return { ok: true };
+  });
+
 export const adminOrderDetail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ orderId: z.string().uuid() }).parse(i))
