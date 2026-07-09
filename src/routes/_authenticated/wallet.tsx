@@ -36,13 +36,20 @@ function WalletPage() {
     },
   });
 
+  const MIN_ADD = 5;
+  const MAX_ADD = 7000;
+
   async function handleAdd() {
     const amt = Number(amount);
-    if (!amt || amt <= 0) return;
+    if (!Number.isFinite(amt) || amt <= 0) { toast.error("Enter an amount"); return; }
+    if (amt < MIN_ADD) { toast.error(`Minimum amount to add is ${formatUsd(MIN_ADD)}`); return; }
+    if (amt > MAX_ADD) { toast.error(`Maximum amount to add is ${formatUsd(MAX_ADD)}`); return; }
+    // clamp to 2 decimal places
+    const rounded = Math.round(amt * 100) / 100;
     setBusy(true);
     try {
-      await add({ data: { amount: amt, method } });
-      toast.success(`Added ${formatUsd(amt)} via ${method}`);
+      await add({ data: { amount: rounded, method } });
+      toast.success(`Added ${formatUsd(rounded)} via ${method}`);
       setAmount("");
       qc.invalidateQueries();
     } catch (e: any) { toast.error(e?.message ?? "Payment failed"); }
@@ -105,7 +112,18 @@ function WalletPage() {
             <div className="mt-4 space-y-3">
               <div>
                 <Label htmlFor="amt">Amount (USD)</Label>
-                <Input id="amt" type="number" min={1} placeholder="Enter amount" value={amount} onChange={(e) => setAmount(e.target.value)} />
+                <Input
+                  id="amt"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  min={5}
+                  max={7000}
+                  placeholder="e.g. 100.50"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                />
+                <p className="mt-1 text-xs text-muted-foreground">Minimum $5.00 · Maximum $7,000.00</p>
               </div>
               <div>
                 <Label>Payment method</Label>

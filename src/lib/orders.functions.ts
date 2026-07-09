@@ -126,7 +126,7 @@ export const createOrder = createServerFn({ method: "POST" })
   });
 
 const AddFundsInput = z.object({
-  amount: z.number().positive().max(10000),
+  amount: z.number().min(5).max(7000),
   method: z.string().min(1).max(50),
 });
 

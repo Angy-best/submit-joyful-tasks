@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LayoutDashboard, Wallet, ShoppingBag, MessagesSquare, Settings, LifeBuoy, LogOut, Menu, ShieldCheck, Sparkles, Bell } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Logo, LogoMark } from "@/components/Logo";
 import { AppPreferences } from "@/components/AppPreferences";
 import { useServerFn } from "@tanstack/react-start";
@@ -42,12 +42,15 @@ const NAV = [
   { to: "/profile", label: "Profile", icon: Settings },
 ];
 
+const ADMIN_STASH_KEY = "admin_session_stash";
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { data: profile } = useProfile();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [hasStashedAdmin, setHasStashedAdmin] = useState(false);
   const fetchUnread = useServerFn(unreadCount);
   const { data: unread = 0 } = useQuery({
     queryKey: ["inbox-unread"],
@@ -56,11 +59,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     refetchInterval: 30000,
   });
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setHasStashedAdmin(!!window.sessionStorage.getItem(ADMIN_STASH_KEY));
+  }, [profile?.id]);
+
   async function signOut() {
+    if (typeof window !== "undefined") window.sessionStorage.removeItem(ADMIN_STASH_KEY);
     await qc.cancelQueries();
     qc.clear();
     await supabase.auth.signOut();
     navigate({ to: "/auth", replace: true });
+  }
+
+  async function returnToAdmin() {
+    if (typeof window === "undefined") return;
+    const raw = window.sessionStorage.getItem(ADMIN_STASH_KEY);
+    if (!raw) return;
+    try {
+      const { access_token, refresh_token } = JSON.parse(raw);
+      const { error } = await supabase.auth.setSession({ access_token, refresh_token });
+      if (error) throw error;
+      window.sessionStorage.removeItem(ADMIN_STASH_KEY);
+      await qc.cancelQueries();
+      qc.clear();
+      navigate({ to: "/admin", replace: true });
+    } catch {
+      // fallback: sign out to the login page
+      window.sessionStorage.removeItem(ADMIN_STASH_KEY);
+      await supabase.auth.signOut();
+      navigate({ to: "/auth", replace: true });
+    }
   }
 
   const initials = `${profile?.first_name?.[0] ?? ""}${profile?.last_name?.[0] ?? ""}`.toUpperCase() || "U";
@@ -107,7 +136,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
           )}
         </nav>
-        <div className="border-t border-sidebar-border p-3">
+        <div className="border-t border-sidebar-border p-3 space-y-1">
+          {hasStashedAdmin && (
+            <button onClick={returnToAdmin} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium bg-primary/10 text-primary hover:bg-primary/20">
+              <ShieldCheck className="h-5 w-5" /> Return to admin
+            </button>
+          )}
           <button onClick={signOut} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground">
             <LogOut className="h-5 w-5" /> Logout
           </button>
