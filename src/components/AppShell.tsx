@@ -26,6 +26,7 @@ export function useProfile() {
         id: uid,
         email: userRes.user?.email ?? profileRes.data?.email,
         is_admin: (rolesRes.data ?? []).some((r) => r.role === "admin"),
+        is_junior: (rolesRes.data ?? []).some((r) => r.role === "junior_admin"),
       } as any;
     },
   });
