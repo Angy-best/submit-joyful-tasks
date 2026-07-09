@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { formatUsd } from "@/lib/pricing";
 import { ArrowLeft } from "lucide-react";
 
-export const Route = createFileRoute("/_authenticated/admin/users/$id")({
+export const Route = createFileRoute("/_authenticated/admin/users_/$id")({
   component: AdminUserDetailPage,
 });
 

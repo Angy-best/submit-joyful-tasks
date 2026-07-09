@@ -187,6 +187,7 @@ export type Database = {
           language: string | null
           last_name: string | null
           phone: string | null
+          status: string
           theme: string | null
           updated_at: string
           user_code: string
@@ -201,6 +202,7 @@ export type Database = {
           language?: string | null
           last_name?: string | null
           phone?: string | null
+          status?: string
           theme?: string | null
           updated_at?: string
           user_code: string
@@ -215,6 +217,7 @@ export type Database = {
           language?: string | null
           last_name?: string | null
           phone?: string | null
+          status?: string
           theme?: string | null
           updated_at?: string
           user_code?: string

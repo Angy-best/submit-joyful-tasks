@@ -13,7 +13,7 @@ import { ArrowLeft, Download, File as FileIcon, Paperclip, Trash2, RefreshCcw } 
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/_authenticated/admin/orders/$id")({
+export const Route = createFileRoute("/_authenticated/admin/orders_/$id")({
   component: AdminOrderDetail,
 });
 

@@ -132,11 +132,37 @@ export const adminListUsers = createServerFn({ method: "GET" })
     await assertAdmin(context.supabase, context.userId);
     const { data, error } = await context.supabase
       .from("profiles")
-      .select("id, user_code, first_name, last_name, email, country, wallet_balance, created_at")
+      .select("id, user_code, first_name, last_name, email, country, wallet_balance, created_at, status")
       .order("created_at", { ascending: false })
       .limit(1000);
     if (error) throw new Error(error.message);
-    return data ?? [];
+    const ids = (data ?? []).map((u: any) => u.id);
+    let countsByUser: Record<string, number> = {};
+    if (ids.length) {
+      const { data: os } = await context.supabase
+        .from("orders").select("user_id").in("user_id", ids);
+      for (const o of (os ?? []) as any[]) {
+        countsByUser[o.user_id] = (countsByUser[o.user_id] ?? 0) + 1;
+      }
+    }
+    return (data ?? []).map((u: any) => ({ ...u, order_count: countsByUser[u.id] ?? 0 }));
+  });
+
+export const adminSetUserStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) =>
+    z.object({
+      userId: z.string().uuid(),
+      status: z.enum(["active", "suspended", "deactivated"]),
+    }).parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("profiles").update({ status: data.status } as any).eq("id", data.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
   });
 
 export const adminUserDetail = createServerFn({ method: "POST" })
