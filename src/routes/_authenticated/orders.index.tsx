@@ -1,36 +1,42 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatUsd } from "@/lib/pricing";
-import { FileText, Download, RefreshCcw, Lock, CheckCircle2, Clock, AlertCircle } from "lucide-react";
+import { extendOrderDelivery, cancelOrderRefund, notifyOverdueIfNeeded } from "@/lib/orders.functions";
+import { FileText, Download, RefreshCcw, Lock, CheckCircle2, Clock, AlertCircle, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/orders/")({
   head: () => ({ meta: [{ title: "My Orders · Submit Tasks" }] }),
   component: OrdersList,
 });
 
-type TabKey = "all" | "in_progress" | "completed" | "revision_requested" | "closed";
+type TabKey = "all" | "in_progress" | "completed" | "revision_requested" | "rejected" | "cancelled";
 const TABS: { key: TabKey; label: string }[] = [
   { key: "all", label: "All Orders" },
   { key: "in_progress", label: "In Progress" },
   { key: "completed", label: "Completed" },
   { key: "revision_requested", label: "Revision Requested" },
-  { key: "closed", label: "Closed" },
+  { key: "rejected", label: "Rejected" },
+  { key: "cancelled", label: "Cancelled" },
 ];
 
 const STATUS_META: Record<string, { label: string; icon: any; className: string }> = {
   ordered: { label: "Ordered", icon: Clock, className: "bg-secondary text-foreground" },
   in_progress: { label: "In Progress", icon: Clock, className: "bg-primary/10 text-primary" },
   waiting_for_client: { label: "Waiting on You", icon: AlertCircle, className: "bg-warning/20 text-foreground" },
-  completed: { label: "Completed", icon: CheckCircle2, className: "bg-success/15 text-success" },
-  revision_requested: { label: "Revision Requested", icon: RefreshCcw, className: "bg-warning/20 text-foreground" },
+  completed: { label: "Completed", icon: CheckCircle2, className: "bg-green-500/15 text-green-600 dark:text-green-400" },
+  revision_requested: { label: "Revision Requested", icon: RefreshCcw, className: "bg-orange-500/15 text-orange-600 dark:text-orange-400" },
   revision_in_progress: { label: "Revision In Progress", icon: RefreshCcw, className: "bg-primary/10 text-primary" },
-  cancelled: { label: "Cancelled", icon: Lock, className: "bg-muted text-muted-foreground" },
+  cancelled: { label: "Cancelled", icon: XCircle, className: "bg-red-500/15 text-red-600 dark:text-red-400" },
+  rejected: { label: "Rejected", icon: XCircle, className: "bg-red-500/15 text-red-600 dark:text-red-400" },
   archived: { label: "Closed", icon: Lock, className: "bg-muted text-muted-foreground" },
 };
 
@@ -39,7 +45,8 @@ function matchesTab(status: string, tab: TabKey) {
   if (tab === "in_progress") return status === "ordered" || status === "in_progress" || status === "waiting_for_client" || status === "revision_in_progress";
   if (tab === "completed") return status === "completed";
   if (tab === "revision_requested") return status === "revision_requested";
-  if (tab === "closed") return status === "archived" || status === "cancelled";
+  if (tab === "rejected") return status === "rejected";
+  if (tab === "cancelled") return status === "cancelled" || status === "archived";
   return true;
 }
 
@@ -49,6 +56,13 @@ function daysSince(iso: string) {
 
 function OrdersList() {
   const [tab, setTab] = useState<TabKey>("all");
+  const qc = useQueryClient();
+  const extend = useServerFn(extendOrderDelivery);
+  const cancel = useServerFn(cancelOrderRefund);
+  const notify = useServerFn(notifyOverdueIfNeeded);
+  const [action, setAction] = useState<{ id: string; kind: "wait" | "cancel" } | null>(null);
+  const [busy, setBusy] = useState(false);
+
   const { data: orders } = useQuery({
     queryKey: ["orders-list"],
     queryFn: async () => {
@@ -57,13 +71,39 @@ function OrdersList() {
     },
   });
 
+  // Trigger overdue notification for any order that is late & still open
+  useEffect(() => {
+    (orders ?? []).forEach((o: any) => {
+      if (!["completed","rejected","cancelled","archived"].includes(o.status) &&
+          new Date(o.expected_delivery).getTime() < Date.now()) {
+        notify({ data: { orderId: o.id } }).catch(() => {});
+      }
+    });
+  }, [orders, notify]);
+
   const filtered = (orders ?? []).filter((o) => matchesTab(o.status, tab));
+
+  async function confirmAction() {
+    if (!action) return;
+    setBusy(true);
+    try {
+      if (action.kind === "wait") {
+        await extend({ data: { orderId: action.id } });
+        toast.success("We'll deliver within 48 hours");
+      } else {
+        await cancel({ data: { orderId: action.id } });
+        toast.success("Order cancelled & refunded");
+      }
+      qc.invalidateQueries({ queryKey: ["orders-list"] });
+      setAction(null);
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+    finally { setBusy(false); }
+  }
 
   return (
     <AppShell>
       <h1 className="text-3xl md:text-4xl font-bold">My Orders</h1>
 
-      {/* Tabs */}
       <div className="mt-6 flex flex-wrap gap-1 border-b border-border overflow-x-auto">
         {TABS.map((t) => (
           <button
@@ -86,7 +126,9 @@ function OrdersList() {
           const StatusIcon = meta.icon;
           const revisionUsed = (o.revision_count ?? 0) >= 1;
           const withinRevisionWindow = o.status === "completed" && !revisionUsed && daysSince(o.updated_at ?? o.created_at) < 7;
-          const closed = o.status === "archived" || o.status === "cancelled" || (o.status === "completed" && !withinRevisionWindow);
+          const closed = o.status === "archived" || o.status === "cancelled" || o.status === "rejected" || (o.status === "completed" && !withinRevisionWindow);
+          const overdue = !["completed","rejected","cancelled","archived"].includes(o.status) &&
+            new Date(o.expected_delivery).getTime() < Date.now();
 
           return (
             <Card key={o.id} className="p-5 md:p-6">
@@ -110,7 +152,6 @@ function OrdersList() {
                     </p>
                   </div>
 
-                  {/* Stats row */}
                   <div className="mt-4 grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
                     {o.quantity != null && o.pricing_model !== "per_project" && (
                       <Stat label={quantityLabel(o.pricing_model)} value={Number(o.quantity).toLocaleString()} />
@@ -122,7 +163,17 @@ function OrdersList() {
                     />
                   </div>
 
-                  {/* Actions */}
+                  {overdue && (
+                    <div className="mt-4 rounded-md border border-orange-500/40 bg-orange-500/10 p-3 text-sm">
+                      <p className="font-medium text-orange-600 dark:text-orange-400">We apologise for the delayed submission.</p>
+                      <p className="text-muted-foreground mt-1">Please choose to wait up to 48 more hours for delivery, or cancel and receive a full refund to your wallet.</p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Button size="sm" onClick={() => setAction({ id: o.id, kind: "wait" })}>Wait 48 hours</Button>
+                        <Button size="sm" variant="destructive" onClick={() => setAction({ id: o.id, kind: "cancel" })}>Cancel & refund</Button>
+                      </div>
+                    </div>
+                  )}
+
                   {(o.status === "completed" || o.status === "revision_requested" || o.status === "archived") && (
                     <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <Button variant="outline" className="w-full" disabled={closed && o.status === "archived"}>
@@ -159,6 +210,31 @@ function OrdersList() {
           </Card>
         )}
       </div>
+
+      <Dialog open={!!action} onOpenChange={(o) => !o && setAction(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {action?.kind === "wait" ? "Are you sure you want to wait 48 hours?" : "Are you sure you want to cancel & refund?"}
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            {action?.kind === "wait"
+              ? "Your delivery will be extended by 48 hours."
+              : "The order will be cancelled and the full amount refunded to your wallet."}
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAction(null)}>No</Button>
+            <Button
+              variant={action?.kind === "cancel" ? "destructive" : "default"}
+              onClick={confirmAction}
+              disabled={busy}
+            >
+              {busy ? "Working…" : "Yes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }
