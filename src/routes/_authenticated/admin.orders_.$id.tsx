@@ -27,7 +27,17 @@ function AdminOrderDetail() {
   const sign = useServerFn(adminSignedUrl);
   const send = useServerFn(adminSendOrderMessage);
   const upd = useServerFn(adminUpdateOrder);
+  const reject = useServerFn(adminRejectOrder);
   const qc = useQueryClient();
+
+  const [fromNotifs, setFromNotifs] = useState(false);
+  useEffect(() => {
+    try { setFromNotifs(new URLSearchParams(window.location.search).get("from") === "notifications"); } catch {}
+  }, []);
+
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
+  const [rejecting, setRejecting] = useState(false);
 
   const { data } = useQuery({ queryKey: ["admin-order", id], queryFn: () => detail({ data: { orderId: id } }) });
 
@@ -109,10 +119,23 @@ function AdminOrderDetail() {
   const attachments: any[] = Array.isArray(o.attachments) ? o.attachments : [];
   const model = o.pricing_model as PricingModel;
 
+  async function submitReject() {
+    if (!rejectReason.trim()) { toast.error("Please enter a reason"); return; }
+    setRejecting(true);
+    try {
+      await reject({ data: { orderId: id, reason: rejectReason.trim() } });
+      toast.success("Order rejected & refunded");
+      setRejectOpen(false); setRejectReason("");
+      qc.invalidateQueries({ queryKey: ["admin-order", id] });
+      qc.invalidateQueries({ queryKey: ["admin-orders"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+    finally { setRejecting(false); }
+  }
+
   return (
     <div className="space-y-6">
-      <Link to="/admin/orders" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-3 w-3" /> All orders
+      <Link to={fromNotifs ? "/admin/notifications" : "/admin/orders"} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="h-3 w-3" /> {fromNotifs ? "Back to notifications" : "All orders"}
       </Link>
 
       <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -121,10 +144,34 @@ function AdminOrderDetail() {
           <h1 className="font-display text-3xl">{o.service_name}</h1>
           <p className="text-sm font-mono text-muted-foreground">{o.order_code}</p>
         </div>
-        <select value={o.status} onChange={(e) => setStatus(e.target.value)} className="rounded-md border border-border bg-background px-2 py-1 text-sm">
-          {STATUSES.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}
-        </select>
+        <div className="flex items-center gap-2">
+          <select value={STATUSES.includes(o.status as any) ? o.status : "ordered"} onChange={(e) => setStatus(e.target.value)} className="rounded-md border border-border bg-background px-2 py-1 text-sm">
+            {STATUSES.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}
+          </select>
+          {(o.status as string) !== "rejected" && (
+            <Button variant="destructive" size="sm" onClick={() => setRejectOpen(true)}>
+              <XCircle className="h-4 w-4 mr-1" /> Reject order
+            </Button>
+          )}
+        </div>
       </div>
+
+      <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reject order</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">The customer will be refunded ${Number(o.price || 0).toFixed(2)} to their wallet and receive this reason.</p>
+          <div>
+            <Label>Reason (message body)</Label>
+            <Textarea rows={5} value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} placeholder="Explain why this order is being rejected…" />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRejectOpen(false)}>Cancel</Button>
+            <Button variant="destructive" onClick={submitReject} disabled={rejecting}>{rejecting ? "Rejecting…" : "Reject & refund"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
         <div className="space-y-4">

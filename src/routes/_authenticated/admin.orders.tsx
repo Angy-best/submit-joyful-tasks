@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_authenticated/admin/orders")({
   component: AdminOrders,
 });
 
-const STATUSES = ["ordered","in_progress","waiting_for_client","completed","revision_requested","revision_in_progress","cancelled","archived"] as const;
+const STATUSES = ["ordered","in_progress","completed","revision_requested","rejected"] as const;
 
 function AdminOrders() {
   const list = useServerFn(adminListOrders);

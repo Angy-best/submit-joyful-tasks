@@ -1,7 +1,11 @@
 import { createFileRoute, Link, Outlet, useLocation, redirect } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { AppShell, useProfile } from "@/components/AppShell";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
+import { adminListNotifications } from "@/lib/admin.functions";
+import { useEffect, useState } from "react";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   beforeLoad: async ({ location }) => {
@@ -11,7 +15,6 @@ export const Route = createFileRoute("/_authenticated/admin")({
     const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", uid);
     if (!(roles ?? []).some(r => r.role === "admin")) throw redirect({ to: "/dashboard" });
 
-    // Gate check
     if (location.pathname !== "/admin/unlock") {
       const { data: gate } = await supabase
         .from("admin_gate_sessions")
@@ -37,10 +40,27 @@ const TABS = [
   { to: "/admin/support", label: "Support" },
 ];
 
+function useUnreadCount() {
+  const fn = useServerFn(adminListNotifications);
+  const { data } = useQuery({ queryKey: ["admin-notifications"], queryFn: () => fn(), refetchInterval: 30000 });
+  const [seen, setSeen] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    const read = () => {
+      try { setSeen(new Set(JSON.parse(localStorage.getItem("admin_notif_seen") ?? "[]"))); } catch {}
+    };
+    read();
+    window.addEventListener("storage", read);
+    window.addEventListener("admin-notif-seen", read as any);
+    return () => { window.removeEventListener("storage", read); window.removeEventListener("admin-notif-seen", read as any); };
+  }, []);
+  return (data ?? []).filter((i: any) => !seen.has(i.key)).length;
+}
+
 function AdminLayout() {
   const { pathname } = useLocation();
   useProfile();
   const isUnlock = pathname === "/admin/unlock";
+  const unread = useUnreadCount();
   return (
     <AppShell>
       <div className="flex items-baseline justify-between">
@@ -48,17 +68,21 @@ function AdminLayout() {
       </div>
       {!isUnlock && (
         <div className="mt-4 flex flex-wrap gap-1 border-b border-border">
-          {TABS.map(t => (
-            <Link key={t.to} to={t.to} activeOptions={{ exact: t.to === "/admin" }}
-              className={cn(
-                "px-4 py-2 text-sm rounded-t-md",
-                pathname === t.to || (t.to !== "/admin" && pathname.startsWith(t.to))
-                  ? "bg-card border border-b-0 border-border font-medium"
-                  : "text-muted-foreground hover:text-foreground",
-              )}>
-              {t.label}
-            </Link>
-          ))}
+          {TABS.map(t => {
+            const isActive = pathname === t.to || (t.to !== "/admin" && pathname.startsWith(t.to));
+            return (
+              <Link key={t.to} to={t.to} activeOptions={{ exact: t.to === "/admin" }}
+                className={cn(
+                  "relative px-4 py-2 text-sm rounded-t-md inline-flex items-center gap-2",
+                  isActive ? "bg-card border border-b-0 border-border font-medium" : "text-muted-foreground hover:text-foreground",
+                )}>
+                {t.label}
+                {t.to === "/admin/notifications" && unread > 0 && (
+                  <span className="inline-flex min-w-[1.25rem] h-5 items-center justify-center rounded-full bg-red-500 text-white text-[10px] px-1.5 font-semibold">{unread}</span>
+                )}
+              </Link>
+            );
+          })}
         </div>
       )}
       <div className="mt-6"><Outlet /></div>
