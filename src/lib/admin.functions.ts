@@ -398,7 +398,7 @@ export const adminListNotifications = createServerFn({ method: "GET" })
       context.supabase.from("orders").select("id,order_code,service_name,status,created_at,user_id,updated_at").order("created_at", { ascending: false }).limit(100),
       context.supabase.from("support_tickets").select("id,subject,body,status,created_at,updated_at,user_id").order("updated_at", { ascending: false }).limit(100),
       context.supabase.from("messages").select("id,order_id,body,created_at,sender_id,is_admin").eq("is_admin", false).order("created_at", { ascending: false }).limit(100),
-      context.supabase.from("support_replies").select("id,ticket_id,body,created_at,author_id,is_admin").eq("is_admin", false).order("created_at", { ascending: false }).limit(100),
+      context.supabase.from("support_replies").select("id,ticket_id,body,created_at,author_id,from_admin").eq("from_admin", false).order("created_at", { ascending: false }).limit(100),
     ]);
     const notifications: any[] = [];
     for (const o of ordersR.data ?? []) {
