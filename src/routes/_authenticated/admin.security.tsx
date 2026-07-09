@@ -105,7 +105,7 @@ function DetailView({ selected, kind, onBack }: { selected: { userId: string | n
   const previousIps = latestSession ? ipAddresses.filter((ip) => ip !== latestSession.ip) : ipAddresses;
   const devices = uniqueValues(sessions.map((s: any) => [s.device_name, s.device_type, s.browser].filter(Boolean).join(" · ")));
   const displayName = kind === "admin"
-    ? (credential?.username ?? `${p?.first_name ?? ""} ${p?.last_name ?? ""}`.trim() || authUser?.email || "Admin")
+    ? (credential?.username ?? (`${p?.first_name ?? ""} ${p?.last_name ?? ""}`.trim() || authUser?.email || "Admin"))
     : (`${p?.first_name ?? authUser?.user_metadata?.first_name ?? ""} ${p?.last_name ?? authUser?.user_metadata?.last_name ?? ""}`.trim() || p?.email || authUser?.email || "User");
   const email = p?.email ?? authUser?.email ?? null;
   const firstLogin = sessions.length ? sessions[sessions.length - 1]?.first_seen : (p?.created_at ?? authUser?.created_at ?? credential?.created_at);
