@@ -164,7 +164,48 @@ function OrderPage() {
   const [uploading, setUploading] = useState<FieldKey | null>(null);
   const [busy, setBusy] = useState(false);
   const [extras, setExtras] = useState<Record<string, string>>({});
+  const [preview, setPreview] = useState<PreviewFile | null>(null);
+  const hydrated = useRef(false);
   const extrasSpec = EXTRAS[slug] ?? [];
+
+  // Hydrate from draft once.
+  useEffect(() => {
+    if (hydrated.current) return;
+    const d = getDraft(slug);
+    if (d) {
+      setTitle(d.title || "");
+      setBrief(d.brief || "");
+      setInputText(d.inputText || "");
+      setLength(Number(d.length) || 0);
+      setExtras(d.extras || {});
+      setAttachments((d.attachments || []) as Attachment[]);
+    }
+    hydrated.current = true;
+  }, [slug]);
+
+  // Auto-save draft.
+  useEffect(() => {
+    if (!hydrated.current) return;
+    saveDraft({
+      slug,
+      serviceName: service?.name,
+      category: service?.category,
+      title, brief, inputText, length,
+      extras,
+      attachments,
+      updatedAt: Date.now(),
+      reason: "in_progress",
+    });
+  }, [slug, service?.name, service?.category, title, brief, inputText, length, extras, attachments]);
+
+  async function previewAttachment(a: Attachment) {
+    try {
+      const { data, error } = await supabase.storage.from("order-uploads").createSignedUrl(a.path, 300);
+      if (error || !data?.signedUrl) throw new Error(error?.message || "Cannot preview");
+      setPreview({ url: data.signedUrl, name: a.name, mime: a.mime || "" });
+    } catch (e: any) { toast.error(e?.message ?? "Preview failed"); }
+  }
+
 
   const model = (service?.pricing_model ?? "per_project") as PricingModel;
   const required = ((service?.required_fields ?? []) as string[]) as FieldKey[];
