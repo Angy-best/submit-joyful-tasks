@@ -181,6 +181,7 @@ function ProfilePage() {
       </Card>
 
       <ChangePasswordCard email={profile?.email ?? ""} />
+      <WalletCreditRedeemCard />
       <LanguageCard current={profile?.language ?? "English"} save={savePrefs} qc={qc} />
       <PersonalizationCard current={profile?.theme ?? "light"} save={savePrefs} qc={qc} />
       <TwoFactorPinCard />
