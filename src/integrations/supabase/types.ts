@@ -663,6 +663,48 @@ export type Database = {
         }
         Relationships: []
       }
+      wallet_credit_codes: {
+        Row: {
+          amount: number
+          amount_expired: boolean
+          code: string
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          id: string
+          redeemed_at: string | null
+          redeemed_by: string | null
+          revoked_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          amount: number
+          amount_expired?: boolean
+          code: string
+          created_at?: string
+          created_by?: string | null
+          expires_at: string
+          id?: string
+          redeemed_at?: string | null
+          redeemed_by?: string | null
+          revoked_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          amount_expired?: boolean
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          redeemed_at?: string | null
+          redeemed_by?: string | null
+          revoked_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       wallet_transactions: {
         Row: {
           amount: number
@@ -713,6 +755,7 @@ export type Database = {
         Args: { _password: string; _username: string }
         Returns: boolean
       }
+      expire_wallet_credit_codes: { Args: never; Returns: number }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -721,6 +764,13 @@ export type Database = {
         Returns: boolean
       }
       hash_admin_password: { Args: { _password: string }; Returns: string }
+      redeem_wallet_credit_code: {
+        Args: { _code: string }
+        Returns: {
+          amount: number
+          new_balance: number
+        }[]
+      }
     }
     Enums: {
       app_role: "admin" | "user" | "junior_admin"
@@ -747,6 +797,8 @@ export type Database = {
         | "refund"
         | "withdrawal"
         | "revision_payment"
+        | "credit_code"
+        | "credit_expired"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -900,6 +952,8 @@ export const Constants = {
         "refund",
         "withdrawal",
         "revision_payment",
+        "credit_code",
+        "credit_expired",
       ],
     },
   },
