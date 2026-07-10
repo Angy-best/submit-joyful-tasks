@@ -166,10 +166,6 @@ function WalletCreditCodesCard() {
     </Card>
   );
 }
-const __END_WALLET_CREDITS__ = null;
-    </div>
-  );
-}
 
 function RevisionSettingsCard({ settings, save, qc }: any) {
   const cur = settings?.revisions ?? { free_count: 1, paid_count: 2, paid_price: 5 };
