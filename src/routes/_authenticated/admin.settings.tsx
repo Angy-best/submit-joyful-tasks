@@ -16,7 +16,17 @@ import {
   adminListStorageFiles,
   adminDeleteStorageFiles,
 } from "@/lib/settings.functions";
-import { Trash2, Play, Upload, RefreshCw } from "lucide-react";
+import {
+  adminListWalletCreditCodes,
+  adminCreateWalletCreditCode,
+  adminRevokeWalletCreditCode,
+  adminDeleteWalletCreditCode,
+} from "@/lib/wallet-credits.functions";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Trash2, Play, Upload, RefreshCw, Plus, Ban } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/settings")({
   component: AdminSettings,
