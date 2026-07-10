@@ -613,3 +613,33 @@ function ReportBugCard({ submit }: { submit: any }) {
     </Card>
   );
 }
+
+function WalletCreditRedeemCard() {
+  const qc = useQueryClient();
+  const redeem = useServerFn(redeemMyWalletCreditCode);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function apply() {
+    if (!code.trim()) return;
+    setBusy(true);
+    try {
+      const res = await redeem({ data: { code: code.trim() } });
+      toast.success(`Credited $${res.amount.toFixed(2)} to your wallet`);
+      setCode("");
+      qc.invalidateQueries({ queryKey: ["profile"] });
+      qc.invalidateQueries({ queryKey: ["wallet-transactions"] });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not redeem code");
+    } finally { setBusy(false); }
+  }
+  return (
+    <Card className="mt-6 p-6">
+      <h3 className="font-display text-lg">Wallet credit code</h3>
+      <p className="text-sm text-muted-foreground mb-3">Have a code? Paste it here to credit your wallet.</p>
+      <div className="flex gap-2">
+        <Input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Enter code" className="font-mono" />
+        <Button onClick={apply} disabled={busy || !code.trim()}>Apply</Button>
+      </div>
+    </Card>
+  );
+}
