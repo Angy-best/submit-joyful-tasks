@@ -22,6 +22,7 @@ import {
 import { setMyPin, disableMyPin, getMyPinStatus } from "@/lib/pin.functions";
 import { useQuery } from "@tanstack/react-query";
 import { createSupportTicket } from "@/lib/support.functions";
+import { redeemMyWalletCreditCode } from "@/lib/wallet-credits.functions";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { COUNTRIES } from "@/lib/countries";
