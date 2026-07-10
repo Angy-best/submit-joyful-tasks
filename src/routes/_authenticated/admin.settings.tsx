@@ -51,6 +51,122 @@ function AdminSettings() {
       <UploadLimitsCard settings={settings} save={save} qc={qc} />
       <NotificationSoundsCard settings={settings} save={save} qc={qc} />
       <FilesCard />
+      <WalletCreditCodesCard />
+    </div>
+  );
+}
+
+function WalletCreditCodesCard() {
+  const qc = useQueryClient();
+  const listFn = useServerFn(adminListWalletCreditCodes);
+  const createFn = useServerFn(adminCreateWalletCreditCode);
+  const revokeFn = useServerFn(adminRevokeWalletCreditCode);
+  const deleteFn = useServerFn(adminDeleteWalletCreditCode);
+  const { data: codes } = useQuery({ queryKey: ["wallet-credit-codes"], queryFn: () => listFn() });
+
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState("");
+  const [amount, setAmount] = useState("");
+  const [expires, setExpires] = useState("");
+  const [confirm, setConfirm] = useState<{ kind: "revoke" | "delete"; id: string; codeText: string } | null>(null);
+
+  async function create() {
+    try {
+      const amt = Number(amount);
+      if (!(amt > 0)) return toast.error("Enter a valid amount");
+      if (!expires) return toast.error("Choose an expiry date");
+      await createFn({ data: { code: code || null, amount: amt, expires_at: new Date(expires).toISOString() } });
+      toast.success("Wallet credit code created");
+      setOpen(false); setCode(""); setAmount(""); setExpires("");
+      qc.invalidateQueries({ queryKey: ["wallet-credit-codes"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+  async function doConfirm() {
+    if (!confirm) return;
+    try {
+      if (confirm.kind === "revoke") await revokeFn({ data: { id: confirm.id } });
+      else await deleteFn({ data: { id: confirm.id } });
+      toast.success(confirm.kind === "revoke" ? "Code revoked" : "Code deleted");
+      setConfirm(null);
+      qc.invalidateQueries({ queryKey: ["wallet-credit-codes"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+
+  function status(c: any) {
+    if (c.revoked_at) return { label: "Revoked", cls: "bg-red-500/10 text-red-600" };
+    if (c.amount_expired || new Date(c.expires_at) <= new Date()) return { label: "Expired", cls: "bg-zinc-500/10 text-zinc-500" };
+    if (c.redeemed_by) return { label: "Used", cls: "bg-primary/10 text-primary" };
+    return { label: "Active", cls: "bg-green-500/10 text-green-600" };
+  }
+
+  return (
+    <Card className="p-5 space-y-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl">Wallet credit codes</h2>
+          <p className="text-sm text-muted-foreground">Issue one-time wallet credits with an expiry. When a code expires, the credited amount is deducted from the redeemer's wallet.</p>
+        </div>
+        {!open && <Button size="sm" onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-1" />New code</Button>}
+      </div>
+      {open && (
+        <div className="grid gap-3 md:grid-cols-4 items-end rounded-md border p-3">
+          <div><Label>Code (optional)</Label><Input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Auto-generated" /></div>
+          <div><Label>Amount</Label><Input type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
+          <div><Label>Expires at</Label><Input type="datetime-local" value={expires} onChange={(e) => setExpires(e.target.value)} /></div>
+          <div className="flex gap-2"><Button onClick={create}>Create</Button><Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button></div>
+        </div>
+      )}
+      <div className="divide-y divide-border">
+        {(codes ?? []).length === 0 && <p className="text-sm text-muted-foreground py-3">No codes yet.</p>}
+        {(codes ?? []).map((c: any) => {
+          const st = status(c);
+          const r = c.redeemer;
+          return (
+            <div key={c.id} className="py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-mono font-medium">{c.code}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-xs ${st.cls}`}>{st.label}</span>
+                  <span className="text-sm">${Number(c.amount).toFixed(2)}</span>
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  Expires {new Date(c.expires_at).toLocaleString()}
+                  {r && <> · Used by <span className="font-medium">{`${r.first_name ?? ""} ${r.last_name ?? ""}`.trim() || r.email}</span> ({r.email} · {r.user_code}{r.phone ? ` · ${r.phone}` : ""}{r.country ? ` · ${r.country}` : ""})</>}
+                  {!r && <> · Not redeemed</>}
+                </div>
+              </div>
+              <div className="flex gap-2">
+                {!c.revoked_at && !c.amount_expired && new Date(c.expires_at) > new Date() && (
+                  <Button size="sm" variant="outline" onClick={() => setConfirm({ kind: "revoke", id: c.id, codeText: c.code })}><Ban className="h-4 w-4 mr-1" />Revoke</Button>
+                )}
+                {(c.amount_expired || new Date(c.expires_at) <= new Date() || c.revoked_at) && (
+                  <Button size="sm" variant="ghost" onClick={() => setConfirm({ kind: "delete", id: c.id, codeText: c.code })}><Trash2 className="h-4 w-4 mr-1" />Delete</Button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <AlertDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{confirm?.kind === "revoke" ? "Revoke this code?" : "Delete this code?"}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirm?.kind === "revoke"
+                ? `Code ${confirm?.codeText} will no longer be redeemable. This can't be undone.`
+                : `Code ${confirm?.codeText} will be permanently removed from history.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>No</AlertDialogCancel>
+            <AlertDialogAction onClick={doConfirm}>Yes</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </Card>
+  );
+}
+const __END_WALLET_CREDITS__ = null;
     </div>
   );
 }
