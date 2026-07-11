@@ -75,8 +75,12 @@ function WalletPage() {
               const label = isRefund
                 ? "Refunded amount / Order rejected"
                 : isCredit
-                  ? "Funds added"
-                  : t.type === "revision_payment" ? "Revision fee" : "Order placed";
+                  ? (t.type === "credit_code" ? "Wallet credit code applied" : "Funds added")
+                  : t.type === "revision_payment"
+                    ? "Revision fee"
+                    : t.type === "credit_expired"
+                      ? "Funds removed from wallet"
+                      : "Order placed";
               const tone = isRefund
                 ? "text-orange-500"
                 : isCredit ? "text-success" : "text-destructive";
