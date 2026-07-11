@@ -44,7 +44,7 @@ export const adminCreateWalletCreditCode = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) =>
     z.object({
-      code: z.string().trim().min(4).max(32).optional().nullable(),
+      code: z.string().trim().min(4).max(32),
       amount: z.number().positive(),
       expires_at: z.string().datetime(),
     }).parse(i),
@@ -52,7 +52,7 @@ export const adminCreateWalletCreditCode = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const code = (data.code?.trim() || genCode()).toUpperCase();
+    const code = data.code.trim().toUpperCase();
     const { data: row, error } = await supabaseAdmin
       .from("wallet_credit_codes")
       .insert({ code, amount: data.amount, expires_at: data.expires_at, created_by: context.userId })
@@ -68,13 +68,9 @@ export const adminRevokeWalletCreditCode = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin
-      .from("wallet_credit_codes")
-      .update({ revoked_at: new Date().toISOString() })
-      .eq("id", data.id)
-      .is("revoked_at", null);
+    const { data: taken, error } = await supabaseAdmin.rpc("revoke_wallet_credit_code", { _id: data.id });
     if (error) throw new Error(error.message);
-    return { ok: true };
+    return { ok: true, taken: Number(taken ?? 0) };
   });
 
 export const adminDeleteWalletCreditCode = createServerFn({ method: "POST" })
