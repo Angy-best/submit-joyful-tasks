@@ -667,6 +667,7 @@ export type Database = {
         Row: {
           amount: number
           amount_expired: boolean
+          amount_taken: number
           code: string
           created_at: string
           created_by: string | null
@@ -680,6 +681,7 @@ export type Database = {
         Insert: {
           amount: number
           amount_expired?: boolean
+          amount_taken?: number
           code: string
           created_at?: string
           created_by?: string | null
@@ -693,6 +695,7 @@ export type Database = {
         Update: {
           amount?: number
           amount_expired?: boolean
+          amount_taken?: number
           code?: string
           created_at?: string
           created_by?: string | null
@@ -764,6 +767,10 @@ export type Database = {
         Returns: boolean
       }
       hash_admin_password: { Args: { _password: string }; Returns: string }
+      reclaim_wallet_credit: {
+        Args: { _code_id: string; _reason: string }
+        Returns: number
+      }
       redeem_wallet_credit_code: {
         Args: { _code: string }
         Returns: {
@@ -771,6 +778,7 @@ export type Database = {
           new_balance: number
         }[]
       }
+      revoke_wallet_credit_code: { Args: { _id: string }; Returns: number }
     }
     Enums: {
       app_role: "admin" | "user" | "junior_admin"
