@@ -29,7 +29,7 @@ export const adminListWalletCreditCodes = createServerFn({ method: "GET" })
     if (redeemerIds.length) {
       const { data } = await supabaseAdmin
         .from("profiles")
-        .select("id, first_name, last_name, email, user_code, country, phone")
+        .select("id, first_name, last_name, email, user_code, country, phone, wallet_balance")
         .in("id", redeemerIds);
       profiles = data ?? [];
     }
