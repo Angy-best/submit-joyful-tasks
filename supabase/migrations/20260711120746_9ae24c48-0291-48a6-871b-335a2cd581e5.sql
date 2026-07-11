@@ -1,0 +1,2 @@
+REVOKE EXECUTE ON FUNCTION public.revoke_wallet_credit_code(uuid) FROM authenticated, anon, public;
+REVOKE EXECUTE ON FUNCTION public.reclaim_wallet_credit(uuid, text) FROM authenticated, anon, public;
