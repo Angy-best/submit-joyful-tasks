@@ -259,7 +259,10 @@ function EditForm({ form, setForm, categories, onSave, onCancel, onDelete }: any
       <div><Label>Slug</Label><Input value={form.slug ?? ""} onChange={(e) => setForm({...form, slug: e.target.value})} placeholder="auto from name" /></div>
       <div className="md:col-span-4"><Label>Description</Label><Input value={form.description ?? ""} onChange={(e) => setForm({...form, description: e.target.value})} /></div>
       <label className="flex items-end gap-2 text-sm"><input type="checkbox" checked={!!form.active} onChange={(e) => setForm({...form, active: e.target.checked})} /> Active</label>
-      <div className="flex items-end gap-2 flex-wrap md:col-span-2">
+      <div className="md:col-span-6">
+        <FieldsManager form={form} setForm={setForm} />
+      </div>
+      <div className="flex items-end gap-2 flex-wrap md:col-span-6">
         <Button size="sm" onClick={onSave}>Save</Button>
         <Button size="sm" variant="outline" onClick={onCancel}>Cancel</Button>
         {onDelete && (
@@ -267,6 +270,91 @@ function EditForm({ form, setForm, categories, onSave, onCancel, onDelete }: any
             <Trash2 className="h-4 w-4 mr-1" />Delete task
           </Button>
         )}
+      </div>
+    </div>
+  );
+}
+
+const ALL_FIELDS: { key: string; label: string }[] = [
+  { key: "task_title", label: "Task title" },
+  { key: "brief_instructions", label: "Brief instructions" },
+  { key: "length", label: "Length" },
+  { key: "input_text", label: "Input text" },
+  { key: "file_upload", label: "File upload" },
+  { key: "audio_upload", label: "Audio upload" },
+  { key: "image_upload", label: "Image upload" },
+  { key: "document_upload", label: "Document upload" },
+  { key: "video_upload", label: "Video upload" },
+  { key: "spreadsheet_upload", label: "Spreadsheet upload" },
+];
+
+function FieldsManager({ form, setForm }: any) {
+  const required: string[] = Array.isArray(form.required_fields) ? form.required_fields : [];
+  const optional: string[] = Array.isArray(form.optional_fields) ? form.optional_fields : [];
+  const used = new Set([...required, ...optional]);
+  const available = ALL_FIELDS.filter(f => !used.has(f.key));
+
+  function addField(key: string, kind: "required" | "optional") {
+    if (!key) return;
+    setForm({
+      ...form,
+      required_fields: kind === "required" ? [...required, key] : required,
+      optional_fields: kind === "optional" ? [...optional, key] : optional,
+    });
+  }
+  function removeField(key: string) {
+    setForm({
+      ...form,
+      required_fields: required.filter(k => k !== key),
+      optional_fields: optional.filter(k => k !== key),
+    });
+  }
+  function toggleKind(key: string) {
+    if (required.includes(key)) {
+      setForm({ ...form, required_fields: required.filter(k => k !== key), optional_fields: [...optional, key] });
+    } else if (optional.includes(key)) {
+      setForm({ ...form, optional_fields: optional.filter(k => k !== key), required_fields: [...required, key] });
+    }
+  }
+
+  const labelFor = (k: string) => ALL_FIELDS.find(f => f.key === k)?.label ?? k;
+
+  return (
+    <div className="rounded-md border border-border p-3 space-y-3">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <Label className="text-sm">Order form fields</Label>
+        <div className="flex items-center gap-2">
+          <select
+            className="rounded-md border border-border bg-background px-2 py-1 text-sm h-8"
+            defaultValue=""
+            onChange={(e) => { addField(e.target.value, "required"); e.target.value = ""; }}
+          >
+            <option value="" disabled>+ Add required field…</option>
+            {available.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
+          </select>
+          <select
+            className="rounded-md border border-border bg-background px-2 py-1 text-sm h-8"
+            defaultValue=""
+            onChange={(e) => { addField(e.target.value, "optional"); e.target.value = ""; }}
+          >
+            <option value="" disabled>+ Add optional field…</option>
+            {available.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
+          </select>
+        </div>
+      </div>
+      {used.size === 0 && <p className="text-xs text-muted-foreground">No fields yet. Add fields to appear on the order page.</p>}
+      <div className="flex flex-wrap gap-2">
+        {[...required.map(k => ({ k, kind: "required" as const })), ...optional.map(k => ({ k, kind: "optional" as const }))].map(({ k, kind }) => (
+          <div key={k} className={`flex items-center gap-1 rounded-full border px-2 py-1 text-xs ${kind === "required" ? "border-primary/40 bg-primary/5" : "border-border bg-secondary/40"}`}>
+            <span className="font-medium">{labelFor(k)}</span>
+            <button type="button" onClick={() => toggleKind(k)} className="ml-1 rounded px-1 hover:bg-background" title="Toggle required/optional">
+              {kind === "required" ? "Required" : "Optional"}
+            </button>
+            <button type="button" onClick={() => removeField(k)} className="ml-1 text-destructive hover:opacity-80" title="Remove field">
+              <Trash2 className="h-3 w-3" />
+            </button>
+          </div>
+        ))}
       </div>
     </div>
   );
