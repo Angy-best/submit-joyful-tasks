@@ -121,6 +121,8 @@ function AdminServices() {
         id: form.id, category: form.category, name: form.name, slug,
         pricing_model: form.pricing_model, unit_price: Number(form.unit_price),
         delivery_days: Number(form.delivery_days), active: !!form.active, description: form.description ?? "",
+        required_fields: Array.isArray(form.required_fields) ? form.required_fields : [],
+        optional_fields: Array.isArray(form.optional_fields) ? form.optional_fields : [],
       }});
       toast.success("Saved");
       setEditingId(null);
