@@ -78,7 +78,14 @@ function AdminServices() {
       .filter(([, items]) => items.length > 0);
   }, [data, categories]);
 
-  function startEdit(s: any) { setEditingId(s.id); setForm({ ...s }); }
+  function startEdit(s: any) {
+    setEditingId(s.id);
+    setForm({
+      ...s,
+      required_fields: Array.isArray(s.required_fields) ? [...s.required_fields] : [],
+      optional_fields: Array.isArray(s.optional_fields) ? [...s.optional_fields] : [],
+    });
+  }
 
   function startNew(cat?: string) {
     setEditingId("__new__");
@@ -92,6 +99,8 @@ function AdminServices() {
       delivery_days: 3,
       active: true,
       description: "",
+      required_fields: ["task_title", "brief_instructions"],
+      optional_fields: [],
     });
   }
 
