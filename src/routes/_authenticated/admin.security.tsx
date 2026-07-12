@@ -86,6 +86,7 @@ function DetailView({ selected, kind, onBack }: { selected: { userId: string | n
   const qc = useQueryClient();
   const fn = useServerFn(adminGetUserSecurityDetail);
   const terminate = useServerFn(adminTerminateSession);
+  const terminateAll = useServerFn(adminTerminateAllSessions);
   const suspend = useServerFn(adminSuspendUser);
   const listFn = useServerFn(adminListSecurityUsers);
   const { data: listData } = useQuery({ queryKey: ["security-list", kind], queryFn: () => listFn({ data: { kind } }) });
