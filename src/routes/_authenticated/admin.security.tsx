@@ -162,9 +162,14 @@ function DetailView({ selected, kind, onBack }: { selected: { userId: string | n
             </div>
           </div>
           {!!userId && !isOwner && (
-            <Button variant="destructive" onClick={() => setConfirmSuspend(true)}>
-              <ShieldOff className="h-4 w-4 mr-1" />{p?.status === "suspended" ? "Unsuspend" : "Suspend"}
-            </Button>
+            <div className="flex gap-2 flex-wrap">
+              <Button variant="outline" onClick={() => setConfirmTerminateAll(true)}>
+                <LogOut className="h-4 w-4 mr-1" />Terminate sessions
+              </Button>
+              <Button variant="destructive" onClick={() => setConfirmSuspend(true)}>
+                <ShieldOff className="h-4 w-4 mr-1" />{p?.status === "suspended" ? "Unsuspend" : "Suspend"}
+              </Button>
+            </div>
           )}
         </div>
       </Card>
