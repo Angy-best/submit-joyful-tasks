@@ -9,7 +9,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  adminListSecurityUsers, adminGetUserSecurityDetail, adminTerminateSession, adminSuspendUser,
+  adminListSecurityUsers, adminGetUserSecurityDetail, adminTerminateSession, adminSuspendUser, adminTerminateAllSessions,
 } from "@/lib/security.functions";
 import { toast } from "sonner";
 import { ChevronLeft, ShieldOff, LogOut, MonitorSmartphone, MapPin, Network, Clock } from "lucide-react";
