@@ -137,6 +137,15 @@ function DetailView({ selected, kind, onBack }: { selected: { userId: string | n
     } catch (e: any) { toast.error(e?.message ?? "Failed"); }
     setConfirmSuspend(false);
   }
+  async function doTerminateAll() {
+    if (!userId) return;
+    try {
+      await terminateAll({ data: { target_user_id: userId } });
+      toast.success("All sessions terminated");
+      qc.invalidateQueries({ queryKey: ["security-detail", selected.userId, selected.credentialId] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+    setConfirmTerminateAll(false);
+  }
 
   return (
     <div className="space-y-4">
