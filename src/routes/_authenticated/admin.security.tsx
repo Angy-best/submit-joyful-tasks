@@ -116,6 +116,7 @@ function DetailView({ selected, kind, onBack }: { selected: { userId: string | n
   const lastLogin = latestSession?.last_seen ?? null;
   const [confirmSession, setConfirmSession] = useState<any>(null);
   const [confirmSuspend, setConfirmSuspend] = useState(false);
+  const [confirmTerminateAll, setConfirmTerminateAll] = useState(false);
 
   async function doTerminate() {
     if (!confirmSession || !userId) return;
