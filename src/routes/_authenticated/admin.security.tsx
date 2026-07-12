@@ -9,7 +9,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  adminListSecurityUsers, adminGetUserSecurityDetail, adminTerminateSession, adminSuspendUser,
+  adminListSecurityUsers, adminGetUserSecurityDetail, adminTerminateSession, adminSuspendUser, adminTerminateAllSessions,
 } from "@/lib/security.functions";
 import { toast } from "sonner";
 import { ChevronLeft, ShieldOff, LogOut, MonitorSmartphone, MapPin, Network, Clock } from "lucide-react";
@@ -86,6 +86,7 @@ function DetailView({ selected, kind, onBack }: { selected: { userId: string | n
   const qc = useQueryClient();
   const fn = useServerFn(adminGetUserSecurityDetail);
   const terminate = useServerFn(adminTerminateSession);
+  const terminateAll = useServerFn(adminTerminateAllSessions);
   const suspend = useServerFn(adminSuspendUser);
   const listFn = useServerFn(adminListSecurityUsers);
   const { data: listData } = useQuery({ queryKey: ["security-list", kind], queryFn: () => listFn({ data: { kind } }) });
@@ -115,6 +116,7 @@ function DetailView({ selected, kind, onBack }: { selected: { userId: string | n
   const lastLogin = latestSession?.last_seen ?? null;
   const [confirmSession, setConfirmSession] = useState<any>(null);
   const [confirmSuspend, setConfirmSuspend] = useState(false);
+  const [confirmTerminateAll, setConfirmTerminateAll] = useState(false);
 
   async function doTerminate() {
     if (!confirmSession || !userId) return;
@@ -135,6 +137,15 @@ function DetailView({ selected, kind, onBack }: { selected: { userId: string | n
     } catch (e: any) { toast.error(e?.message ?? "Failed"); }
     setConfirmSuspend(false);
   }
+  async function doTerminateAll() {
+    if (!userId) return;
+    try {
+      await terminateAll({ data: { target_user_id: userId } });
+      toast.success("All sessions terminated");
+      qc.invalidateQueries({ queryKey: ["security-detail", selected.userId, selected.credentialId] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+    setConfirmTerminateAll(false);
+  }
 
   return (
     <div className="space-y-4">
@@ -151,9 +162,14 @@ function DetailView({ selected, kind, onBack }: { selected: { userId: string | n
             </div>
           </div>
           {!!userId && !isOwner && (
-            <Button variant="destructive" onClick={() => setConfirmSuspend(true)}>
-              <ShieldOff className="h-4 w-4 mr-1" />{p?.status === "suspended" ? "Unsuspend" : "Suspend"}
-            </Button>
+            <div className="flex gap-2 flex-wrap">
+              <Button variant="outline" onClick={() => setConfirmTerminateAll(true)}>
+                <LogOut className="h-4 w-4 mr-1" />Terminate sessions
+              </Button>
+              <Button variant="destructive" onClick={() => setConfirmSuspend(true)}>
+                <ShieldOff className="h-4 w-4 mr-1" />{p?.status === "suspended" ? "Unsuspend" : "Suspend"}
+              </Button>
+            </div>
           )}
         </div>
       </Card>
@@ -259,6 +275,21 @@ function DetailView({ selected, kind, onBack }: { selected: { userId: string | n
           <AlertDialogFooter>
             <AlertDialogCancel>No</AlertDialogCancel>
             <AlertDialogAction onClick={doSuspend}>Yes, confirm</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={confirmTerminateAll} onOpenChange={setConfirmTerminateAll}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Terminate all sessions?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The user will be signed out on every device and forced to log in again. Are you sure?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>No</AlertDialogCancel>
+            <AlertDialogAction onClick={doTerminateAll}>Yes, terminate</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

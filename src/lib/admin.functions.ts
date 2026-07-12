@@ -389,6 +389,10 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
   });
 
 
+const FIELD_KEYS = [
+  "task_title","brief_instructions","length","input_text",
+  "file_upload","audio_upload","image_upload","document_upload","video_upload","spreadsheet_upload",
+] as const;
 const UpsertServiceInput = z.object({
   id: z.string().uuid().optional(),
   category: z.string().min(1),
@@ -399,6 +403,8 @@ const UpsertServiceInput = z.object({
   delivery_days: z.number().int().positive(),
   active: z.boolean().default(true),
   description: z.string().optional().default(""),
+  required_fields: z.array(z.enum(FIELD_KEYS)).optional(),
+  optional_fields: z.array(z.enum(FIELD_KEYS)).optional(),
 });
 export const adminUpsertService = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

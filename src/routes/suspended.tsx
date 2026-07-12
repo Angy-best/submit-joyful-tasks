@@ -23,7 +23,7 @@ function SuspendedPage() {
         </div>
         <h1 className="font-display text-2xl">Account suspended</h1>
         <p className="text-sm text-muted-foreground">
-          Your account has been suspended by the administrator. You cannot access or use any features of Submit Tasks until the suspension is removed. If you believe this is a mistake, please reach out to support.
+          Your account has been suspended. Please contact support for assistance.
         </p>
         <Button variant="outline" onClick={signOut} className="w-full">Sign out</Button>
       </Card>

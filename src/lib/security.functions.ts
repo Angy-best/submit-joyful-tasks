@@ -277,6 +277,38 @@ export const adminTerminateSession = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const adminTerminateAllSessions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ target_user_id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (data.target_user_id === context.userId) throw new Error("Cannot terminate your own sessions.");
+    const { data: roles } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin" as any);
+    if (roles && roles.length) {
+      const { data: profs } = await supabaseAdmin
+        .from("profiles").select("id, created_at")
+        .in("id", roles.map((r: any) => r.user_id) as any)
+        .order("created_at", { ascending: true }).limit(1);
+      if (profs && profs[0] && (profs[0] as any).id === data.target_user_id) {
+        throw new Error("The primary admin (AJ101) cannot be terminated.");
+      }
+    }
+    await supabaseAdmin.auth.admin.signOut(data.target_user_id, "global" as any).catch(() => {});
+    await supabaseAdmin
+      .from("user_sessions" as any)
+      .update({ terminated_at: new Date().toISOString() })
+      .eq("user_id", data.target_user_id)
+      .is("terminated_at", null);
+    await supabaseAdmin.from("admin_activity_log" as any).insert({
+      admin_user_id: context.userId,
+      action: "terminate_all_sessions",
+      target_type: "user",
+      target_id: data.target_user_id,
+    });
+    return { ok: true };
+  });
+
 export const adminSuspendUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ user_id: z.string().uuid(), suspend: z.boolean() }).parse(i))
