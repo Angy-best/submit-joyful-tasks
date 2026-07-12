@@ -278,6 +278,21 @@ function DetailView({ selected, kind, onBack }: { selected: { userId: string | n
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <AlertDialog open={confirmTerminateAll} onOpenChange={setConfirmTerminateAll}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Terminate all sessions?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The user will be signed out on every device and forced to log in again. Are you sure?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>No</AlertDialogCancel>
+            <AlertDialogAction onClick={doTerminateAll}>Yes, terminate</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
