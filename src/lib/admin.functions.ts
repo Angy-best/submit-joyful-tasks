@@ -485,8 +485,24 @@ export const adminStats = createServerFn({ method: "POST" })
     }).length;
     const endOfToday = new Date(today); endOfToday.setHours(23,59,59,999);
 
-    // ==== Refund total ====
-    const refundTotal = allTxs.filter((t: any) => t.type === "refund").reduce((s: number, t: any) => s + Number(t.amount || 0), 0);
+    // ==== Refund total — dedupe by order_id so the same order refunded multiple times
+    // (e.g. from repeated rejections or credit-code revocations) is not double counted.
+    // Refunds without an order_id are summed as-is.
+    const refundByOrder: Record<string, number> = {};
+    let refundNoOrder = 0;
+    for (const t of allTxs.filter((t: any) => t.type === "refund")) {
+      const amt = Number(t.amount || 0);
+      if (t.order_id) refundByOrder[t.order_id] = Math.max(refundByOrder[t.order_id] ?? 0, amt);
+      else refundNoOrder += amt;
+    }
+    const refundTotal = Object.values(refundByOrder).reduce((s, v) => s + v, 0) + refundNoOrder;
+
+    // ==== Wallet deposit totals ====
+    // Total wallet deposited = external funds users paid into their wallets (type='deposit').
+    const depositsAllTime = allTxs.filter((t: any) => t.type === "deposit").reduce((s: number, t: any) => s + Number(t.amount || 0), 0);
+    const depositsInRange = txsR.filter((t: any) => t.type === "deposit").reduce((s: number, t: any) => s + Number(t.amount || 0), 0);
+    // Current holdings across all user wallets (from profiles table — the ground truth).
+    const walletBalanceTotal = allUsers.reduce((s: number, u: any) => s + Number(u.wallet_balance || 0), 0);
 
     // ==== Rankings — all use filtered range where relevant ====
     // Most ordered task (service_name)
