@@ -131,7 +131,7 @@ function AdminOverview() {
         </div>
       </Card>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {totals.map(({ l, v, i: Icon }) => (
           <Card key={l} className="p-5">
             <div className="flex items-center justify-between">
