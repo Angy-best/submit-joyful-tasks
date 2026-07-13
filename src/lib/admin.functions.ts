@@ -444,8 +444,8 @@ export const adminStats = createServerFn({ method: "POST" })
 
     const [{ data: orders }, { data: txs }, { data: users }, { data: revs }] = await Promise.all([
       context.supabase.from("orders").select("id, service_id, service_name, category, status, price, user_id, revision_count, expected_delivery, submitted_files, created_at").limit(10000),
-      context.supabase.from("wallet_transactions").select("amount, type, description, user_id, created_at").limit(10000),
-      context.supabase.from("profiles").select("id, first_name, last_name, email, country, created_at").limit(10000),
+      context.supabase.from("wallet_transactions").select("amount, type, description, user_id, order_id, created_at").limit(10000),
+      context.supabase.from("profiles").select("id, first_name, last_name, email, country, wallet_balance, created_at").limit(10000),
       context.supabase.from("revisions").select("id, order_id, created_at").limit(10000),
     ]);
 
