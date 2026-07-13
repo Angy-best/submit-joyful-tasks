@@ -194,7 +194,16 @@ function OrdersList() {
       {tab !== "drafts" && (
 
       <div className="mt-6 space-y-4">
-        {filtered.map((o) => {
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search orders by task title or description…"
+            className="pl-9"
+          />
+        </div>
+
           const meta = STATUS_META[o.status] ?? STATUS_META.ordered;
           const StatusIcon = meta.icon;
           const revisionUsed = (o.revision_count ?? 0) >= 1;
