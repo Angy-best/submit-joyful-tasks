@@ -3,8 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
-import { Clock, ArrowRight } from "lucide-react";
-import { useMemo } from "react";
+import { Input } from "@/components/ui/input";
+import { Clock, ArrowRight, Search } from "lucide-react";
+import { useMemo, useState } from "react";
 
 export const Route = createFileRoute("/_authenticated/services")({
   head: () => ({ meta: [{ title: "Order Now · Submit Tasks" }] }),
@@ -12,6 +13,7 @@ export const Route = createFileRoute("/_authenticated/services")({
 });
 
 function ServicesPage() {
+  const [search, setSearch] = useState("");
   const { data: services } = useQuery({
     queryKey: ["services"],
     queryFn: async () => {
@@ -28,10 +30,17 @@ function ServicesPage() {
       seenNames.add(k);
       return true;
     });
+    const q = search.trim().toLowerCase();
+    const filtered = q
+      ? deduped.filter(s =>
+          (s.name ?? "").toLowerCase().includes(q) ||
+          (s.description ?? "").toLowerCase().includes(q)
+        )
+      : deduped;
     const map = new Map<string, typeof list>();
-    deduped.forEach(s => { const arr = map.get(s.category) ?? []; arr.push(s); map.set(s.category, arr); });
+    filtered.forEach(s => { const arr = map.get(s.category) ?? []; arr.push(s); map.set(s.category, arr); });
     return Array.from(map.entries());
-  }, [services]);
+  }, [services, search]);
 
   return (
     <AppShell>
@@ -40,7 +49,20 @@ function ServicesPage() {
         <p className="mt-2 text-muted-foreground">Browse every task by category. Click one to open its order form.</p>
       </div>
 
+      <div className="mt-6 relative max-w-xl">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          placeholder="Search tasks by title or description…"
+          className="pl-9"
+        />
+      </div>
+
       <div className="mt-8 space-y-10">
+        {grouped.length === 0 && (
+          <p className="text-sm text-muted-foreground">No tasks match your search.</p>
+        )}
         {grouped.map(([cat, items]) => (
           <section key={cat}>
             <h2 className="font-display text-2xl">{cat}</h2>
