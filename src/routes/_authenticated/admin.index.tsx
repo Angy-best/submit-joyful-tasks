@@ -96,9 +96,15 @@ function AdminOverview() {
   const range = useMemo(() => rangeFor(preset, from, to), [preset, from, to]);
   const { data } = useQuery({ queryKey: ["admin-stats", range.from, range.to], queryFn: () => stats({ data: range }) });
 
+  const isAll = preset === "all";
   const totals = [
-    { l: "Total wallet deposited", v: formatUsd(data?.deposits ?? 0), i: Wallet },
-    { l: "Total users", v: (preset === "all" ? data?.totalUsers : data?.userCount) ?? 0, i: Users },
+    {
+      l: isAll ? "Total wallet deposited (all-time)" : "Wallet deposited (range)",
+      v: formatUsd(data?.deposits ?? 0),
+      i: Wallet,
+    },
+    { l: "Current wallet balance (all users)", v: formatUsd((data as any)?.walletBalanceTotal ?? 0), i: Wallet },
+    { l: "Total users", v: (isAll ? data?.totalUsers : data?.userCount) ?? 0, i: Users },
     { l: "Total orders", v: data?.orderCount ?? 0, i: ShoppingBag },
   ];
 
@@ -125,7 +131,7 @@ function AdminOverview() {
         </div>
       </Card>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {totals.map(({ l, v, i: Icon }) => (
           <Card key={l} className="p-5">
             <div className="flex items-center justify-between">

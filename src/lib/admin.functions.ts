@@ -444,8 +444,8 @@ export const adminStats = createServerFn({ method: "POST" })
 
     const [{ data: orders }, { data: txs }, { data: users }, { data: revs }] = await Promise.all([
       context.supabase.from("orders").select("id, service_id, service_name, category, status, price, user_id, revision_count, expected_delivery, submitted_files, created_at").limit(10000),
-      context.supabase.from("wallet_transactions").select("amount, type, description, user_id, created_at").limit(10000),
-      context.supabase.from("profiles").select("id, first_name, last_name, email, country, created_at").limit(10000),
+      context.supabase.from("wallet_transactions").select("amount, type, description, user_id, order_id, created_at").limit(10000),
+      context.supabase.from("profiles").select("id, first_name, last_name, email, country, wallet_balance, created_at").limit(10000),
       context.supabase.from("revisions").select("id, order_id, created_at").limit(10000),
     ]);
 
@@ -485,8 +485,24 @@ export const adminStats = createServerFn({ method: "POST" })
     }).length;
     const endOfToday = new Date(today); endOfToday.setHours(23,59,59,999);
 
-    // ==== Refund total ====
-    const refundTotal = allTxs.filter((t: any) => t.type === "refund").reduce((s: number, t: any) => s + Number(t.amount || 0), 0);
+    // ==== Refund total — dedupe by order_id so the same order refunded multiple times
+    // (e.g. from repeated rejections or credit-code revocations) is not double counted.
+    // Refunds without an order_id are summed as-is.
+    const refundByOrder: Record<string, number> = {};
+    let refundNoOrder = 0;
+    for (const t of allTxs.filter((t: any) => t.type === "refund")) {
+      const amt = Number(t.amount || 0);
+      if (t.order_id) refundByOrder[t.order_id] = Math.max(refundByOrder[t.order_id] ?? 0, amt);
+      else refundNoOrder += amt;
+    }
+    const refundTotal = Object.values(refundByOrder).reduce((s, v) => s + v, 0) + refundNoOrder;
+
+    // ==== Wallet deposit totals ====
+    // Total wallet deposited = external funds users paid into their wallets (type='deposit').
+    const depositsAllTime = allTxs.filter((t: any) => t.type === "deposit").reduce((s: number, t: any) => s + Number(t.amount || 0), 0);
+    const depositsInRange = txsR.filter((t: any) => t.type === "deposit").reduce((s: number, t: any) => s + Number(t.amount || 0), 0);
+    // Current holdings across all user wallets (from profiles table — the ground truth).
+    const walletBalanceTotal = allUsers.reduce((s: number, u: any) => s + Number(u.wallet_balance || 0), 0);
 
     // ==== Rankings — all use filtered range where relevant ====
     // Most ordered task (service_name)
@@ -586,7 +602,10 @@ export const adminStats = createServerFn({ method: "POST" })
       completed: allOrders.filter((o: any) => o.status === "completed").length,
       pendingRev: revisionRequestsCount,
       revenue: ordersR.filter(notRejected).reduce((s: number, o: any) => s + Number(o.price || 0), 0),
-      deposits: txsR.filter((t: any) => t.type === "deposit").reduce((s: number, t: any) => s + Number(t.amount || 0), 0),
+      deposits: (from || to) ? depositsInRange : depositsAllTime,
+      depositsAllTime,
+      depositsInRange,
+      walletBalanceTotal,
       userCount: usersR.length,
       totalUsers: allUsers.length,
 
@@ -614,15 +633,22 @@ export const adminStats = createServerFn({ method: "POST" })
       leastOrders,
       paymentGateways,
 
-      // Growth (month over month, all-time based)
-      growth: {
-        monthly: pct(thisMonthOrders.length + thisMonthUsers + thisMonthRevenue, prevMonthOrders.length + prevMonthUsers + prevMonthRevenue),
-        customers: pct(thisMonthUsers, prevMonthUsers),
-        revenue: pct(thisMonthRevenue, prevMonthRevenue),
-        orders: pct(thisMonthOrders.length, prevMonthOrders.length),
-        services: pct(thisMonthServices, prevMonthServices),
-        returning: pct(returningThis, returningPrev),
-      },
+      // Growth (month over month). "Monthly" is the average of the component
+      // MoM changes (customers, revenue, orders) — a single composite indicator
+      // rather than the previous nonsensical sum of counts and dollars.
+      growth: (() => {
+        const c = pct(thisMonthUsers, prevMonthUsers);
+        const r = pct(thisMonthRevenue, prevMonthRevenue);
+        const o = pct(thisMonthOrders.length, prevMonthOrders.length);
+        return {
+          monthly: (c + r + o) / 3,
+          customers: c,
+          revenue: r,
+          orders: o,
+          services: pct(thisMonthServices, prevMonthServices),
+          returning: pct(returningThis, returningPrev),
+        };
+      })(),
 
       // Leaderboards (all-time)
       top10CustomersByOrders: Object.entries(
