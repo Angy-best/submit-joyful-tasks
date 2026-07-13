@@ -633,15 +633,22 @@ export const adminStats = createServerFn({ method: "POST" })
       leastOrders,
       paymentGateways,
 
-      // Growth (month over month, all-time based)
-      growth: {
-        monthly: pct(thisMonthOrders.length + thisMonthUsers + thisMonthRevenue, prevMonthOrders.length + prevMonthUsers + prevMonthRevenue),
-        customers: pct(thisMonthUsers, prevMonthUsers),
-        revenue: pct(thisMonthRevenue, prevMonthRevenue),
-        orders: pct(thisMonthOrders.length, prevMonthOrders.length),
-        services: pct(thisMonthServices, prevMonthServices),
-        returning: pct(returningThis, returningPrev),
-      },
+      // Growth (month over month). "Monthly" is the average of the component
+      // MoM changes (customers, revenue, orders) — a single composite indicator
+      // rather than the previous nonsensical sum of counts and dollars.
+      growth: (() => {
+        const c = pct(thisMonthUsers, prevMonthUsers);
+        const r = pct(thisMonthRevenue, prevMonthRevenue);
+        const o = pct(thisMonthOrders.length, prevMonthOrders.length);
+        return {
+          monthly: (c + r + o) / 3,
+          customers: c,
+          revenue: r,
+          orders: o,
+          services: pct(thisMonthServices, prevMonthServices),
+          returning: pct(returningThis, returningPrev),
+        };
+      })(),
 
       // Leaderboards (all-time)
       top10CustomersByOrders: Object.entries(
