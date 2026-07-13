@@ -59,6 +59,7 @@ function daysSince(iso: string) {
 
 function OrdersList() {
   const [tab, setTab] = useState<TabKey>("drafts");
+  const [search, setSearch] = useState("");
   const qc = useQueryClient();
   const extend = useServerFn(extendOrderDelivery);
   const cancel = useServerFn(cancelOrderRefund);
