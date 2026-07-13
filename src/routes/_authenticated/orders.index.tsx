@@ -103,7 +103,12 @@ function OrdersList() {
     });
   }, [orders, notify]);
 
-  const filtered = (orders ?? []).filter((o) => matchesTab(o.status, tab));
+  const q = search.trim().toLowerCase();
+  const filtered = (orders ?? []).filter((o) => matchesTab(o.status, tab)).filter((o) => {
+    if (!q) return true;
+    const hay = `${o.title ?? ""} ${o.brief ?? ""} ${o.service_name ?? ""} ${o.order_code ?? ""}`.toLowerCase();
+    return hay.includes(q);
+  });
 
   async function confirmAction() {
     if (!action) return;
