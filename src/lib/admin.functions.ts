@@ -602,7 +602,10 @@ export const adminStats = createServerFn({ method: "POST" })
       completed: allOrders.filter((o: any) => o.status === "completed").length,
       pendingRev: revisionRequestsCount,
       revenue: ordersR.filter(notRejected).reduce((s: number, o: any) => s + Number(o.price || 0), 0),
-      deposits: txsR.filter((t: any) => t.type === "deposit").reduce((s: number, t: any) => s + Number(t.amount || 0), 0),
+      deposits: (from || to) ? depositsInRange : depositsAllTime,
+      depositsAllTime,
+      depositsInRange,
+      walletBalanceTotal,
       userCount: usersR.length,
       totalUsers: allUsers.length,
 
