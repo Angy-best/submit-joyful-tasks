@@ -49,7 +49,7 @@ type FieldKey =
 
 const FIELD_LABEL: Record<FieldKey, string> = {
   task_title: "Task title",
-  brief_instructions: "Brief instructions",
+  brief_instructions: "Brief description",
   length: "Length",
   input_text: "Input text",
   file_upload: "File upload",

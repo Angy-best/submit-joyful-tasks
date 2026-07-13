@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatUsd } from "@/lib/pricing";
 import { extendOrderDelivery, cancelOrderRefund, notifyOverdueIfNeeded } from "@/lib/orders.functions";
-import { FileText, Download, RefreshCcw, Lock, CheckCircle2, Clock, AlertCircle, XCircle, PencilLine, Trash2 } from "lucide-react";
+import { FileText, Download, RefreshCcw, Lock, CheckCircle2, Clock, AlertCircle, XCircle, PencilLine, Trash2, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { listDrafts, deleteDraft, type Draft } from "@/lib/drafts";
@@ -58,6 +59,7 @@ function daysSince(iso: string) {
 
 function OrdersList() {
   const [tab, setTab] = useState<TabKey>("drafts");
+  const [search, setSearch] = useState("");
   const qc = useQueryClient();
   const extend = useServerFn(extendOrderDelivery);
   const cancel = useServerFn(cancelOrderRefund);
@@ -101,7 +103,12 @@ function OrdersList() {
     });
   }, [orders, notify]);
 
-  const filtered = (orders ?? []).filter((o) => matchesTab(o.status, tab));
+  const q = search.trim().toLowerCase();
+  const filtered = (orders ?? []).filter((o) => matchesTab(o.status, tab)).filter((o) => {
+    if (!q) return true;
+    const hay = `${o.title ?? ""} ${o.brief ?? ""} ${o.service_name ?? ""} ${o.order_code ?? ""}`.toLowerCase();
+    return hay.includes(q);
+  });
 
   async function confirmAction() {
     if (!action) return;
@@ -187,6 +194,16 @@ function OrdersList() {
       {tab !== "drafts" && (
 
       <div className="mt-6 space-y-4">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search orders by task title or description…"
+            className="pl-9"
+          />
+        </div>
+
         {filtered.map((o) => {
           const meta = STATUS_META[o.status] ?? STATUS_META.ordered;
           const StatusIcon = meta.icon;

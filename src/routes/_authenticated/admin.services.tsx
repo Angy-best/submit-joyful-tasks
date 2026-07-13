@@ -277,15 +277,14 @@ function EditForm({ form, setForm, categories, onSave, onCancel, onDelete }: any
 
 const ALL_FIELDS: { key: string; label: string }[] = [
   { key: "task_title", label: "Task title" },
-  { key: "brief_instructions", label: "Brief instructions" },
-  { key: "length", label: "Length" },
+  { key: "brief_instructions", label: "Brief description" },
   { key: "input_text", label: "Input text" },
-  { key: "file_upload", label: "File upload" },
-  { key: "audio_upload", label: "Audio upload" },
+  { key: "length", label: "Length" },
   { key: "image_upload", label: "Image upload" },
+  { key: "file_upload", label: "File upload" },
   { key: "document_upload", label: "Document upload" },
   { key: "video_upload", label: "Video upload" },
-  { key: "spreadsheet_upload", label: "Spreadsheet upload" },
+  { key: "audio_upload", label: "Audio upload" },
 ];
 
 function FieldsManager({ form, setForm }: any) {
