@@ -204,6 +204,7 @@ function OrdersList() {
           />
         </div>
 
+        {filtered.map((o) => {
           const meta = STATUS_META[o.status] ?? STATUS_META.ordered;
           const StatusIcon = meta.icon;
           const revisionUsed = (o.revision_count ?? 0) >= 1;
