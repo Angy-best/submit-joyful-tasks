@@ -361,6 +361,9 @@ function OrderPage() {
 
   return (
     <AppShell>
+      <Button variant="ghost" size="sm" onClick={() => navigate({ to: "/services" })} className="mb-3 -ml-2 gap-1">
+        <ArrowLeft className="h-4 w-4" /> Back to services
+      </Button>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <p className="text-xs uppercase tracking-wide text-muted-foreground">{service.category}</p>
@@ -435,7 +438,7 @@ function OrderPage() {
           <Button className="w-full" onClick={submit} disabled={busy || price <= 0}>
             {busy ? "Placing order…" : `Pay ${formatUsd(price)} & submit`}
           </Button>
-          <p className="text-center text-xs text-muted-foreground">Wallet is charged when you submit.</p>
+          
         </aside>
       </div>
       <FilePreviewDialog file={preview} onClose={() => setPreview(null)} />

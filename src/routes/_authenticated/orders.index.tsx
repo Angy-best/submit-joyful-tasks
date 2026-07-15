@@ -229,6 +229,11 @@ function OrdersList() {
                       <span className={cn("inline-flex items-center gap-1 mt-2 rounded-full px-2.5 py-0.5 text-xs font-medium", meta.className)}>
                         <StatusIcon className="h-3 w-3" /> {meta.label}
                       </span>
+                      {o.extended_at && !["completed","rejected","cancelled","archived"].includes(o.status) && (
+                        <span className="inline-flex items-center gap-1 mt-2 ml-2 rounded-full px-2.5 py-0.5 text-xs font-medium bg-red-500/15 text-red-600 dark:text-red-400">
+                          Extended
+                        </span>
+                      )}
                     </div>
                     <p className="text-sm text-muted-foreground shrink-0">
                       {new Date(o.updated_at ?? o.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
