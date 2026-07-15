@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { computePrice, countWords, formatUsd, addBusinessDays, formatLongDate, type PricingModel } from "@/lib/pricing";
 import { createOrder } from "@/lib/orders.functions";
 import { useServerFn } from "@tanstack/react-start";
-import { Clock, Wallet, X, RefreshCw, Eye } from "lucide-react";
+import { Clock, Wallet, X, RefreshCw, Eye, ArrowLeft } from "lucide-react";
 import { LANGUAGES } from "@/lib/languages";
 import { COUNTRIES } from "@/lib/countries";
 import { FilePreviewDialog, type PreviewFile } from "@/components/FilePreviewDialog";
