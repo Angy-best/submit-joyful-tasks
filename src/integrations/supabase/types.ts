@@ -160,6 +160,7 @@ export type Database = {
           created_at: string
           delivery_days: number
           expected_delivery: string
+          extended_at: string | null
           id: string
           input_text: string | null
           order_code: string
@@ -184,6 +185,7 @@ export type Database = {
           created_at?: string
           delivery_days: number
           expected_delivery: string
+          extended_at?: string | null
           id?: string
           input_text?: string | null
           order_code: string
@@ -208,6 +210,7 @@ export type Database = {
           created_at?: string
           delivery_days?: number
           expected_delivery?: string
+          extended_at?: string | null
           id?: string
           input_text?: string | null
           order_code?: string
