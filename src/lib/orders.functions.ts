@@ -273,7 +273,7 @@ export const extendOrderDelivery = createServerFn({ method: "POST" })
     if (!order) throw new Error("Order not found");
     if (["completed","rejected","cancelled"].includes(order.status as string)) throw new Error("Order is closed");
     const next = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const { error } = await supabase.from("orders").update({ expected_delivery: next }).eq("id", order.id);
+    const { error } = await supabase.from("orders").update({ expected_delivery: next, extended_at: new Date().toISOString() } as any).eq("id", order.id);
     if (error) throw new Error(error.message);
     return { ok: true, expected_delivery: next };
   });
