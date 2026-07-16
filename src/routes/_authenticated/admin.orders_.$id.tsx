@@ -150,7 +150,7 @@ function AdminOrderDetail() {
           <p className="text-sm font-mono text-muted-foreground">{o.order_code}</p>
         </div>
         <div className="flex items-center gap-2">
-          {(o.status as string) !== "rejected" && (
+          {(o.status as string) !== "rejected" && !isCompleted && (
             <Button variant="destructive" size="sm" onClick={() => setRejectConfirmOpen(true)}>
               <XCircle className="h-4 w-4 mr-1" /> Reject order
             </Button>
