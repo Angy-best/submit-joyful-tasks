@@ -89,19 +89,42 @@ function OrderDetail() {
             )}
           </Card>
 
+          {deliverables.length > 0 && (
+            <Card className="p-5">
+              <h3 className="font-display text-lg">Delivered files</h3>
+              <p className="text-sm text-muted-foreground">Files submitted by the team for this task.</p>
+              <ul className="mt-3 space-y-2">
+                {deliverables.map((f, i) => (
+                  <li key={i} className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm">{f.name}</p>
+                        <p className="text-xs text-muted-foreground">{f.mime ?? "file"}{f.size ? ` · ${(f.size / 1024).toFixed(0)} KB` : ""}</p>
+                      </div>
+                    </div>
+                    <Button size="sm" variant="outline" onClick={() => downloadDeliverable(f.path)}>
+                      <Download className="h-4 w-4 mr-1" /> Download
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
           <Card className="p-5">
-            <h3 className="font-display text-lg">Messages</h3>
+            <h3 className="font-display text-lg">Message</h3>
             <div className="mt-3 space-y-2 max-h-80 overflow-auto">
               {(messages ?? []).map(m => (
                 <div key={m.id} className={`rounded-md p-3 text-sm ${m.is_admin ? "bg-primary/5 border border-primary/20" : "bg-secondary"}`}>
-                  <p className="text-xs text-muted-foreground mb-1">{m.is_admin ? "Support" : "You"} · {new Date(m.created_at).toLocaleString()}</p>
+                  <p className="text-xs text-muted-foreground mb-1">{m.is_admin ? "Admin" : "You"} · {new Date(m.created_at).toLocaleString()}</p>
                   <p className="whitespace-pre-line">{m.body}</p>
                 </div>
               ))}
               {(!messages || messages.length === 0) && <p className="text-sm text-muted-foreground">No messages yet.</p>}
             </div>
             <div className="mt-3 flex gap-2">
-              <Input placeholder="Write a message…" value={msg} onChange={(e) => setMsg(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submitMessage()} />
+              <Input placeholder="Add a note about this task…" value={msg} onChange={(e) => setMsg(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submitMessage()} />
               <Button onClick={submitMessage}>Send</Button>
             </div>
           </Card>
