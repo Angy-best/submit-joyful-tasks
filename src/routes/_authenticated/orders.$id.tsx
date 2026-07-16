@@ -24,6 +24,7 @@ function OrderDetail() {
   const qc = useQueryClient();
   const revise = useServerFn(requestRevision);
   const send = useServerFn(sendMessage);
+  const signDeliverable = useServerFn(signOrderDeliverable);
   const [revisionOpen, setRevisionOpen] = useState(false);
   const [notes, setNotes] = useState("");
   const [msg, setMsg] = useState("");
@@ -52,9 +53,16 @@ function OrderDetail() {
     try { await send({ data: { orderId: id, body: msg.trim() } }); setMsg(""); qc.invalidateQueries({ queryKey: ["order-messages", id] }); }
     catch (e: any) { toast.error(e?.message ?? "Could not send"); }
   }
+  async function downloadDeliverable(path: string) {
+    try {
+      const { url } = await signDeliverable({ data: { orderId: id, path } });
+      const a = document.createElement("a"); a.href = url; a.click();
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
 
   if (!order) return <AppShell><p>Loading…</p></AppShell>;
   const model = order.pricing_model as PricingModel;
+  const deliverables: any[] = Array.isArray((order as any).completed_files) ? (order as any).completed_files : [];
 
   return (
     <AppShell>
