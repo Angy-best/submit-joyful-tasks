@@ -102,12 +102,13 @@ function AdminOrderDetail() {
 
   async function submitMsg(e: React.FormEvent) {
     e.preventDefault();
-    if (!body.trim()) { toast.error("Message body is required"); return; }
+    if (!body.trim() && adminFiles.length === 0) { toast.error("Add a message or attach a file"); return; }
     setSending(true);
     try {
-      await send({ data: { orderId: id, subject: subject || undefined, body, category: category || undefined, color: color || undefined, files: adminFiles } });
-      toast.success("Message sent to user");
+      await send({ data: { orderId: id, subject: subject || undefined, body: body || "(submitted)", category: category || undefined, color: color || undefined, files: adminFiles } });
+      toast.success(adminFiles.length > 0 ? "Task submitted" : "Message sent");
       setSubject(""); setBody(""); setCategory(""); setAdminFiles([]);
+      qc.invalidateQueries({ queryKey: ["admin-order", id] });
     } catch (err: any) { toast.error(err?.message ?? "Failed"); }
     finally { setSending(false); }
   }
@@ -119,7 +120,9 @@ function AdminOrderDetail() {
   const o = data.order;
   const p = data.profile;
   const attachments: any[] = Array.isArray(o.attachments) ? o.attachments : [];
+  const completedFiles: any[] = Array.isArray((o as any).completed_files) ? (o as any).completed_files : [];
   const model = o.pricing_model as PricingModel;
+  const isCompleted = (o.status as string) === "completed";
 
   async function submitReject() {
     if (!rejectReason.trim()) { toast.error("Please enter a reason"); return; }
@@ -147,7 +150,7 @@ function AdminOrderDetail() {
           <p className="text-sm font-mono text-muted-foreground">{o.order_code}</p>
         </div>
         <div className="flex items-center gap-2">
-          {(o.status as string) !== "rejected" && (
+          {(o.status as string) !== "rejected" && !isCompleted && (
             <Button variant="destructive" size="sm" onClick={() => setRejectConfirmOpen(true)}>
               <XCircle className="h-4 w-4 mr-1" /> Reject order
             </Button>
@@ -230,30 +233,52 @@ function AdminOrderDetail() {
             </ul>
           </Card>
 
+          {isCompleted ? (
+            <Card className="p-5">
+              <h3 className="font-display text-lg">Submitted deliverables</h3>
+              <p className="text-sm text-muted-foreground">This task has been submitted and marked completed.</p>
+              {completedFiles.length === 0 ? (
+                <p className="mt-3 text-sm text-muted-foreground">No files were attached to the submission.</p>
+              ) : (
+                <ul className="mt-3 space-y-2">
+                  {completedFiles.map((f, i) => (
+                    <li key={i} className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm">{f.name}</p>
+                          <p className="text-xs text-muted-foreground">{f.mime ?? "file"}{f.size ? ` · ${(f.size / 1024).toFixed(0)} KB` : ""}</p>
+                        </div>
+                      </div>
+                      <Button size="sm" variant="outline" onClick={() => download(f.path)}>
+                        <Download className="h-4 w-4 mr-1" /> Download
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {Array.isArray(data.messages) && data.messages.filter((m: any) => m.is_admin).length > 0 && (
+                <div className="mt-4">
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground">Message sent with submission</p>
+                  <ul className="mt-2 space-y-2">
+                    {data.messages.filter((m: any) => m.is_admin).map((m: any) => (
+                      <li key={m.id} className="rounded-md border border-border p-3 text-sm whitespace-pre-line">
+                        <p className="text-xs text-muted-foreground mb-1">{new Date(m.created_at).toLocaleString()}</p>
+                        {m.body}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </Card>
+          ) : (
           <Card className="p-5">
-            <h3 className="font-display text-lg">Send message to customer</h3>
-            <p className="text-sm text-muted-foreground">Goes into their Messages inbox. Attach files if needed.</p>
+            <h3 className="font-display text-lg">Submit Task</h3>
+            <p className="text-sm text-muted-foreground">Attach the deliverable files and add a note. This stays within the task.</p>
             <form onSubmit={submitMsg} className="mt-4 space-y-3">
-              <div className="grid gap-3 md:grid-cols-2">
-                <div>
-                  <Label>Category (label)</Label>
-                  <Input value={category} onChange={(e) => setCategory(e.target.value)} placeholder="e.g. Update" />
-                </div>
-                <div>
-                  <Label>Category color</Label>
-                  <div className="flex items-center gap-2">
-                    <input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-9 w-14 rounded border border-border bg-transparent" />
-                    <Input value={color} onChange={(e) => setColor(e.target.value)} className="flex-1" />
-                  </div>
-                </div>
-              </div>
-              <div>
-                <Label>Subject</Label>
-                <Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="(optional)" />
-              </div>
               <div>
                 <Label>Message</Label>
-                <Textarea rows={5} value={body} onChange={(e) => setBody(e.target.value)} />
+                <Textarea rows={5} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Notes for the customer (optional if files are attached)…" />
               </div>
 
               <div>
@@ -287,10 +312,11 @@ function AdminOrderDetail() {
               </div>
 
               <div className="flex justify-end">
-                <Button type="submit" disabled={sending}>{sending ? "Sending…" : "Send message"}</Button>
+                <Button type="submit" disabled={sending}>{sending ? "Submitting…" : "Submit Task"}</Button>
               </div>
             </form>
           </Card>
+          )}
         </div>
 
         <aside className="space-y-3">
