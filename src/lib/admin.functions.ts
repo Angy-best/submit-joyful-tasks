@@ -359,33 +359,50 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
-    const { data: order } = await context.supabase.from("orders").select("id, user_id, order_code, service_name, status").eq("id", data.orderId).maybeSingle();
+    const { data: order } = await context.supabase.from("orders").select("id, user_id, order_code, service_name, status, completed_files").eq("id", data.orderId).maybeSingle();
     if (!order) throw new Error("Order not found");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // If recipient user is deactivated/deleted, do not deliver messages.
+    // If recipient user is deactivated/deleted, do not deliver.
     const { data: recipient } = await supabaseAdmin.from("profiles").select("status").eq("id", order.user_id).maybeSingle();
     const rStatus = (recipient as any)?.status ?? "active";
     if (rStatus === "deactivated" || rStatus === "deleted") {
-      throw new Error(`Cannot send message: user is ${rStatus}`);
+      throw new Error(`Cannot submit: user is ${rStatus}`);
     }
+    // Task message stays within the order thread (not the support inbox)
     await supabaseAdmin.from("messages").insert({ order_id: order.id, sender_id: context.userId, is_admin: true, body: data.body });
-    const { error } = await supabaseAdmin.from("user_messages").insert({
-      user_id: order.user_id,
-      sender_id: context.userId,
-      subject: data.subject || `Update on order ${order.order_code}`,
-      body: data.body,
-      category: data.category ?? null,
-      color: data.color ?? null,
-      admin_files: data.files ?? [],
-      cta_label: "View order",
-      cta_href: `/orders/${order.id}`,
-    });
-    if (error) throw new Error(error.message);
-    // If admin attached deliverable files, auto-mark order as completed
-    if ((data.files?.length ?? 0) > 0 && (order.status as string) !== "completed" && (order.status as string) !== "rejected") {
-      await supabaseAdmin.from("orders").update({ status: "completed" as any }).eq("id", order.id);
+    // If admin attached deliverable files, save them on the order and mark completed
+    if ((data.files?.length ?? 0) > 0) {
+      const existing = Array.isArray((order as any).completed_files) ? (order as any).completed_files : [];
+      const merged = [...existing, ...(data.files ?? [])];
+      const patch: any = { completed_files: merged };
+      if ((order.status as string) !== "completed" && (order.status as string) !== "rejected") {
+        patch.status = "completed";
+      }
+      const { error } = await supabaseAdmin.from("orders").update(patch).eq("id", order.id);
+      if (error) throw new Error(error.message);
     }
     return { ok: true };
+  });
+
+export const signOrderDeliverable = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ orderId: z.string().uuid(), path: z.string().min(1) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { data: order } = await context.supabase.from("orders").select("id, user_id, completed_files").eq("id", data.orderId).maybeSingle();
+    if (!order) throw new Error("Order not found");
+    const isOwner = order.user_id === context.userId;
+    let isAdmin = false;
+    if (!isOwner) {
+      const { data: role } = await context.supabase.from("user_roles").select("role").eq("user_id", context.userId).eq("role", "admin").maybeSingle();
+      isAdmin = !!role;
+    }
+    if (!isOwner && !isAdmin) throw new Error("Not allowed");
+    const files: any[] = Array.isArray((order as any).completed_files) ? (order as any).completed_files : [];
+    if (!files.some((f) => f.path === data.path)) throw new Error("Not allowed");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: signed, error } = await supabaseAdmin.storage.from("order-uploads").createSignedUrl(data.path, 300, { download: true });
+    if (error || !signed) throw new Error(error?.message ?? "Failed");
+    return { url: signed.signedUrl };
   });
 
 
