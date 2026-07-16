@@ -102,12 +102,13 @@ function AdminOrderDetail() {
 
   async function submitMsg(e: React.FormEvent) {
     e.preventDefault();
-    if (!body.trim()) { toast.error("Message body is required"); return; }
+    if (!body.trim() && adminFiles.length === 0) { toast.error("Add a message or attach a file"); return; }
     setSending(true);
     try {
-      await send({ data: { orderId: id, subject: subject || undefined, body, category: category || undefined, color: color || undefined, files: adminFiles } });
-      toast.success("Message sent to user");
+      await send({ data: { orderId: id, subject: subject || undefined, body: body || "(submitted)", category: category || undefined, color: color || undefined, files: adminFiles } });
+      toast.success(adminFiles.length > 0 ? "Task submitted" : "Message sent");
       setSubject(""); setBody(""); setCategory(""); setAdminFiles([]);
+      qc.invalidateQueries({ queryKey: ["admin-order", id] });
     } catch (err: any) { toast.error(err?.message ?? "Failed"); }
     finally { setSending(false); }
   }
@@ -119,7 +120,9 @@ function AdminOrderDetail() {
   const o = data.order;
   const p = data.profile;
   const attachments: any[] = Array.isArray(o.attachments) ? o.attachments : [];
+  const completedFiles: any[] = Array.isArray((o as any).completed_files) ? (o as any).completed_files : [];
   const model = o.pricing_model as PricingModel;
+  const isCompleted = (o.status as string) === "completed";
 
   async function submitReject() {
     if (!rejectReason.trim()) { toast.error("Please enter a reason"); return; }
