@@ -331,7 +331,9 @@ export const adminOrderDetail = createServerFn({ method: "POST" })
     if (!order) throw new Error("Not found");
     const { data: profile } = await context.supabase
       .from("profiles").select("id, user_code, first_name, last_name, email, country, phone").eq("id", order.user_id).maybeSingle();
-    return { order, profile, role: "admin" as const };
+    const { data: messages } = await context.supabase
+      .from("messages").select("id, body, is_admin, created_at, sender_id").eq("order_id", order.id).order("created_at", { ascending: true });
+    return { order, profile, messages: messages ?? [], role: "admin" as const };
   });
 
 export const adminSignedUrl = createServerFn({ method: "POST" })
