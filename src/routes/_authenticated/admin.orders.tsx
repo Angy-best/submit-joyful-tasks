@@ -184,7 +184,7 @@ export function StatusTag({ status }: { status: string }) {
     completed: { label: "Completed", cls: "bg-green-500/15 text-green-600 dark:text-green-400" },
     revision_requested: { label: "Revision Requested", cls: "bg-orange-500/15 text-orange-600 dark:text-orange-400" },
     cancelled: { label: "Cancelled", cls: "bg-red-500/15 text-red-600 dark:text-red-400" },
-    rejected: { label: "Rejected", cls: "bg-amber-900/20 text-amber-800 dark:text-amber-500" },
+    rejected: { label: "Rejected", cls: "bg-red-500/15 text-red-600 dark:text-red-400" },
   };
   const m = map[status] ?? { label: status, cls: "bg-secondary" };
   return <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-medium ${m.cls}`}>{m.label}</span>;
