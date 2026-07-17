@@ -235,7 +235,13 @@ function AdminOrderDetail() {
             </ul>
           </Card>
 
-          {isCompleted ? (
+          {isRejected ? (
+            <Card className="p-5 pointer-events-none select-none opacity-90">
+              <div className="inline-block rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-medium text-red-600 dark:text-red-400">Rejected</div>
+              <h3 className="mt-2 font-display text-lg">Order rejected</h3>
+              <p className="text-sm text-muted-foreground">This order was rejected and the customer refunded. It is now read-only — no further actions can be taken.</p>
+            </Card>
+          ) : isCompleted ? (
             <Card className="p-5">
               <h3 className="font-display text-lg">Submitted deliverables</h3>
               <p className="text-sm text-muted-foreground">This task has been submitted and marked completed.</p>
