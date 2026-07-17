@@ -124,7 +124,7 @@ function AdminOrderDetail() {
   const model = o.pricing_model as PricingModel;
   const isCompleted = (o.status as string) === "completed";
   const isRejected = (o.status as string) === "rejected";
-  const isFrozen = isCompleted || isRejected;
+  void isCompleted; void isRejected;
 
   async function submitReject() {
     if (!rejectReason.trim()) { toast.error("Please enter a reason"); return; }
