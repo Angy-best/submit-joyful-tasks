@@ -123,13 +123,15 @@ function AdminOrderDetail() {
   const completedFiles: any[] = Array.isArray((o as any).completed_files) ? (o as any).completed_files : [];
   const model = o.pricing_model as PricingModel;
   const isCompleted = (o.status as string) === "completed";
+  const isRejected = (o.status as string) === "rejected";
+  const isFrozen = isCompleted || isRejected;
 
   async function submitReject() {
     if (!rejectReason.trim()) { toast.error("Please enter a reason"); return; }
     setRejecting(true);
     try {
       await reject({ data: { orderId: id, reason: rejectReason.trim() } });
-      toast.success("Order rejected & refunded");
+      toast.success("Order rejected successfully");
       setRejectOpen(false); setRejectReason("");
       qc.invalidateQueries({ queryKey: ["admin-order", id] });
       qc.invalidateQueries({ queryKey: ["admin-orders"] });
