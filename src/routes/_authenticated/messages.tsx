@@ -151,12 +151,12 @@ function MessagesPage() {
       <h2 className="font-display text-xl mt-8 mb-3">Order conversations</h2>
       <Card className="divide-y divide-border">
         {(orders ?? []).map((o: any) => (
-          <Link key={o.id} to="/orders/$id" params={{ id: o.id }} className="flex items-center justify-between p-4 hover:bg-secondary/50">
-            <div>
-              <p className="font-medium">{o.service_name}</p>
-              <p className="text-xs text-muted-foreground font-mono">{o.order_code}</p>
-            </div>
-            <span className="text-xs text-muted-foreground">{o.messages?.[0]?.count ?? 0} messages</span>
+          <Link key={o.id} to="/orders/$id" params={{ id: o.id }} className="flex items-center justify-between gap-3 p-4 hover:bg-secondary/50">
+            <p className="min-w-0 truncate text-sm">
+              <span className="font-medium">{o.service_name}</span>
+              <span className="text-muted-foreground font-mono"> · {o.order_code}</span>
+            </p>
+            <span className="shrink-0 text-xs text-muted-foreground">{o.messages?.[0]?.count ?? 0} messages</span>
           </Link>
         ))}
         {(!orders || orders.length === 0) && <div className="p-10 text-center text-sm text-muted-foreground">No orders yet.</div>}
