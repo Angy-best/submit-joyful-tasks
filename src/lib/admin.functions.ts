@@ -280,7 +280,7 @@ export const adminRejectOrder = createServerFn({ method: "POST" })
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: order, error: oErr } = await supabaseAdmin
-      .from("orders").select("id, user_id, price, status, order_code, service_name").eq("id", data.orderId).maybeSingle();
+      .from("orders").select("id, user_id, price, status, order_code, service_name, service_id").eq("id", data.orderId).maybeSingle();
     if (oErr || !order) throw new Error(oErr?.message ?? "Order not found");
     if ((order.status as string) === "rejected") throw new Error("Order already rejected");
 
@@ -308,15 +308,22 @@ export const adminRejectOrder = createServerFn({ method: "POST" })
       .from("orders").update({ status: "rejected" as any }).eq("id", order.id);
     if (sErr) throw new Error(sErr.message);
 
+    let serviceSlug: string | null = null;
+    if (order.service_id) {
+      const { data: svc } = await supabaseAdmin
+        .from("services").select("slug").eq("id", order.service_id).maybeSingle();
+      serviceSlug = (svc?.slug as string) ?? null;
+    }
+
     await supabaseAdmin.from("user_messages").insert({
       user_id: order.user_id,
       sender_id: context.userId,
       subject: `Rejected Order · ${order.order_code}`,
       body: `Your order "${order.service_name}" was rejected.\n\nReason: ${data.reason}\n\nYou have been refunded $${price.toFixed(2)} to your wallet.`,
       category: "Rejected Order",
-      color: "#f97316",
-      cta_label: "View wallet",
-      cta_href: "/wallet",
+      color: "#ef4444",
+      cta_label: serviceSlug ? "Reorder this task" : "View wallet",
+      cta_href: serviceSlug ? `/order/${serviceSlug}` : "/wallet",
     });
 
     return { ok: true };
