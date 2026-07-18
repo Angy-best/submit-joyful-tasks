@@ -238,6 +238,69 @@ function AdminOrderDetail() {
             </ul>
           </Card>
 
+          {/* Revision requests — newest first, on top */}
+          {(revisions ?? []).length > 0 && (
+            <>
+              {[...(revisions ?? [])].reverse().map((r: any, idx: number) => {
+                const total = (revisions ?? []).length;
+                const number = total - idx;
+                const userFiles: any[] = Array.isArray(r.attachments) ? r.attachments : [];
+                const adminFilesArr: any[] = Array.isArray(r.admin_files) ? r.admin_files : [];
+                const pending = !r.admin_replied_at;
+                return (
+                  <Card key={r.id} className={`p-5 ${pending ? "border-orange-500/40" : ""}`}>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="inline-block rounded-full bg-orange-500/15 px-2 py-0.5 text-[10px] font-medium text-orange-600 dark:text-orange-400">Revision Requested #{number}</span>
+                        <p className="text-xs text-muted-foreground mt-1">{new Date(r.created_at).toLocaleString()}</p>
+                      </div>
+                      {r.admin_replied_at && (
+                        <span className="inline-block rounded-full bg-green-500/15 px-2 py-0.5 text-[10px] font-medium text-green-600 dark:text-green-400">Delivered</span>
+                      )}
+                    </div>
+                    <p className="mt-3 text-xs uppercase tracking-wide text-muted-foreground">Customer request</p>
+                    <p className="mt-1 whitespace-pre-line text-sm">{r.notes}</p>
+                    {userFiles.length > 0 && (
+                      <ul className="mt-2 space-y-1">
+                        {userFiles.map((f, i) => (
+                          <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
+                            <span className="truncate flex items-center gap-2"><FileIcon className="h-3 w-3" />{f.name}</span>
+                            <Button size="sm" variant="outline" onClick={() => download(f.path)}><Download className="h-3 w-3 mr-1" />Download</Button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {r.admin_replied_at ? (
+                      <>
+                        <p className="mt-4 text-xs uppercase tracking-wide text-muted-foreground">Your submission</p>
+                        {r.admin_message && <p className="mt-1 whitespace-pre-line text-sm">{r.admin_message}</p>}
+                        {adminFilesArr.length > 0 && (
+                          <ul className="mt-2 space-y-1">
+                            {adminFilesArr.map((f, i) => (
+                              <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
+                                <span className="truncate flex items-center gap-2"><FileIcon className="h-3 w-3" />{f.name}</span>
+                                <Button size="sm" variant="outline" onClick={() => download(f.path)}><Download className="h-3 w-3 mr-1" />Download</Button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        <p className="mt-2 text-xs text-muted-foreground">Delivered {new Date(r.admin_replied_at).toLocaleString()}</p>
+                      </>
+                    ) : (
+                      <RevisionSubmitForm
+                        orderId={id}
+                        revisionId={r.id}
+                        onSubmitted={() => { qc.invalidateQueries({ queryKey: ["admin-order", id] }); qc.invalidateQueries({ queryKey: ["admin-order-revisions", id] }); qc.invalidateQueries({ queryKey: ["admin-orders"] }); }}
+                        submitRev={submitRev}
+                      />
+                    )}
+                  </Card>
+                );
+              })}
+            </>
+          )}
+
+
           {isRejected ? (
             <Card className="p-5 pointer-events-none select-none opacity-90">
               <div className="inline-block rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-medium text-red-600 dark:text-red-400">Rejected</div>
