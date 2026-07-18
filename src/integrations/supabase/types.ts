@@ -391,6 +391,10 @@ export type Database = {
       }
       revisions: {
         Row: {
+          admin_files: Json
+          admin_message: string | null
+          admin_replied_at: string | null
+          attachments: Json
           created_at: string
           id: string
           notes: string
@@ -399,6 +403,10 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          admin_files?: Json
+          admin_message?: string | null
+          admin_replied_at?: string | null
+          attachments?: Json
           created_at?: string
           id?: string
           notes: string
@@ -407,6 +415,10 @@ export type Database = {
           user_id: string
         }
         Update: {
+          admin_files?: Json
+          admin_message?: string | null
+          admin_replied_at?: string | null
+          attachments?: Json
           created_at?: string
           id?: string
           notes?: string
@@ -418,7 +430,7 @@ export type Database = {
           {
             foreignKeyName: "revisions_order_id_fkey"
             columns: ["order_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "orders"
             referencedColumns: ["id"]
           },

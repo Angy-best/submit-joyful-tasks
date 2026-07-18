@@ -1,33 +1,37 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
 import { formatUsd, formatLongDate, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 import { useServerFn } from "@tanstack/react-start";
-import { requestRevision, sendMessage } from "@/lib/orders.functions";
-import { signOrderDeliverable } from "@/lib/admin.functions";
-import { ArrowLeft, RefreshCcw, Download, File as FileIcon } from "lucide-react";
+import { requestRevision } from "@/lib/orders.functions";
+import { signOrderDeliverable, listOrderRevisions } from "@/lib/admin.functions";
+import { ArrowLeft, RefreshCcw, Download, File as FileIcon, Paperclip, Trash2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/orders/$id")({
   head: () => ({ meta: [{ title: "Order · Submit Tasks" }] }),
   component: OrderDetail,
 });
 
+type Attach = { name: string; path: string; size?: number; mime?: string };
+
 function OrderDetail() {
   const { id } = Route.useParams();
   const qc = useQueryClient();
   const revise = useServerFn(requestRevision);
-  const send = useServerFn(sendMessage);
   const signDeliverable = useServerFn(signOrderDeliverable);
+  const listRevisions = useServerFn(listOrderRevisions);
   const [revisionOpen, setRevisionOpen] = useState(false);
   const [notes, setNotes] = useState("");
-  const [msg, setMsg] = useState("");
+  const [revFiles, setRevFiles] = useState<Attach[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const { data: order } = useQuery({
     queryKey: ["order", id],
@@ -36,24 +40,45 @@ function OrderDetail() {
       return data;
     },
   });
-  const { data: messages } = useQuery({
-    queryKey: ["order-messages", id],
-    queryFn: async () => {
-      const { data } = await supabase.from("messages").select("*").eq("order_id", id).order("created_at");
-      return data ?? [];
-    },
+  const { data: revisions } = useQuery({
+    queryKey: ["order-revisions", id],
+    queryFn: () => listRevisions({ data: { orderId: id } }),
   });
 
+  async function uploadTo(file: File): Promise<Attach | null> {
+    const { data: auth } = await supabase.auth.getUser();
+    const uid = auth.user?.id ?? "user";
+    const path = `${uid}/revisions/${id}/${Date.now()}-${file.name}`;
+    const { error } = await supabase.storage.from("order-uploads").upload(path, file, { upsert: false, contentType: file.type });
+    if (error) { toast.error(error.message); return null; }
+    return { name: file.name, path, size: file.size, mime: file.type };
+  }
+  async function pickAdd(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    setUploading(true);
+    try {
+      const uploaded = await Promise.all(Array.from(files).map(uploadTo));
+      setRevFiles((prev) => [...prev, ...uploaded.filter(Boolean) as Attach[]]);
+    } finally { setUploading(false); if (fileRef.current) fileRef.current.value = ""; }
+  }
+  async function removeAttach(idx: number) {
+    const f = revFiles[idx];
+    if (f?.path) await supabase.storage.from("order-uploads").remove([f.path]).catch(() => {});
+    setRevFiles((prev) => prev.filter((_, i) => i !== idx));
+  }
+
   async function submitRevision() {
-    try { await revise({ data: { orderId: id, notes } }); toast.success("Revision requested"); setRevisionOpen(false); setNotes(""); qc.invalidateQueries(); }
-    catch (e: any) { toast.error(e?.message ?? "Could not request revision"); }
+    if (notes.trim().length < 10) { toast.error("Please describe what needs to change (min 10 chars)"); return; }
+    setSubmitting(true);
+    try {
+      await revise({ data: { orderId: id, notes: notes.trim(), attachments: revFiles } });
+      toast.success("Revision requested");
+      setRevisionOpen(false); setNotes(""); setRevFiles([]);
+      qc.invalidateQueries();
+    } catch (e: any) { toast.error(e?.message ?? "Could not request revision"); }
+    finally { setSubmitting(false); }
   }
-  async function submitMessage() {
-    if (!msg.trim()) return;
-    try { await send({ data: { orderId: id, body: msg.trim() } }); setMsg(""); qc.invalidateQueries({ queryKey: ["order-messages", id] }); }
-    catch (e: any) { toast.error(e?.message ?? "Could not send"); }
-  }
-  async function downloadDeliverable(path: string) {
+  async function downloadFile(path: string) {
     try {
       const { url } = await signDeliverable({ data: { orderId: id, path } });
       const a = document.createElement("a"); a.href = url; a.click();
@@ -63,6 +88,12 @@ function OrderDetail() {
   if (!order) return <AppShell><p>Loading…</p></AppShell>;
   const model = order.pricing_model as PricingModel;
   const deliverables: any[] = Array.isArray((order as any).completed_files) ? (order as any).completed_files : [];
+  const revs = revisions ?? [];
+  const used = order.revision_count ?? 0;
+  const MAX = 3, FREE = 1;
+  const canRequest = order.status === "completed" && used < MAX;
+  const nextIsFree = used < FREE;
+  const fee = nextIsFree ? 0 : 5;
 
   return (
     <AppShell>
@@ -78,6 +109,55 @@ function OrderDetail() {
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-4">
+          {/* Revision history — newest at top */}
+          {[...revs].reverse().map((r: any, idx) => {
+            const number = revs.length - idx;
+            const userFiles: any[] = Array.isArray(r.attachments) ? r.attachments : [];
+            const adminFiles: any[] = Array.isArray(r.admin_files) ? r.admin_files : [];
+            return (
+              <Card key={r.id} className="p-5 border-orange-500/30">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="inline-block rounded-full bg-orange-500/15 px-2 py-0.5 text-[10px] font-medium text-orange-600 dark:text-orange-400">Revision #{number}</span>
+                    <p className="text-xs text-muted-foreground mt-1">Requested {new Date(r.created_at).toLocaleString()}</p>
+                  </div>
+                  {r.admin_replied_at && (
+                    <span className="inline-block rounded-full bg-green-500/15 px-2 py-0.5 text-[10px] font-medium text-green-600 dark:text-green-400">Delivered</span>
+                  )}
+                </div>
+                <p className="mt-3 text-xs uppercase tracking-wide text-muted-foreground">Your request</p>
+                <p className="mt-1 whitespace-pre-line text-sm">{r.notes}</p>
+                {userFiles.length > 0 && (
+                  <ul className="mt-2 space-y-1">
+                    {userFiles.map((f, i) => (
+                      <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
+                        <span className="truncate flex items-center gap-2"><FileIcon className="h-3 w-3" />{f.name}</span>
+                        <Button size="sm" variant="outline" onClick={() => downloadFile(f.path)}><Download className="h-3 w-3 mr-1" />Download</Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {r.admin_replied_at && (
+                  <>
+                    <p className="mt-4 text-xs uppercase tracking-wide text-muted-foreground">Revised delivery</p>
+                    {r.admin_message && <p className="mt-1 whitespace-pre-line text-sm">{r.admin_message}</p>}
+                    {adminFiles.length > 0 && (
+                      <ul className="mt-2 space-y-1">
+                        {adminFiles.map((f: any, i: number) => (
+                          <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
+                            <span className="truncate flex items-center gap-2"><FileIcon className="h-3 w-3" />{f.name}</span>
+                            <Button size="sm" variant="outline" onClick={() => downloadFile(f.path)}><Download className="h-3 w-3 mr-1" />Download</Button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <p className="mt-2 text-xs text-muted-foreground">Delivered {new Date(r.admin_replied_at).toLocaleString()}</p>
+                  </>
+                )}
+              </Card>
+            );
+          })}
+
           <Card className="p-5">
             <h2 className="font-display text-xl">{order.title}</h2>
             {order.brief && <p className="mt-2 whitespace-pre-line text-sm text-muted-foreground">{order.brief}</p>}
@@ -103,7 +183,7 @@ function OrderDetail() {
                         <p className="text-xs text-muted-foreground">{f.mime ?? "file"}{f.size ? ` · ${(f.size / 1024).toFixed(0)} KB` : ""}</p>
                       </div>
                     </div>
-                    <Button size="sm" variant="outline" onClick={() => downloadDeliverable(f.path)}>
+                    <Button size="sm" variant="outline" onClick={() => downloadFile(f.path)}>
                       <Download className="h-4 w-4 mr-1" /> Download
                     </Button>
                   </li>
@@ -112,58 +192,61 @@ function OrderDetail() {
             </Card>
           )}
 
-          <Card className="p-5">
-            <h3 className="font-display text-lg">Message</h3>
-            <div className="mt-3 space-y-2 max-h-80 overflow-auto">
-              {(messages ?? []).map(m => (
-                <div key={m.id} className={`rounded-md p-3 text-sm ${m.is_admin ? "bg-primary/5 border border-primary/20" : "bg-secondary"}`}>
-                  <p className="text-xs text-muted-foreground mb-1">{m.is_admin ? "Admin" : "You"} · {new Date(m.created_at).toLocaleString()}</p>
-                  <p className="whitespace-pre-line">{m.body}</p>
-                </div>
-              ))}
-              {(!messages || messages.length === 0) && <p className="text-sm text-muted-foreground">No messages yet.</p>}
-            </div>
-            <div className="mt-3 flex gap-2">
-              <Input placeholder="Add a note about this task…" value={msg} onChange={(e) => setMsg(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submitMessage()} />
-              <Button onClick={submitMessage}>Send</Button>
-            </div>
-          </Card>
+          {order.status === "revision_requested" && (
+            <Card className="p-5">
+              <h3 className="font-display text-lg">Revision in progress</h3>
+              <p className="text-sm text-muted-foreground">Your revision request has been received. You'll be notified when it's delivered.</p>
+            </Card>
+          )}
 
-          {(() => {
-            const used = order.revision_count ?? 0;
-            const MAX = 3;
-            const FREE = 1;
-            const nextIsFree = used < FREE;
-            const canRequest = order.status === "completed" && used < MAX;
-            if (!canRequest && used >= MAX) {
-              return <p className="text-sm text-muted-foreground">You have used all {MAX} allowed revisions on this order.</p>;
-            }
-            if (!canRequest) return null;
-            const fee = nextIsFree ? 0 : 5;
-            return (
-              <Card className="p-5">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="font-display text-lg">Request Revision</h3>
-                    <p className="text-sm text-muted-foreground">
-                      {nextIsFree
-                        ? `First revision is free · ${MAX - used - 1} paid revisions after this ($5 each)`
-                        : `Revision fee $5 · ${MAX - used - 1} paid revision${MAX - used - 1 === 1 ? "" : "s"} left after this`}
-                    </p>
-                  </div>
-                  <Button variant="outline" onClick={() => setRevisionOpen(!revisionOpen)}><RefreshCcw className="mr-1 h-4 w-4" /> Request</Button>
+          {canRequest && (
+            <Card className="p-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-display text-lg">Request Revision</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {nextIsFree
+                      ? `First revision is free · ${MAX - used - 1} paid revisions after this ($5 each)`
+                      : `Revision fee $5 · ${MAX - used - 1} paid revision${MAX - used - 1 === 1 ? "" : "s"} left after this`}
+                  </p>
                 </div>
-                {revisionOpen && (
-                  <div className="mt-4">
+                <Button variant="outline" onClick={() => setRevisionOpen(!revisionOpen)}><RefreshCcw className="mr-1 h-4 w-4" /> Request</Button>
+              </div>
+              {revisionOpen && (
+                <div className="mt-4 space-y-3">
+                  <div>
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground mb-1">What needs to change (required)</p>
                     <Textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Describe what needs to change (min 10 chars)…" />
-                    <Button className="mt-2" onClick={submitRevision} disabled={notes.trim().length < 10}>
-                      {fee > 0 ? `Pay $${fee} & submit revision` : "Submit free revision"}
-                    </Button>
                   </div>
-                )}
-              </Card>
-            );
-          })()}
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs uppercase tracking-wide text-muted-foreground">Attach files (optional)</p>
+                      <input ref={fileRef} type="file" multiple hidden onChange={(e) => pickAdd(e.target.files)} />
+                      <Button type="button" size="sm" variant="outline" onClick={() => fileRef.current?.click()} disabled={uploading}>
+                        <Paperclip className="h-4 w-4 mr-1" /> {uploading ? "Uploading…" : "Add file"}
+                      </Button>
+                    </div>
+                    {revFiles.length > 0 && (
+                      <ul className="mt-2 space-y-1">
+                        {revFiles.map((f, i) => (
+                          <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
+                            <span className="truncate">{f.name}</span>
+                            <Button type="button" size="sm" variant="ghost" onClick={() => removeAttach(i)}><Trash2 className="h-4 w-4" /></Button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  <Button onClick={submitRevision} disabled={submitting || notes.trim().length < 10}>
+                    {submitting ? "Submitting…" : (fee > 0 ? `Pay $${fee} & submit revision` : "Submit free revision")}
+                  </Button>
+                </div>
+              )}
+            </Card>
+          )}
+          {order.status === "completed" && used >= MAX && (
+            <p className="text-sm text-muted-foreground">You have used all {MAX} allowed revisions on this order.</p>
+          )}
         </div>
 
         <aside className="space-y-3">
@@ -174,7 +257,7 @@ function OrderDetail() {
             <Row k="Delivery" v={`${order.delivery_days} days`} />
             <Row k="Expected" v={formatLongDate(new Date(order.expected_delivery))} />
             <Row k="Placed" v={new Date(order.created_at).toLocaleString()} />
-            <Row k="Revisions used" v={`${order.revision_count ?? 0} / 3`} />
+            <Row k="Revisions used" v={`${used} / ${MAX}`} />
           </Card>
         </aside>
       </div>

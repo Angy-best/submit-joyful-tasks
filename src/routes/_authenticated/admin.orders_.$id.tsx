@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { adminOrderDetail, adminSignedUrl, adminSendOrderMessage, adminRejectOrder } from "@/lib/admin.functions";
+import { adminOrderDetail, adminSignedUrl, adminSendOrderMessage, adminRejectOrder, listOrderRevisions, adminSubmitRevision } from "@/lib/admin.functions";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,6 +44,9 @@ function AdminOrderDetail() {
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(t); }, []);
 
   const { data } = useQuery({ queryKey: ["admin-order", id], queryFn: () => detail({ data: { orderId: id } }) });
+  const listRevs = useServerFn(listOrderRevisions);
+  const submitRev = useServerFn(adminSubmitRevision);
+  const { data: revisions } = useQuery({ queryKey: ["admin-order-revisions", id], queryFn: () => listRevs({ data: { orderId: id } }) });
 
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
@@ -235,6 +238,69 @@ function AdminOrderDetail() {
             </ul>
           </Card>
 
+          {/* Revision requests — newest first, on top */}
+          {(revisions ?? []).length > 0 && (
+            <>
+              {[...(revisions ?? [])].reverse().map((r: any, idx: number) => {
+                const total = (revisions ?? []).length;
+                const number = total - idx;
+                const userFiles: any[] = Array.isArray(r.attachments) ? r.attachments : [];
+                const adminFilesArr: any[] = Array.isArray(r.admin_files) ? r.admin_files : [];
+                const pending = !r.admin_replied_at;
+                return (
+                  <Card key={r.id} className={`p-5 ${pending ? "border-orange-500/40" : ""}`}>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="inline-block rounded-full bg-orange-500/15 px-2 py-0.5 text-[10px] font-medium text-orange-600 dark:text-orange-400">Revision Requested #{number}</span>
+                        <p className="text-xs text-muted-foreground mt-1">{new Date(r.created_at).toLocaleString()}</p>
+                      </div>
+                      {r.admin_replied_at && (
+                        <span className="inline-block rounded-full bg-green-500/15 px-2 py-0.5 text-[10px] font-medium text-green-600 dark:text-green-400">Delivered</span>
+                      )}
+                    </div>
+                    <p className="mt-3 text-xs uppercase tracking-wide text-muted-foreground">Customer request</p>
+                    <p className="mt-1 whitespace-pre-line text-sm">{r.notes}</p>
+                    {userFiles.length > 0 && (
+                      <ul className="mt-2 space-y-1">
+                        {userFiles.map((f, i) => (
+                          <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
+                            <span className="truncate flex items-center gap-2"><FileIcon className="h-3 w-3" />{f.name}</span>
+                            <Button size="sm" variant="outline" onClick={() => download(f.path)}><Download className="h-3 w-3 mr-1" />Download</Button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {r.admin_replied_at ? (
+                      <>
+                        <p className="mt-4 text-xs uppercase tracking-wide text-muted-foreground">Your submission</p>
+                        {r.admin_message && <p className="mt-1 whitespace-pre-line text-sm">{r.admin_message}</p>}
+                        {adminFilesArr.length > 0 && (
+                          <ul className="mt-2 space-y-1">
+                            {adminFilesArr.map((f, i) => (
+                              <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
+                                <span className="truncate flex items-center gap-2"><FileIcon className="h-3 w-3" />{f.name}</span>
+                                <Button size="sm" variant="outline" onClick={() => download(f.path)}><Download className="h-3 w-3 mr-1" />Download</Button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        <p className="mt-2 text-xs text-muted-foreground">Delivered {new Date(r.admin_replied_at).toLocaleString()}</p>
+                      </>
+                    ) : (
+                      <RevisionSubmitForm
+                        orderId={id}
+                        revisionId={r.id}
+                        onSubmitted={() => { qc.invalidateQueries({ queryKey: ["admin-order", id] }); qc.invalidateQueries({ queryKey: ["admin-order-revisions", id] }); qc.invalidateQueries({ queryKey: ["admin-orders"] }); }}
+                        submitRev={submitRev}
+                      />
+                    )}
+                  </Card>
+                );
+              })}
+            </>
+          )}
+
+
           {isRejected ? (
             <Card className="p-5 pointer-events-none select-none opacity-90">
               <div className="inline-block rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-medium text-red-600 dark:text-red-400">Rejected</div>
@@ -353,4 +419,75 @@ function formatCountdown(ms: number) {
   const hours = Math.floor((totalMin % (60 * 24)) / 60);
   const mins = totalMin % 60;
   return `${days}d ${hours}h ${mins}m remaining`;
+}
+
+function RevisionSubmitForm({ orderId, revisionId, onSubmitted, submitRev }: { orderId: string; revisionId: string; onSubmitted: () => void; submitRev: (args: any) => Promise<any> }) {
+  const [message, setMessage] = useState("");
+  const [files, setFiles] = useState<AdminFile[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [sending, setSending] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  async function uploadTo(file: File): Promise<AdminFile | null> {
+    const { data: auth } = await supabase.auth.getUser();
+    const uid = auth.user?.id ?? "admin";
+    const path = `${uid}/admin-revisions/${orderId}/${revisionId}/${Date.now()}-${file.name}`;
+    const { error } = await supabase.storage.from("order-uploads").upload(path, file, { upsert: false, contentType: file.type });
+    if (error) { toast.error(error.message); return null; }
+    return { name: file.name, path, size: file.size, mime: file.type };
+  }
+  async function pickAdd(list: FileList | null) {
+    if (!list || list.length === 0) return;
+    setUploading(true);
+    try {
+      const up = await Promise.all(Array.from(list).map(uploadTo));
+      setFiles((prev) => [...prev, ...up.filter(Boolean) as AdminFile[]]);
+    } finally { setUploading(false); if (inputRef.current) inputRef.current.value = ""; }
+  }
+  async function removeAt(idx: number) {
+    const f = files[idx];
+    if (f?.path) await supabase.storage.from("order-uploads").remove([f.path]).catch(() => {});
+    setFiles((prev) => prev.filter((_, i) => i !== idx));
+  }
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!message.trim() && files.length === 0) { toast.error("Add a message or attach a file"); return; }
+    setSending(true);
+    try {
+      await submitRev({ data: { revisionId, message: message.trim() || undefined, files } });
+      toast.success("Revision submitted");
+      setMessage(""); setFiles([]);
+      onSubmitted();
+    } catch (err: any) { toast.error(err?.message ?? "Failed"); }
+    finally { setSending(false); }
+  }
+
+  return (
+    <form onSubmit={submit} className="mt-4 space-y-3 border-t border-border pt-4">
+      <p className="text-xs uppercase tracking-wide text-muted-foreground">Submit revision</p>
+      <Textarea rows={4} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Notes for the customer…" />
+      <div>
+        <div className="flex items-center justify-between">
+          <Label>Attachments</Label>
+          <input ref={inputRef} type="file" multiple hidden onChange={(e) => pickAdd(e.target.files)} />
+          <Button type="button" size="sm" variant="outline" onClick={() => inputRef.current?.click()} disabled={uploading}>
+            <Paperclip className="h-4 w-4 mr-1" /> {uploading ? "Uploading…" : "Add file"}
+          </Button>
+        </div>
+        {files.length > 0 && (
+          <ul className="mt-2 space-y-2">
+            {files.map((f, i) => (
+              <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
+                <span className="truncate">{f.name}</span>
+                <Button type="button" size="sm" variant="ghost" onClick={() => removeAt(i)}><Trash2 className="h-4 w-4" /></Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="flex justify-end">
+        <Button type="submit" disabled={sending}>{sending ? "Submitting…" : "Submit revision task"}</Button>
+      </div>
+    </form>
+  );
 }
