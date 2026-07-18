@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/admin/orders")({
   component: AdminOrders,
 });
 
-type Filter = "all" | "completed" | "cancelled" | "rejected" | "overdue_tomorrow" | "extended" | "custom";
+type Filter = "all" | "completed" | "cancelled" | "rejected" | "revision_requested" | "overdue_tomorrow" | "extended" | "custom";
 
 function AdminOrders() {
   const list = useServerFn(adminListOrders);
@@ -42,6 +42,7 @@ function AdminOrders() {
       if (filter === "completed") return o.status === "completed";
       if (filter === "cancelled") return o.status === "cancelled";
       if (filter === "rejected") return o.status === "rejected";
+      if (filter === "revision_requested") return o.status === "revision_requested";
       if (filter === "overdue_tomorrow") {
         if (!notDone(o.status) || !o.expected_delivery) return false;
         const d = new Date(o.expected_delivery); d.setHours(0, 0, 0, 0);
@@ -91,6 +92,8 @@ function AdminOrders() {
     { key: "completed", label: "Completed" },
     { key: "cancelled", label: "Cancelled" },
     { key: "rejected", label: "Rejected" },
+    { key: "rejected", label: "Rejected" },
+    { key: "revision_requested", label: "Revision Requested" },
     { key: "overdue_tomorrow", label: "Overdue in one day" },
     { key: "extended", label: "Extended" },
     { key: "custom", label: "Custom" },
