@@ -92,7 +92,6 @@ function AdminOrders() {
     { key: "completed", label: "Completed" },
     { key: "cancelled", label: "Cancelled" },
     { key: "rejected", label: "Rejected" },
-    { key: "rejected", label: "Rejected" },
     { key: "revision_requested", label: "Revision Requested" },
     { key: "overdue_tomorrow", label: "Overdue in one day" },
     { key: "extended", label: "Extended" },
