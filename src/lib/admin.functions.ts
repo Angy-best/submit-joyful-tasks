@@ -406,13 +406,79 @@ export const signOrderDeliverable = createServerFn({ method: "POST" })
       isAdmin = !!role;
     }
     if (!isOwner && !isAdmin) throw new Error("Not allowed");
+    // Allow files stored on the order (completed_files) OR attached to any revision on this order (attachments/admin_files).
     const files: any[] = Array.isArray((order as any).completed_files) ? (order as any).completed_files : [];
-    if (!files.some((f) => f.path === data.path)) throw new Error("Not allowed");
+    let allowed = files.some((f) => f.path === data.path);
+    if (!allowed) {
+      const { data: revs } = await context.supabase.from("revisions").select("attachments, admin_files").eq("order_id", data.orderId);
+      for (const r of revs ?? []) {
+        const a1: any[] = Array.isArray((r as any).attachments) ? (r as any).attachments : [];
+        const a2: any[] = Array.isArray((r as any).admin_files) ? (r as any).admin_files : [];
+        if (a1.some((f) => f.path === data.path) || a2.some((f) => f.path === data.path)) { allowed = true; break; }
+      }
+    }
+    if (!allowed) throw new Error("Not allowed");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: signed, error } = await supabaseAdmin.storage.from("order-uploads").createSignedUrl(data.path, 300, { download: true });
     if (error || !signed) throw new Error(error?.message ?? "Failed");
     return { url: signed.signedUrl };
   });
+
+export const adminSubmitRevision = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) =>
+    z.object({
+      revisionId: z.string().uuid(),
+      message: z.string().max(4000).optional(),
+      files: z.array(z.object({ name: z.string(), path: z.string(), size: z.number().optional(), mime: z.string().optional() })).optional(),
+    }).parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rev } = await supabaseAdmin.from("revisions").select("id, order_id, admin_replied_at").eq("id", data.revisionId).maybeSingle();
+    if (!rev) throw new Error("Revision not found");
+    if ((rev as any).admin_replied_at) throw new Error("Revision already submitted");
+    if (!data.message?.trim() && (data.files?.length ?? 0) === 0) throw new Error("Add a message or file");
+    const { error: uErr } = await supabaseAdmin.from("revisions").update({
+      admin_message: data.message?.trim() || null,
+      admin_files: (data.files ?? []) as any,
+      admin_replied_at: new Date().toISOString(),
+    } as any).eq("id", data.revisionId);
+    if (uErr) throw new Error(uErr.message);
+    // Return order to completed
+    const { error: oErr } = await supabaseAdmin.from("orders").update({ status: "completed" as any, updated_at: new Date().toISOString() }).eq("id", (rev as any).order_id);
+    if (oErr) throw new Error(oErr.message);
+    // Notify user
+    const { data: order } = await supabaseAdmin.from("orders").select("order_code, service_name, user_id").eq("id", (rev as any).order_id).maybeSingle();
+    if (order) {
+      await supabaseAdmin.from("user_messages").insert({
+        user_id: (order as any).user_id,
+        subject: `Revision delivered · ${(order as any).order_code}`,
+        body: `Your revision for "${(order as any).service_name}" has been delivered.${data.message?.trim() ? `\n\n${data.message.trim()}` : ""}`,
+        category: "Revision",
+        color: "#16a34a",
+        cta_label: "Open order",
+        cta_href: `/orders/${(rev as any).order_id}`,
+      });
+    }
+    return { ok: true };
+  });
+
+export const listOrderRevisions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ orderId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    // RLS already limits: owner sees own; admin sees all.
+    const { data: revs, error } = await context.supabase
+      .from("revisions")
+      .select("id, order_id, user_id, notes, attachments, admin_message, admin_files, admin_replied_at, created_at")
+      .eq("order_id", data.orderId)
+      .order("created_at", { ascending: true });
+    if (error) throw new Error(error.message);
+    return revs ?? [];
+  });
+
 
 
 const FIELD_KEYS = [
