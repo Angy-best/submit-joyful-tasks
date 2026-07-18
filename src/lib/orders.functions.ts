@@ -193,9 +193,11 @@ export const addFunds = createServerFn({ method: "POST" })
     return { balance: newBalance };
   });
 
+const RevisionFile = z.object({ name: z.string(), path: z.string(), size: z.number().optional(), mime: z.string().optional() });
 const RequestRevisionInput = z.object({
   orderId: z.string().uuid(),
   notes: z.string().trim().min(10).max(2000),
+  attachments: z.array(RevisionFile).optional(),
 });
 
 export const requestRevision = createServerFn({ method: "POST" })
@@ -230,7 +232,12 @@ export const requestRevision = createServerFn({ method: "POST" })
         description: `Revision fee for ${order.order_code}`, order_id: order.id, balance_after: newBalance,
       });
     }
-    await supabase.from("revisions").insert({ order_id: order.id, user_id: userId, notes: data.notes });
+    await supabase.from("revisions").insert({
+      order_id: order.id,
+      user_id: userId,
+      notes: data.notes,
+      attachments: (data.attachments ?? []) as any,
+    } as any);
     await supabase.from("orders").update({
       status: "revision_requested",
       revision_count: used + 1,
