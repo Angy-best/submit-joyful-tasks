@@ -262,30 +262,14 @@ function OrdersList() {
                     </div>
                   )}
 
-                  {(o.status === "completed" || o.status === "revision_requested" || o.status === "archived") && (
-                    <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <Button variant="outline" className="w-full" disabled={closed && o.status === "archived"}>
-                        <Download className="mr-2 h-4 w-4" /> Download Files
-                      </Button>
-                      {closed ? (
-                        <Button disabled className="w-full">
-                          <Lock className="mr-2 h-4 w-4" /> Closed
-                        </Button>
-                      ) : o.status === "revision_requested" ? (
-                        <Button disabled className="w-full">
-                          <RefreshCcw className="mr-2 h-4 w-4" /> Revision Submitted
-                        </Button>
-                      ) : revisionUsed ? (
-                        <Button disabled className="w-full">Revision Already Used</Button>
-                      ) : (
-                        <Button asChild className="w-full">
-                          <Link to="/orders/$id" params={{ id: o.id }}>
-                            <RefreshCcw className="mr-2 h-4 w-4" /> Request Revision
-                          </Link>
-                        </Button>
-                      )}
-                    </div>
-                  )}
+                </div>
+              </div>
+            </Card>
+          );
+        })}
+
+        {false && null}
+
                 </div>
               </div>
             </Card>
