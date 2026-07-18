@@ -420,3 +420,74 @@ function formatCountdown(ms: number) {
   const mins = totalMin % 60;
   return `${days}d ${hours}h ${mins}m remaining`;
 }
+
+function RevisionSubmitForm({ orderId, revisionId, onSubmitted, submitRev }: { orderId: string; revisionId: string; onSubmitted: () => void; submitRev: (args: any) => Promise<any> }) {
+  const [message, setMessage] = useState("");
+  const [files, setFiles] = useState<AdminFile[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [sending, setSending] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  async function uploadTo(file: File): Promise<AdminFile | null> {
+    const { data: auth } = await supabase.auth.getUser();
+    const uid = auth.user?.id ?? "admin";
+    const path = `${uid}/admin-revisions/${orderId}/${revisionId}/${Date.now()}-${file.name}`;
+    const { error } = await supabase.storage.from("order-uploads").upload(path, file, { upsert: false, contentType: file.type });
+    if (error) { toast.error(error.message); return null; }
+    return { name: file.name, path, size: file.size, mime: file.type };
+  }
+  async function pickAdd(list: FileList | null) {
+    if (!list || list.length === 0) return;
+    setUploading(true);
+    try {
+      const up = await Promise.all(Array.from(list).map(uploadTo));
+      setFiles((prev) => [...prev, ...up.filter(Boolean) as AdminFile[]]);
+    } finally { setUploading(false); if (inputRef.current) inputRef.current.value = ""; }
+  }
+  async function removeAt(idx: number) {
+    const f = files[idx];
+    if (f?.path) await supabase.storage.from("order-uploads").remove([f.path]).catch(() => {});
+    setFiles((prev) => prev.filter((_, i) => i !== idx));
+  }
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!message.trim() && files.length === 0) { toast.error("Add a message or attach a file"); return; }
+    setSending(true);
+    try {
+      await submitRev({ data: { revisionId, message: message.trim() || undefined, files } });
+      toast.success("Revision submitted");
+      setMessage(""); setFiles([]);
+      onSubmitted();
+    } catch (err: any) { toast.error(err?.message ?? "Failed"); }
+    finally { setSending(false); }
+  }
+
+  return (
+    <form onSubmit={submit} className="mt-4 space-y-3 border-t border-border pt-4">
+      <p className="text-xs uppercase tracking-wide text-muted-foreground">Submit revision</p>
+      <Textarea rows={4} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Notes for the customer…" />
+      <div>
+        <div className="flex items-center justify-between">
+          <Label>Attachments</Label>
+          <input ref={inputRef} type="file" multiple hidden onChange={(e) => pickAdd(e.target.files)} />
+          <Button type="button" size="sm" variant="outline" onClick={() => inputRef.current?.click()} disabled={uploading}>
+            <Paperclip className="h-4 w-4 mr-1" /> {uploading ? "Uploading…" : "Add file"}
+          </Button>
+        </div>
+        {files.length > 0 && (
+          <ul className="mt-2 space-y-2">
+            {files.map((f, i) => (
+              <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
+                <span className="truncate">{f.name}</span>
+                <Button type="button" size="sm" variant="ghost" onClick={() => removeAt(i)}><Trash2 className="h-4 w-4" /></Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="flex justify-end">
+        <Button type="submit" disabled={sending}>{sending ? "Submitting…" : "Submit revision task"}</Button>
+      </div>
+    </form>
+  );
+}
