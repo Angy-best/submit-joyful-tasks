@@ -44,6 +44,9 @@ function AdminOrderDetail() {
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(t); }, []);
 
   const { data } = useQuery({ queryKey: ["admin-order", id], queryFn: () => detail({ data: { orderId: id } }) });
+  const listRevs = useServerFn(listOrderRevisions);
+  const submitRev = useServerFn(adminSubmitRevision);
+  const { data: revisions } = useQuery({ queryKey: ["admin-order-revisions", id], queryFn: () => listRevs({ data: { orderId: id } }) });
 
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
