@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
-import { listMyActiveAds, respondToAd } from "@/lib/popup-ads.functions";
+import { listMyActiveAds, respondToAd, signPopupMedia } from "@/lib/popup-ads.functions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { X, Star } from "lucide-react";
@@ -15,6 +15,7 @@ const SATISFACTION_OPTIONS = ["Very Dissatisfied", "Dissatisfied", "Neutral", "S
 export function PopupAdRenderer() {
   const list = useServerFn(listMyActiveAds);
   const respond = useServerFn(respondToAd);
+  const signMedia = useServerFn(signPopupMedia);
   const qc = useQueryClient();
   const { data: ads } = useQuery({ queryKey: ["popup-ads"], queryFn: () => list() });
 
@@ -25,19 +26,25 @@ export function PopupAdRenderer() {
   const [recommendOther, setRecommendOther] = useState<string>("");
   const [satisfaction, setSatisfaction] = useState<string>("");
   const [feedback, setFeedback] = useState<string>("");
+  const [mediaUrl, setMediaUrl] = useState<string | null>(null);
 
   const ad = useMemo(() => (ads && ads.length > openIndex ? ads[openIndex] : null), [ads, openIndex]);
 
   const [readyToShow, setReadyToShow] = useState(false);
   useEffect(() => {
     setReadyToShow(false);
-    setStep(1); setRating(null); setRecommend(""); setRecommendOther(""); setSatisfaction(""); setFeedback("");
+    setStep(1); setRating(null); setRecommend(""); setRecommendOther(""); setSatisfaction(""); setFeedback(""); setMediaUrl(null);
     if (!ad) return;
     const delay =
       ad.trigger_when === "after_5s" ? 5000 :
       ad.trigger_when === "after_10s" ? 10000 :
       ad.trigger_when === "after_5min" ? 5 * 60 * 1000 : 0;
     const timer = setTimeout(() => setReadyToShow(true), delay);
+    if ((ad as any).media_path) {
+      signMedia({ data: { path: (ad as any).media_path } })
+        .then((r: any) => setMediaUrl(r.url))
+        .catch(() => {});
+    }
     return () => clearTimeout(timer);
   }, [ad?.id]); // eslint-disable-line
 
@@ -77,6 +84,13 @@ export function PopupAdRenderer() {
         <button onClick={() => submit(false)} aria-label="Close" className="absolute right-3 top-3 rounded-full p-1 text-muted-foreground hover:bg-secondary hover:text-foreground">
           <X className="h-4 w-4" />
         </button>
+
+        {mediaUrl && (ad as any).media_type === "image" && (
+          <img src={mediaUrl} alt="" className="mb-3 w-full rounded-lg object-cover" style={{ aspectRatio: "1 / 1" }} />
+        )}
+        {mediaUrl && (ad as any).media_type === "video" && (
+          <video src={mediaUrl} controls playsInline className="mb-3 w-full rounded-lg" style={{ aspectRatio: "1 / 1" }} />
+        )}
 
         {ad.title && <h3 className="font-display text-xl pr-6">{ad.title}</h3>}
         {!isReview && <p className="mt-2 whitespace-pre-wrap text-sm">{ad.body}</p>}

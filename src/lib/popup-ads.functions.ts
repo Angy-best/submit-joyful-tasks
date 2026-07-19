@@ -14,6 +14,8 @@ const AdInput = z.object({
   active: z.boolean().default(true),
   audience: z.enum(["all", "ordered", "non_ordered"]).default("all"),
   link_service_id: z.string().uuid().nullable().optional(),
+  media_path: z.string().max(500).nullable().optional(),
+  media_type: z.enum(["image", "video"]).nullable().optional(),
   survey_config: z
     .object({
       recommend_question: z.string().max(300).optional(),
@@ -22,6 +24,17 @@ const AdInput = z.object({
     .nullable()
     .optional(),
 });
+
+export const signPopupMedia = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ path: z.string().min(1) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: signed, error } = await supabaseAdmin.storage.from("popup-ads").createSignedUrl(data.path, 3600);
+    if (error || !signed) throw new Error(error?.message ?? "Could not sign");
+    void context;
+    return { url: signed.signedUrl };
+  });
 
 export const listMyActiveAds = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

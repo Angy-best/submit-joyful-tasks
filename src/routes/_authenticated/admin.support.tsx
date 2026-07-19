@@ -6,11 +6,18 @@ import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Plus, Trash2, Eye, EyeOff } from "lucide-react";
 import {
   adminListTickets,
   getTicketThread,
   replyToTicket,
 } from "@/lib/support.functions";
+import { adminShareTicket, adminListSharedTicketIds } from "@/lib/reviews.functions";
+import { adminListFaqs, adminCreateFaq, adminUpdateFaq, adminDeleteFaq } from "@/lib/faqs.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/support")({
   head: () => ({ meta: [{ title: "Admin · Support" }, { name: "robots", content: "noindex" }] }),
@@ -18,34 +25,84 @@ export const Route = createFileRoute("/_authenticated/admin/support")({
 });
 
 function AdminSupportPage() {
+  return (
+    <div className="space-y-8">
+      <TicketsCard />
+      <FaqCard />
+    </div>
+  );
+}
+
+function TicketsCard() {
+  const qc = useQueryClient();
   const listFn = useServerFn(adminListTickets);
+  const sharedIdsFn = useServerFn(adminListSharedTicketIds);
+  const share = useServerFn(adminShareTicket);
   const [open, setOpen] = useState<string | null>(null);
-  const { data: tickets } = useQuery({
-    queryKey: ["admin-tickets"],
-    queryFn: async () => await listFn(),
-  });
+  const [confirm, setConfirm] = useState<{ id: string; share: boolean } | null>(null);
+
+  const { data: tickets } = useQuery({ queryKey: ["admin-tickets"], queryFn: () => listFn() });
+  const { data: sharedIds } = useQuery({ queryKey: ["admin-shared-ids"], queryFn: () => sharedIdsFn() });
+  const sharedSet = new Set(sharedIds ?? []);
+
+  async function doShare() {
+    if (!confirm) return;
+    try {
+      await share({ data: { ticketId: confirm.id, share: confirm.share } });
+      toast.success(confirm.share ? "Shared to landing page" : "Removed from landing page");
+      qc.invalidateQueries({ queryKey: ["admin-shared-ids"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+    finally { setConfirm(null); }
+  }
 
   return (
     <div>
       <h2 className="font-display text-2xl">Support tickets</h2>
+      <p className="mt-1 text-sm text-muted-foreground">Reviews come in here. Toggle "Share on landing page" to publish the customer's feedback publicly.</p>
       <div className="mt-4 grid gap-3">
         {(tickets ?? []).length === 0 && <p className="text-sm text-muted-foreground">No tickets yet.</p>}
-        {(tickets ?? []).map((t: any) => (
-          <Card key={t.id} className="p-4 cursor-pointer hover:border-accent" onClick={() => setOpen(t.id)}>
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <p className="font-medium truncate">{t.subject}</p>
-                <p className="text-xs text-muted-foreground truncate">{t.body}</p>
+        {(tickets ?? []).map((t: any) => {
+          const isShared = sharedSet.has(t.id);
+          return (
+            <Card key={t.id} className="p-4">
+              <div className="flex items-start justify-between gap-2">
+                <button className="min-w-0 flex-1 text-left" onClick={() => setOpen(t.id)}>
+                  <p className="font-medium truncate">{t.subject}</p>
+                  <p className="text-xs text-muted-foreground line-clamp-2">{t.body}</p>
+                  <p className="mt-2 text-[11px] text-muted-foreground">Updated {new Date(t.updated_at).toLocaleString()}</p>
+                </button>
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <span className="text-xs uppercase tracking-wide text-muted-foreground">{t.status}</span>
+                  <label className="flex items-center gap-2 text-xs">
+                    <span className="text-muted-foreground">Share on landing</span>
+                    <Switch
+                      checked={isShared}
+                      onCheckedChange={(v) => setConfirm({ id: t.id, share: !!v })}
+                    />
+                  </label>
+                </div>
               </div>
-              <span className="text-xs uppercase tracking-wide text-muted-foreground">{t.status}</span>
-            </div>
-            <p className="mt-2 text-[11px] text-muted-foreground">
-              Updated {new Date(t.updated_at).toLocaleString()}
-            </p>
-          </Card>
-        ))}
+            </Card>
+          );
+        })}
       </div>
       {open && <AdminThread ticketId={open} onClose={() => setOpen(null)} />}
+      <AlertDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{confirm?.share ? "Share this review publicly?" : "Remove from landing page?"}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirm?.share
+                ? "The customer's feedback body will be visible to everyone on the landing page. Your reply is not shared."
+                : "This review will no longer appear on the landing page."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>No</AlertDialogCancel>
+            <AlertDialogAction onClick={doShare}>Yes, confirm</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -65,6 +122,7 @@ function AdminThread({ ticketId, onClose }: { ticketId: string; onClose: () => v
     mutationFn: async () => await reply({ data: { ticketId, body: msg } }),
     onSuccess: () => {
       setMsg("");
+      toast.success("Reply sent to the user's Messages inbox");
       qc.invalidateQueries({ queryKey: ["admin-ticket", ticketId] });
       qc.invalidateQueries({ queryKey: ["admin-tickets"] });
     },
@@ -108,5 +166,114 @@ function Bubble({ mine, body, at, who }: { mine: boolean; body: string; at: stri
         </p>
       </div>
     </div>
+  );
+}
+
+function FaqCard() {
+  const qc = useQueryClient();
+  const listFn = useServerFn(adminListFaqs);
+  const createFn = useServerFn(adminCreateFaq);
+  const updateFn = useServerFn(adminUpdateFaq);
+  const delFn = useServerFn(adminDeleteFaq);
+
+  const { data: faqs } = useQuery({ queryKey: ["admin-faqs"], queryFn: () => listFn() });
+  const [showForm, setShowForm] = useState(false);
+  const [q, setQ] = useState("");
+  const [a, setA] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [confirmDel, setConfirmDel] = useState<string | null>(null);
+
+  async function create(e: React.FormEvent) {
+    e.preventDefault();
+    if (!q.trim() || !a.trim()) return;
+    setBusy(true);
+    try {
+      await createFn({ data: { question: q.trim(), answer: a.trim(), visible: true } });
+      setQ(""); setA(""); setShowForm(false);
+      toast.success("FAQ added");
+      qc.invalidateQueries({ queryKey: ["admin-faqs"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+    finally { setBusy(false); }
+  }
+
+  async function toggleVisible(id: string, visible: boolean) {
+    try {
+      await updateFn({ data: { id, visible } });
+      qc.invalidateQueries({ queryKey: ["admin-faqs"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+
+  async function doDelete() {
+    if (!confirmDel) return;
+    try {
+      await delFn({ data: { id: confirmDel } });
+      toast.success("FAQ removed");
+      qc.invalidateQueries({ queryKey: ["admin-faqs"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+    finally { setConfirmDel(null); }
+  }
+
+  return (
+    <Card className="p-6">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h2 className="font-display text-2xl">FAQs</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Visible FAQs appear on the landing page below reviews.</p>
+        </div>
+        <Button size="sm" onClick={() => setShowForm((s) => !s)}>
+          <Plus className="h-4 w-4 mr-1" /> {showForm ? "Cancel" : "Add FAQ"}
+        </Button>
+      </div>
+
+      {showForm && (
+        <form onSubmit={create} className="mt-4 grid gap-3 rounded-lg border border-border p-4">
+          <div>
+            <Label>Question</Label>
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="What is Submit Tasks?" required />
+          </div>
+          <div>
+            <Label>Answer</Label>
+            <Textarea rows={4} value={a} onChange={(e) => setA(e.target.value)} placeholder="Type the answer…" required />
+          </div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save FAQ"}</Button>
+          </div>
+        </form>
+      )}
+
+      <div className="mt-6 space-y-3">
+        {(faqs ?? []).length === 0 && <p className="text-sm text-muted-foreground">No FAQs yet.</p>}
+        {(faqs ?? []).map((f: any) => (
+          <div key={f.id} className="flex items-start justify-between gap-3 rounded-md border border-border p-3">
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">{f.question}</p>
+              <p className="mt-1 text-sm text-muted-foreground whitespace-pre-wrap">{f.answer}</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <Button size="sm" variant="ghost" aria-label={f.visible ? "Hide from landing" : "Show on landing"}
+                onClick={() => toggleVisible(f.id, !f.visible)}>
+                {f.visible ? <Eye className="h-4 w-4 text-green-600" /> : <EyeOff className="h-4 w-4 text-muted-foreground" />}
+              </Button>
+              <Button size="sm" variant="ghost" aria-label="Delete" onClick={() => setConfirmDel(f.id)}>
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <AlertDialog open={!!confirmDel} onOpenChange={(o) => !o && setConfirmDel(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this FAQ?</AlertDialogTitle>
+            <AlertDialogDescription>This cannot be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>No</AlertDialogCancel>
+            <AlertDialogAction onClick={doDelete}>Yes, delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </Card>
   );
 }

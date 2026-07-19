@@ -116,6 +116,36 @@ export type Database = {
         }
         Relationships: []
       }
+      faqs: {
+        Row: {
+          answer: string
+          created_at: string
+          id: string
+          question: string
+          sort_order: number
+          updated_at: string
+          visible: boolean
+        }
+        Insert: {
+          answer: string
+          created_at?: string
+          id?: string
+          question: string
+          sort_order?: number
+          updated_at?: string
+          visible?: boolean
+        }
+        Update: {
+          answer?: string
+          created_at?: string
+          id?: string
+          question?: string
+          sort_order?: number
+          updated_at?: string
+          visible?: boolean
+        }
+        Relationships: []
+      }
       messages: {
         Row: {
           body: string
@@ -292,6 +322,8 @@ export type Database = {
           cta_label: string | null
           id: string
           link_service_id: string | null
+          media_path: string | null
+          media_type: string | null
           position: string
           rating_prompt: boolean
           survey_config: Json | null
@@ -309,6 +341,8 @@ export type Database = {
           cta_label?: string | null
           id?: string
           link_service_id?: string | null
+          media_path?: string | null
+          media_type?: string | null
           position?: string
           rating_prompt?: boolean
           survey_config?: Json | null
@@ -326,6 +360,8 @@ export type Database = {
           cta_label?: string | null
           id?: string
           link_service_id?: string | null
+          media_path?: string | null
+          media_type?: string | null
           position?: string
           rating_prompt?: boolean
           survey_config?: Json | null
@@ -388,6 +424,41 @@ export type Database = {
           wallet_balance?: number
         }
         Relationships: []
+      }
+      public_reviews: {
+        Row: {
+          author_name: string | null
+          body: string
+          created_at: string
+          id: string
+          rating: number | null
+          ticket_id: string | null
+        }
+        Insert: {
+          author_name?: string | null
+          body: string
+          created_at?: string
+          id?: string
+          rating?: number | null
+          ticket_id?: string | null
+        }
+        Update: {
+          author_name?: string | null
+          body?: string
+          created_at?: string
+          id?: string
+          rating?: number | null
+          ticket_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "public_reviews_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: true
+            referencedRelation: "support_tickets"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       revisions: {
         Row: {

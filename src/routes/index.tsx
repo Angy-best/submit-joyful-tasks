@@ -1,15 +1,22 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, CheckCircle2, Clock, Wallet, Sparkles, Tag } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock, Wallet, Sparkles, Tag, Star } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { PricingTableDialog } from "@/components/PricingTableDialog";
-
-
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { listPublicReviews } from "@/lib/reviews.functions";
+import { listVisibleFaqs } from "@/lib/faqs.functions";
 
 export const Route = createFileRoute("/")({
   component: Landing,
 });
 
 function Landing() {
+  const reviewsFn = useServerFn(listPublicReviews);
+  const faqsFn = useServerFn(listVisibleFaqs);
+  const { data: reviews } = useQuery({ queryKey: ["public-reviews"], queryFn: () => reviewsFn() });
+  const { data: faqs } = useQuery({ queryKey: ["public-faqs"], queryFn: () => faqsFn() });
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b border-border/60">
@@ -72,6 +79,44 @@ function Landing() {
             </div>
           ))}
         </div>
+
+        {(reviews?.length ?? 0) > 0 && (
+          <div className="mt-24">
+            <h2 className="font-display text-4xl text-center">What customers are saying</h2>
+            <div className="mt-10 grid gap-6 md:grid-cols-3">
+              {reviews!.map((r: any) => (
+                <div key={r.id} className="rounded-2xl border border-border bg-card p-6">
+                  {typeof r.rating === "number" && (
+                    <div className="flex gap-0.5">
+                      {Array.from({ length: 5 }).map((_, i) => (
+                        <Star key={i} className={"h-4 w-4 " + (i < r.rating ? "fill-accent text-accent" : "text-muted-foreground/40")} />
+                      ))}
+                    </div>
+                  )}
+                  <p className="mt-3 text-sm whitespace-pre-wrap">{r.body}</p>
+                  <p className="mt-4 text-xs text-muted-foreground">— {r.author_name}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {(faqs?.length ?? 0) > 0 && (
+          <div className="mt-24">
+            <h2 className="font-display text-4xl text-center">Frequently asked questions</h2>
+            <div className="mx-auto mt-10 max-w-3xl space-y-3">
+              {faqs!.map((f: any) => (
+                <details key={f.id} className="group rounded-xl border border-border bg-card p-5">
+                  <summary className="cursor-pointer list-none font-medium flex items-center justify-between gap-3">
+                    <span>{f.question}</span>
+                    <span className="text-muted-foreground group-open:rotate-45 transition-transform">+</span>
+                  </summary>
+                  <p className="mt-3 text-sm text-muted-foreground whitespace-pre-wrap">{f.answer}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       <footer className="border-t border-border/60 py-8 text-center text-sm text-muted-foreground">
