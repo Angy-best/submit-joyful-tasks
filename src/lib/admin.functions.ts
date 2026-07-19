@@ -389,6 +389,16 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
       }
       const { error } = await supabaseAdmin.from("orders").update(patch).eq("id", order.id);
       if (error) throw new Error(error.message);
+      // Drop a "Submission" notification into the user's inbox
+      await supabaseAdmin.from("user_messages" as any).insert({
+        user_id: order.user_id,
+        subject: `Submission · ${(order as any).order_code}`,
+        body: `Your task "${(order as any).service_name}" has been delivered.${data.body?.trim() ? `\n\n${data.body.trim()}` : ""}`,
+        category: "Submission",
+        color: "#16a34a",
+        cta_label: "View order",
+        cta_href: `/orders/${order.id}`,
+      });
     }
     return { ok: true };
   });

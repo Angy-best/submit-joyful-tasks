@@ -128,6 +128,17 @@ export const replyToTicket = createServerFn({ method: "POST" })
       .update({ status: fromAdmin ? "answered" : "open", updated_at: new Date().toISOString() })
       .eq("id", data.ticketId);
 
+    // If admin replied, also drop a copy in the user's Messages inbox so they see it there.
+    if (fromAdmin) {
+      await supabaseAdmin.from("user_messages" as any).insert({
+        user_id: (ticket as any).user_id,
+        subject: `Reply · ${(ticket as any).subject}`,
+        body: data.body,
+        category: "Support",
+        color: "#3b82f6",
+      });
+    }
+
     await sendMail(
       `[Support reply] ${(ticket as any).subject}`,
       `<p><strong>${fromAdmin ? "Admin" : "User"} reply on ticket ${data.ticketId}</strong></p><hr/><p>${data.body.replace(/\n/g, "<br/>")}</p>`,

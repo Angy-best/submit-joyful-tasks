@@ -13,7 +13,8 @@ import { toast } from "sonner";
 import { broadcastMessage, listUsersForBroadcast } from "@/lib/messages.functions";
 import { adminListAds, adminCreateAd, adminToggleAd, adminDeleteAd } from "@/lib/popup-ads.functions";
 import { listServicesForAd } from "@/lib/security.functions";
-import { Trash2, Power } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { Trash2, Power, Upload } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/broadcast")({
   head: () => ({ meta: [{ title: "Messages · Admin" }, { name: "robots", content: "noindex" }] }),
@@ -156,7 +157,26 @@ function PopupAdsCard() {
   const [customUrl, setCustomUrl] = useState("");
   const [recommendQ, setRecommendQ] = useState("How likely are you to recommend Submit Tasks to others?");
   const [satisfactionQ, setSatisfactionQ] = useState("How satisfied are you with your overall experience?");
+  const [mediaPath, setMediaPath] = useState<string>("");
+  const [mediaType, setMediaType] = useState<"image" | "video" | "">("");
+  const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  async function onMediaChange(file: File | null) {
+    if (!file) { setMediaPath(""); setMediaType(""); return; }
+    const kind = file.type.startsWith("video") ? "video" : "image";
+    setUploading(true);
+    try {
+      const path = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+      const { error } = await supabase.storage.from("popup-ads").upload(path, file, { upsert: true });
+      if (error) throw error;
+      setMediaPath(path);
+      setMediaType(kind);
+      toast.success("Media uploaded");
+    } catch (e: any) {
+      toast.error(e?.message ?? "Upload failed");
+    } finally { setUploading(false); }
+  }
 
   const serviceOptions = ((services ?? []) as any[]).map((s) => ({
     value: s.id, label: s.name, keywords: `${s.slug} ${s.name}`,
@@ -185,11 +205,14 @@ function PopupAdsCard() {
         active: true,
         audience,
         link_service_id: svc,
+        media_path: mediaPath || null,
+        media_type: (mediaType || null) as any,
         survey_config: category === "review" ? { recommend_question: recommendQ, satisfaction_question: satisfactionQ } : null,
       } });
       toast.success("Pop-up advert created");
       setTitle(""); setBody(""); setCtaLabel(""); setCtaHref(""); setCustomUrl(""); setLinkServiceId("");
       setCategory("promo"); setPosition("center"); setTrigger("immediate"); setAudience("all");
+      setMediaPath(""); setMediaType("");
       qc.invalidateQueries({ queryKey: ["popup-ads-admin"] });
     } catch (e: any) { toast.error(e?.message ?? "Failed"); }
     finally { setBusy(false); }
@@ -290,7 +313,28 @@ function PopupAdsCard() {
           </div>
         )}
 
-        <div className="flex justify-end"><Button type="submit" disabled={busy}>{busy ? "Publishing…" : "Publish pop-up"}</Button></div>
+        <div className="grid gap-2 rounded-lg border border-border p-3">
+          <Label>Image or video (optional)</Label>
+          <p className="text-xs text-muted-foreground">
+            Recommended <strong>1080×1080 px</strong> (1:1 square) so it looks sharp on both phone and desktop.
+            Max ~10&nbsp;MB.
+          </p>
+          <div className="flex items-center gap-2">
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-input bg-background px-3 py-1.5 text-sm hover:bg-secondary">
+              <Upload className="h-4 w-4" /> {uploading ? "Uploading…" : mediaPath ? "Replace file" : "Choose file"}
+              <input type="file" accept="image/*,video/*" className="hidden"
+                onChange={(e) => onMediaChange(e.target.files?.[0] ?? null)} />
+            </label>
+            {mediaPath && (
+              <>
+                <span className="text-xs text-muted-foreground truncate max-w-[240px]">{mediaType}: {mediaPath}</span>
+                <Button type="button" size="sm" variant="ghost" onClick={() => onMediaChange(null)}>Remove</Button>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="flex justify-end"><Button type="submit" disabled={busy || uploading}>{busy ? "Publishing…" : "Publish pop-up"}</Button></div>
       </form>
 
       <div className="mt-8">
