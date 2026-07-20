@@ -122,8 +122,8 @@ function AdminOrders() {
         {filtered.map((o: any) => (
           <div key={o.id} className="flex flex-wrap items-start justify-between gap-3 p-4">
             <div className="min-w-0">
-              <Link to="/admin/orders/$id" params={{ id: o.id }} className="font-medium hover:underline">{o.service_name}</Link>
-              <p className="text-xs text-muted-foreground font-mono">{o.order_code} · {new Date(o.created_at).toLocaleDateString()}</p>
+              <Link to="/admin/orders/$id" params={{ id: o.id }} className="font-medium hover:underline">{o.title || o.service_name}</Link>
+              <p className="text-xs text-muted-foreground font-mono">{o.service_name} · {o.order_code} · {new Date(o.created_at).toLocaleDateString()}</p>
               <StatusTag status={o.status} />
             </div>
             <div className="flex items-center gap-2">
