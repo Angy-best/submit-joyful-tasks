@@ -116,6 +116,105 @@ export type Database = {
         }
         Relationships: []
       }
+      coupon_codes: {
+        Row: {
+          active: boolean
+          applies_to_all_services: boolean
+          audience: string
+          code: string
+          created_at: string
+          created_by: string | null
+          discount_type: string
+          discount_value: number
+          expires_at: string | null
+          id: string
+          max_uses_per_user: number
+          min_order_amount: number
+          service_ids: string[]
+          starts_at: string | null
+          updated_at: string
+          user_ids: string[]
+        }
+        Insert: {
+          active?: boolean
+          applies_to_all_services?: boolean
+          audience?: string
+          code: string
+          created_at?: string
+          created_by?: string | null
+          discount_type: string
+          discount_value: number
+          expires_at?: string | null
+          id?: string
+          max_uses_per_user?: number
+          min_order_amount?: number
+          service_ids?: string[]
+          starts_at?: string | null
+          updated_at?: string
+          user_ids?: string[]
+        }
+        Update: {
+          active?: boolean
+          applies_to_all_services?: boolean
+          audience?: string
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          discount_type?: string
+          discount_value?: number
+          expires_at?: string | null
+          id?: string
+          max_uses_per_user?: number
+          min_order_amount?: number
+          service_ids?: string[]
+          starts_at?: string | null
+          updated_at?: string
+          user_ids?: string[]
+        }
+        Relationships: []
+      }
+      coupon_redemptions: {
+        Row: {
+          amount_discount: number
+          coupon_id: string
+          id: string
+          order_id: string | null
+          redeemed_at: string
+          user_id: string
+        }
+        Insert: {
+          amount_discount?: number
+          coupon_id: string
+          id?: string
+          order_id?: string | null
+          redeemed_at?: string
+          user_id: string
+        }
+        Update: {
+          amount_discount?: number
+          coupon_id?: string
+          id?: string
+          order_id?: string | null
+          redeemed_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coupon_redemptions_coupon_id_fkey"
+            columns: ["coupon_id"]
+            isOneToOne: false
+            referencedRelation: "coupon_codes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "coupon_redemptions_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       faqs: {
         Row: {
           answer: string
@@ -187,8 +286,11 @@ export type Database = {
           brief: string | null
           category: string | null
           completed_files: Json
+          coupon_code: string | null
+          coupon_id: string | null
           created_at: string
           delivery_days: number
+          discount_amount: number
           expected_delivery: string
           extended_at: string | null
           id: string
@@ -202,6 +304,8 @@ export type Database = {
           service_name: string
           status: Database["public"]["Enums"]["order_status"]
           submitted_files: Json
+          subtotal: number | null
+          tax_amount: number
           title: string
           unit_price: number
           updated_at: string
@@ -212,8 +316,11 @@ export type Database = {
           brief?: string | null
           category?: string | null
           completed_files?: Json
+          coupon_code?: string | null
+          coupon_id?: string | null
           created_at?: string
           delivery_days: number
+          discount_amount?: number
           expected_delivery: string
           extended_at?: string | null
           id?: string
@@ -227,6 +334,8 @@ export type Database = {
           service_name: string
           status?: Database["public"]["Enums"]["order_status"]
           submitted_files?: Json
+          subtotal?: number | null
+          tax_amount?: number
           title: string
           unit_price: number
           updated_at?: string
@@ -237,8 +346,11 @@ export type Database = {
           brief?: string | null
           category?: string | null
           completed_files?: Json
+          coupon_code?: string | null
+          coupon_id?: string | null
           created_at?: string
           delivery_days?: number
+          discount_amount?: number
           expected_delivery?: string
           extended_at?: string | null
           id?: string
@@ -252,12 +364,21 @@ export type Database = {
           service_name?: string
           status?: Database["public"]["Enums"]["order_status"]
           submitted_files?: Json
+          subtotal?: number | null
+          tax_amount?: number
           title?: string
           unit_price?: number
           updated_at?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "orders_coupon_id_fkey"
+            columns: ["coupon_id"]
+            isOneToOne: false
+            referencedRelation: "coupon_codes"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "orders_service_id_fkey"
             columns: ["service_id"]
