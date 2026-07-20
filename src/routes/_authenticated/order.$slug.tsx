@@ -382,6 +382,7 @@ function OrderPage() {
         length: length || undefined,
         quantity: model === "per_project" ? 1 : quantity,
         attachments,
+        couponCode: applied?.code ?? null,
       }});
       deleteDraft(slug);
       toast.success(`Order ${res.orderCode} placed`);
@@ -462,6 +463,30 @@ function OrderPage() {
             <h3 className="font-display text-xl">Order Summary</h3>
             <Row k="Service" v={service.name} />
             {model !== "per_project" && <Row k="Quantity" v={quantity.toLocaleString()} />}
+            <Row k="Subtotal" v={formatUsd(subtotal)} />
+
+            <div className="pt-2">
+              <Label htmlFor="coupon" className="text-xs">Coupon code</Label>
+              <div className="mt-1 flex gap-2">
+                <Input id="coupon" value={couponInput} onChange={(e) => setCouponInput(e.target.value.toUpperCase())} placeholder="e.g. WELCOME10" disabled={!!applied} />
+                {applied ? (
+                  <Button variant="outline" size="sm" onClick={() => { setApplied(null); setCouponInput(""); }}>Remove</Button>
+                ) : (
+                  <Button variant="outline" size="sm" onClick={applyCoupon} disabled={couponBusy || !couponInput.trim() || subtotal <= 0}>
+                    {couponBusy ? "Applying" : "Apply"}
+                  </Button>
+                )}
+              </div>
+              {applied && <p className="mt-1 text-xs text-green-600">{applied.code} applied</p>}
+            </div>
+
+            {discount > 0 && <Row k="Discount" v={`- ${formatUsd(discount)}`} />}
+            {taxAmount > 0 && (
+              <Row
+                k={`${(taxConfig as any)?.name || "Tax"} (${taxRate}%)`}
+                v={formatUsd(taxAmount)}
+              />
+            )}
             <div className="border-t border-border pt-3">
               <div className="flex justify-between pt-2 text-lg font-display"><span>Total</span><span>{formatUsd(price)}</span></div>
             </div>
