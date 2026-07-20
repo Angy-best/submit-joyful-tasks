@@ -23,6 +23,12 @@ import {
   adminDeleteWalletCreditCode,
 } from "@/lib/wallet-credits.functions";
 import {
+  adminListCoupons,
+  adminCreateCoupon,
+  adminUpdateCoupon,
+  adminDeleteCoupon,
+} from "@/lib/coupons.functions";
+import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
@@ -52,7 +58,239 @@ function AdminSettings() {
       <NotificationSoundsCard settings={settings} save={save} qc={qc} />
       <FilesCard />
       <WalletCreditCodesCard />
+      <CouponsCard />
+      <TaxCard settings={settings} save={save} qc={qc} />
     </div>
+  );
+}
+
+function CouponsCard() {
+  const qc = useQueryClient();
+  const list = useServerFn(adminListCoupons);
+  const create = useServerFn(adminCreateCoupon);
+  const update = useServerFn(adminUpdateCoupon);
+  const del = useServerFn(adminDeleteCoupon);
+  const { data } = useQuery({ queryKey: ["admin-coupons"], queryFn: () => list() });
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState<any>(defaultCoupon());
+  const [confirmDel, setConfirmDel] = useState<string | null>(null);
+  const [confirmStop, setConfirmStop] = useState<any | null>(null);
+
+  function defaultCoupon() {
+    return {
+      code: "", discount_type: "percent", discount_value: 10,
+      starts_at: "", expires_at: "",
+      max_uses_per_user: 1, min_order_amount: 0,
+      audience: "all", user_ids: [] as string[],
+      applies_to_all_services: true, service_ids: [] as string[],
+      active: true,
+    };
+  }
+
+  async function submit() {
+    try {
+      if (!form.code.trim()) return toast.error("Code is required");
+      await create({ data: {
+        code: form.code.trim(),
+        discount_type: form.discount_type,
+        discount_value: Number(form.discount_value),
+        starts_at: form.starts_at || null,
+        expires_at: form.expires_at || null,
+        max_uses_per_user: Number(form.max_uses_per_user) || 1,
+        min_order_amount: Number(form.min_order_amount) || 0,
+        audience: form.audience,
+        user_ids: form.user_ids,
+        applies_to_all_services: !!form.applies_to_all_services,
+        service_ids: form.service_ids,
+        active: !!form.active,
+      }});
+      toast.success("Coupon created");
+      setOpen(false); setForm(defaultCoupon());
+      qc.invalidateQueries({ queryKey: ["admin-coupons"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+
+  const coupons = data?.coupons ?? [];
+  const usage = data?.usage ?? {};
+
+  return (
+    <Card className="p-5 space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="font-display text-xl">Coupon codes</h2>
+          <p className="text-sm text-muted-foreground">Percentage or fixed discounts. Applied at checkout on the order page.</p>
+        </div>
+        <Button size="sm" onClick={() => setOpen((v) => !v)}><Plus className="h-4 w-4 mr-1" /> {open ? "Close" : "New coupon"}</Button>
+      </div>
+
+      {open && (
+        <div className="grid gap-3 rounded-lg border border-border p-4 md:grid-cols-2">
+          <div><Label>Coupon code</Label><Input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} placeholder="WELCOME10" /></div>
+          <div>
+            <Label>Discount type</Label>
+            <select className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={form.discount_type} onChange={(e) => setForm({ ...form, discount_type: e.target.value })}>
+              <option value="percent">Percentage (%)</option>
+              <option value="fixed">Fixed amount ($)</option>
+            </select>
+          </div>
+          <div><Label>Discount value</Label><Input type="number" value={form.discount_value} onChange={(e) => setForm({ ...form, discount_value: e.target.value })} /></div>
+          <div><Label>Minimum order amount ($)</Label><Input type="number" value={form.min_order_amount} onChange={(e) => setForm({ ...form, min_order_amount: e.target.value })} /></div>
+          <div><Label>Start date</Label><Input type="datetime-local" value={form.starts_at} onChange={(e) => setForm({ ...form, starts_at: e.target.value })} /></div>
+          <div><Label>Expiry date</Label><Input type="datetime-local" value={form.expires_at} onChange={(e) => setForm({ ...form, expires_at: e.target.value })} /></div>
+          <div><Label>Uses per customer</Label><Input type="number" value={form.max_uses_per_user} onChange={(e) => setForm({ ...form, max_uses_per_user: e.target.value })} /></div>
+          <div>
+            <Label>Audience</Label>
+            <select className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value })}>
+              <option value="all">All users</option>
+              <option value="new_users">New users</option>
+              <option value="ordered">Ordered users</option>
+              <option value="non_ordered">Non ordered users</option>
+              <option value="specific_users">Specific users</option>
+            </select>
+          </div>
+          <div className="flex items-center gap-3 pt-6">
+            <Switch checked={form.applies_to_all_services} onCheckedChange={(v) => setForm({ ...form, applies_to_all_services: !!v })} />
+            <Label>Apply to all services</Label>
+          </div>
+          <div className="flex items-center gap-3 pt-6">
+            <Switch checked={form.active} onCheckedChange={(v) => setForm({ ...form, active: !!v })} />
+            <Label>Active</Label>
+          </div>
+          <div className="md:col-span-2 flex justify-end"><Button onClick={submit}>Create coupon</Button></div>
+        </div>
+      )}
+
+      <div className="divide-y divide-border rounded-lg border border-border">
+        {coupons.length === 0 && <p className="p-5 text-center text-sm text-muted-foreground">No coupons yet.</p>}
+        {coupons.map((c: any) => {
+          const expired = c.expires_at && new Date(c.expires_at).getTime() < Date.now();
+          return (
+            <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
+              <div className="min-w-0">
+                <p className="font-mono font-medium">{c.code}</p>
+                <p className="text-xs text-muted-foreground">
+                  {c.discount_type === "percent" ? `${c.discount_value}%` : `$${c.discount_value}`} off ·
+                  {" "}{c.audience.replaceAll("_", " ")} ·
+                  {" "}used {usage[c.id] ?? 0}x
+                  {c.expires_at ? ` · expires ${new Date(c.expires_at).toLocaleDateString()}` : ""}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                  !c.active ? "bg-secondary" : expired ? "bg-orange-500/15 text-orange-600" : "bg-green-500/15 text-green-600"
+                }`}>{!c.active ? "Inactive" : expired ? "Expired" : "Active"}</span>
+                {c.active && !expired && (
+                  <Button size="sm" variant="outline" onClick={() => setConfirmStop(c)}><Ban className="h-4 w-4 mr-1" /> Stop</Button>
+                )}
+                <Button size="sm" variant="ghost" onClick={() => setConfirmDel(c.id)}><Trash2 className="h-4 w-4" /></Button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <AlertDialog open={!!confirmStop} onOpenChange={(o) => !o && setConfirmStop(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Stop this coupon?</AlertDialogTitle>
+            <AlertDialogDescription>It will no longer be accepted at checkout. You can reactivate later.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>No</AlertDialogCancel>
+            <AlertDialogAction onClick={async () => {
+              try {
+                await update({ data: { id: confirmStop.id, patch: { active: false } } });
+                toast.success("Coupon stopped");
+                qc.invalidateQueries({ queryKey: ["admin-coupons"] });
+              } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+              finally { setConfirmStop(null); }
+            }}>Yes, stop it</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!confirmDel} onOpenChange={(o) => !o && setConfirmDel(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this coupon?</AlertDialogTitle>
+            <AlertDialogDescription>This cannot be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>No</AlertDialogCancel>
+            <AlertDialogAction onClick={async () => {
+              try {
+                await del({ data: { id: confirmDel! } });
+                toast.success("Coupon deleted");
+                qc.invalidateQueries({ queryKey: ["admin-coupons"] });
+              } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+              finally { setConfirmDel(null); }
+            }}>Yes, delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </Card>
+  );
+}
+
+function TaxCard({ settings, save, qc }: any) {
+  const cur = settings?.tax_config ?? {};
+  const [enabled, setEnabled] = useState(!!cur.enabled);
+  const [name, setName] = useState<string>(cur.name ?? "VAT");
+  const [rate, setRate] = useState<number>(Number(cur.rate ?? 0));
+  const [appliesAll, setAppliesAll] = useState<boolean>(cur.applies_to_all_services !== false);
+  const [showBreakdown, setShowBreakdown] = useState<boolean>(cur.show_breakdown !== false);
+  const [countriesAll, setCountriesAll] = useState<boolean>(!Array.isArray(cur.countries) || cur.countries.includes("__all__"));
+
+  useEffect(() => {
+    setEnabled(!!cur.enabled);
+    setName(cur.name ?? "VAT");
+    setRate(Number(cur.rate ?? 0));
+    setAppliesAll(cur.applies_to_all_services !== false);
+    setShowBreakdown(cur.show_breakdown !== false);
+    setCountriesAll(!Array.isArray(cur.countries) || cur.countries.includes("__all__"));
+  }, [settings]);
+
+  async function onSave() {
+    try {
+      await save({ data: { key: "tax_config", value: {
+        enabled, name: name.trim() || "Tax", rate: Number(rate) || 0,
+        applies_to_all_services: appliesAll, service_ids: cur.service_ids ?? [],
+        show_breakdown: showBreakdown,
+        countries: countriesAll ? ["__all__"] : (cur.countries ?? []),
+      }}});
+      toast.success("Tax settings saved");
+      qc.invalidateQueries({ queryKey: ["app-settings"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+
+  return (
+    <Card className="p-5 space-y-4">
+      <div>
+        <h2 className="font-display text-xl">Tax</h2>
+        <p className="text-sm text-muted-foreground">Applied on top of subtotal minus any discount at checkout.</p>
+      </div>
+      <div className="flex items-center gap-3">
+        <Switch checked={enabled} onCheckedChange={(v) => setEnabled(!!v)} />
+        <Label>Enable tax</Label>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        <div><Label>Tax name</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="VAT, GST, Sales Tax" /></div>
+        <div><Label>Tax rate (%)</Label><Input type="number" step="0.01" value={rate} onChange={(e) => setRate(Number(e.target.value))} /></div>
+      </div>
+      <div className="flex items-center gap-3">
+        <Switch checked={appliesAll} onCheckedChange={(v) => setAppliesAll(!!v)} />
+        <Label>Apply to all services</Label>
+      </div>
+      <div className="flex items-center gap-3">
+        <Switch checked={showBreakdown} onCheckedChange={(v) => setShowBreakdown(!!v)} />
+        <Label>Show tax breakdown at checkout</Label>
+      </div>
+      <div className="flex items-center gap-3">
+        <Switch checked={countriesAll} onCheckedChange={(v) => setCountriesAll(!!v)} />
+        <Label>Apply to all countries</Label>
+      </div>
+      <div className="flex justify-end"><Button onClick={onSave}>Save</Button></div>
+    </Card>
   );
 }
 

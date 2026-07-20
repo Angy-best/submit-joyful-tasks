@@ -20,7 +20,7 @@ export const getAppSettings = createServerFn({ method: "GET" })
   });
 
 const UpdateInput = z.object({
-  key: z.enum(["orders_pause", "order_caps", "upload_limits_mb", "notification_sounds"]),
+  key: z.enum(["orders_pause", "order_caps", "upload_limits_mb", "notification_sounds", "tax_config"]),
   value: z.any(),
 });
 

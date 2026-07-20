@@ -41,6 +41,7 @@ const CreateOrderInput = z.object({
   length: z.number().nonnegative().optional(),
   quantity: z.number().nonnegative(),
   attachments: z.array(AttachmentSchema).max(20).optional().default([]),
+  couponCode: z.string().trim().max(60).optional().nullable(),
 });
 
 export const createOrder = createServerFn({ method: "POST" })
@@ -62,8 +63,51 @@ export const createOrder = createServerFn({ method: "POST" })
     if (sErr || !service) throw new Error("Service unavailable");
 
 
-    const price = computePrice(service.pricing_model as any, Number(service.unit_price), data.quantity);
-    if (price <= 0) throw new Error("Order price must be greater than zero");
+    const subtotal = computePrice(service.pricing_model as any, Number(service.unit_price), data.quantity);
+    if (subtotal <= 0) throw new Error("Order price must be greater than zero");
+
+    // Coupon
+    let couponId: string | null = null;
+    let couponCode: string | null = null;
+    let discount = 0;
+    if (data.couponCode && data.couponCode.trim()) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { evaluateCoupon } = await import("@/lib/coupons.functions");
+      const r = await evaluateCoupon(supabaseAdmin, {
+        code: data.couponCode.trim(),
+        userId,
+        serviceId: service.id,
+        subtotal,
+      });
+      couponId = r.coupon.id;
+      couponCode = r.coupon.code;
+      discount = r.discount;
+    }
+
+    // Tax
+    const { data: settingRows } = await supabase
+      .from("app_settings")
+      .select("value")
+      .eq("key", "tax_config")
+      .maybeSingle();
+    const tax = (settingRows as any)?.value ?? null;
+    let taxAmount = 0;
+    if (tax && tax.enabled) {
+      const rate = Number(tax.rate || 0);
+      const appliesAll = tax.applies_to_all_services !== false;
+      const inServices = appliesAll || (Array.isArray(tax.service_ids) && tax.service_ids.includes(service.id));
+      const countries: string[] | null = Array.isArray(tax.countries) ? tax.countries : null;
+      let countryOk = true;
+      if (countries && countries.length > 0 && !countries.includes("__all__")) {
+        const { data: profRow } = await supabase.from("profiles").select("country").eq("id", userId).maybeSingle();
+        countryOk = !!profRow?.country && countries.includes(profRow.country as any);
+      }
+      if (inServices && countryOk && rate > 0) {
+        taxAmount = Math.round(((subtotal - discount) * rate) / 100 * 100) / 100;
+      }
+    }
+
+    const price = Math.max(0, Math.round((subtotal - discount + taxAmount) * 100) / 100);
 
     const { data: profile, error: pErr } = await supabase
       .from("profiles")
@@ -87,6 +131,11 @@ export const createOrder = createServerFn({ method: "POST" })
         unit_price: service.unit_price,
         quantity: data.quantity,
         price,
+        subtotal,
+        discount_amount: discount,
+        tax_amount: taxAmount,
+        coupon_id: couponId,
+        coupon_code: couponCode,
         delivery_days: service.delivery_days,
         expected_delivery: expected.toISOString().slice(0, 10),
         title: data.title,
@@ -94,10 +143,19 @@ export const createOrder = createServerFn({ method: "POST" })
         input_text: data.inputText,
         attachments: data.attachments,
         status: "ordered",
-      })
+      } as any)
       .select("*")
       .single();
     if (oErr || !order) throw new Error(oErr?.message || "Could not create order");
+
+    if (couponId) {
+      await supabase.from("coupon_redemptions" as any).insert({
+        coupon_id: couponId,
+        user_id: userId,
+        order_id: order.id,
+        amount_discount: discount,
+      } as any);
+    }
 
     const newBalance = Math.round((balance - price) * 100) / 100;
     const { error: uErr } = await supabase

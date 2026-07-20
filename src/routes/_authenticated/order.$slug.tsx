@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { computePrice, countWords, formatUsd, addBusinessDays, formatLongDate, type PricingModel } from "@/lib/pricing";
 import { createOrder } from "@/lib/orders.functions";
+import { previewCoupon } from "@/lib/coupons.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { Clock, Wallet, X, RefreshCw, Eye, ArrowLeft } from "lucide-react";
 import { LANGUAGES } from "@/lib/languages";
@@ -165,8 +166,21 @@ function OrderPage() {
   const [busy, setBusy] = useState(false);
   const [extras, setExtras] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<PreviewFile | null>(null);
+  const [couponInput, setCouponInput] = useState("");
+  const [applied, setApplied] = useState<{ code: string; discount: number } | null>(null);
+  const [couponBusy, setCouponBusy] = useState(false);
+  const previewCouponFn = useServerFn(previewCoupon);
   const hydrated = useRef(false);
   const extrasSpec = EXTRAS[slug] ?? [];
+
+  // Load tax config
+  const { data: taxConfig } = useQuery({
+    queryKey: ["tax_config"],
+    queryFn: async () => {
+      const { data } = await supabase.from("app_settings").select("value").eq("key", "tax_config").maybeSingle();
+      return (data as any)?.value ?? null;
+    },
+  });
 
   // Hydrate from draft once.
   useEffect(() => {
@@ -250,10 +264,37 @@ function OrderPage() {
   }, [service, model, inputText, length, detectedMinutes, detectedPages, usesUploadedPages, lengthRequired]);
 
 
-  const price = service ? computePrice(model, Number(service.unit_price), quantity) : 0;
+  const subtotal = service ? computePrice(model, Number(service.unit_price), quantity) : 0;
+  const discount = applied ? Math.min(applied.discount, subtotal) : 0;
+  const taxable = Math.max(0, subtotal - discount);
+  const taxRate = (() => {
+    const t: any = taxConfig;
+    if (!t || !t.enabled || !service) return 0;
+    const appliesAll = t.applies_to_all_services !== false;
+    const inServices = appliesAll || (Array.isArray(t.service_ids) && t.service_ids.includes(service.id));
+    const countries: string[] | null = Array.isArray(t.countries) ? t.countries : null;
+    const countryOk = !countries || countries.length === 0 || countries.includes("__all__") || (profile?.country && countries.includes(profile.country));
+    if (!inServices || !countryOk) return 0;
+    return Number(t.rate || 0);
+  })();
+  const taxAmount = Math.round(((taxable * taxRate) / 100) * 100) / 100;
+  const price = Math.max(0, Math.round((taxable + taxAmount) * 100) / 100);
   const balance = Number(profile?.wallet_balance ?? 0);
   const canAfford = price > 0 && balance >= price;
   const expected = service ? addBusinessDays(new Date(), service.delivery_days) : null;
+
+  async function applyCoupon() {
+    if (!service || !couponInput.trim()) return;
+    setCouponBusy(true);
+    try {
+      const r: any = await previewCouponFn({ data: { code: couponInput.trim(), serviceId: service.id, subtotal } });
+      setApplied({ code: r.code, discount: r.discount });
+      toast.success(`Coupon ${r.code} applied`);
+    } catch (e: any) {
+      setApplied(null);
+      toast.error(e?.message ?? "Invalid coupon");
+    } finally { setCouponBusy(false); }
+  }
 
   async function upload(field: FieldKey, file: File) {
     if (!service) return;
@@ -341,6 +382,7 @@ function OrderPage() {
         length: length || undefined,
         quantity: model === "per_project" ? 1 : quantity,
         attachments,
+        couponCode: applied?.code ?? null,
       }});
       deleteDraft(slug);
       toast.success(`Order ${res.orderCode} placed`);
@@ -421,6 +463,30 @@ function OrderPage() {
             <h3 className="font-display text-xl">Order Summary</h3>
             <Row k="Service" v={service.name} />
             {model !== "per_project" && <Row k="Quantity" v={quantity.toLocaleString()} />}
+            <Row k="Subtotal" v={formatUsd(subtotal)} />
+
+            <div className="pt-2">
+              <Label htmlFor="coupon" className="text-xs">Coupon code</Label>
+              <div className="mt-1 flex gap-2">
+                <Input id="coupon" value={couponInput} onChange={(e) => setCouponInput(e.target.value.toUpperCase())} placeholder="e.g. WELCOME10" disabled={!!applied} />
+                {applied ? (
+                  <Button variant="outline" size="sm" onClick={() => { setApplied(null); setCouponInput(""); }}>Remove</Button>
+                ) : (
+                  <Button variant="outline" size="sm" onClick={applyCoupon} disabled={couponBusy || !couponInput.trim() || subtotal <= 0}>
+                    {couponBusy ? "Applying" : "Apply"}
+                  </Button>
+                )}
+              </div>
+              {applied && <p className="mt-1 text-xs text-green-600">{applied.code} applied</p>}
+            </div>
+
+            {discount > 0 && <Row k="Discount" v={`- ${formatUsd(discount)}`} />}
+            {taxAmount > 0 && (
+              <Row
+                k={`${(taxConfig as any)?.name || "Tax"} (${taxRate}%)`}
+                v={formatUsd(taxAmount)}
+              />
+            )}
             <div className="border-t border-border pt-3">
               <div className="flex justify-between pt-2 text-lg font-display"><span>Total</span><span>{formatUsd(price)}</span></div>
             </div>
