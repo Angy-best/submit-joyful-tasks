@@ -37,10 +37,12 @@ export const adminShareTicket = createServerFn({ method: "POST" })
       return { ok: true };
     }
 
-    // Derive rating from body ("Stars: X/5")
+    // Strip to only rating + feedback body — omit survey answers.
     const bodyStr = String((ticket as any).body ?? "");
     const m = /Stars:\s*(\d)\s*\/\s*5/i.exec(bodyStr);
     const rating = m ? Number(m[1]) : null;
+    const fbMatch = /Feedback:\s*\n?([\s\S]*)$/i.exec(bodyStr);
+    const feedbackBody = (fbMatch ? fbMatch[1] : bodyStr).trim();
 
     // Derive display name from profile
     const { data: prof } = await supabaseAdmin
@@ -54,7 +56,7 @@ export const adminShareTicket = createServerFn({ method: "POST" })
     await supabaseAdmin
       .from("public_reviews" as any)
       .upsert(
-        { ticket_id: data.ticketId, author_name: initial, rating, body: bodyStr } as any,
+        { ticket_id: data.ticketId, author_name: initial, rating, body: feedbackBody } as any,
         { onConflict: "ticket_id" },
       );
     return { ok: true };

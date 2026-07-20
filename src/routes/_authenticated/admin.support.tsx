@@ -63,6 +63,7 @@ function TicketsCard() {
         {(tickets ?? []).length === 0 && <p className="text-sm text-muted-foreground">No tickets yet.</p>}
         {(tickets ?? []).map((t: any) => {
           const isShared = sharedSet.has(t.id);
+          const isFeedback = typeof t.subject === "string" && t.subject.startsWith("Feedback");
           return (
             <Card key={t.id} className="p-4">
               <div className="flex items-start justify-between gap-2">
@@ -73,13 +74,15 @@ function TicketsCard() {
                 </button>
                 <div className="flex flex-col items-end gap-1 shrink-0">
                   <span className="text-xs uppercase tracking-wide text-muted-foreground">{t.status}</span>
-                  <label className="flex items-center gap-2 text-xs">
-                    <span className="text-muted-foreground">Share on landing</span>
-                    <Switch
-                      checked={isShared}
-                      onCheckedChange={(v) => setConfirm({ id: t.id, share: !!v })}
-                    />
-                  </label>
+                  {isFeedback && (
+                    <label className="flex items-center gap-2 text-xs">
+                      <span className="text-muted-foreground">Share on landing</span>
+                      <Switch
+                        checked={isShared}
+                        onCheckedChange={(v) => setConfirm({ id: t.id, share: !!v })}
+                      />
+                    </label>
+                  )}
                 </div>
               </div>
             </Card>
