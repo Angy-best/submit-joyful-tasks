@@ -68,17 +68,92 @@ function AdminSettings() {
   );
 }
 
+// Multi-select dropdown with search. Renders "All X" or "N selected".
+function MultiSelectDropdown({
+  label, options, values, onChange, allLabel = "All",
+}: {
+  label: string;
+  options: { value: string; label: string; keywords?: string }[];
+  values: string[];
+  onChange: (next: string[]) => void;
+  allLabel?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter(o => `${o.label} ${o.keywords ?? ""}`.toLowerCase().includes(q));
+  }, [options, query]);
+  const allSelected = values.length === 0 || values.length === options.length;
+  const summary = allSelected ? allLabel : `${values.length} selected`;
+  function toggle(v: string) {
+    onChange(values.includes(v) ? values.filter(x => x !== v) : [...values, v]);
+  }
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline" className="w-full justify-between font-normal">
+          <span className="truncate">{summary}</span>
+          <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="p-0 w-[--radix-popover-trigger-width] min-w-[280px]" align="start">
+        <div className="p-2 border-b border-border">
+          <Input placeholder={`Search ${label.toLowerCase()}...`} value={query} onChange={(e) => setQuery(e.target.value)} className="h-8" />
+        </div>
+        <div className="p-2 border-b border-border flex gap-2">
+          <Button size="sm" variant="outline" className="flex-1 h-7" onClick={() => onChange(options.map(o => o.value))}>Select all</Button>
+          <Button size="sm" variant="ghost" className="flex-1 h-7" onClick={() => onChange([])}>Clear</Button>
+        </div>
+        <div className="max-h-[300px] overflow-auto p-1">
+          {filtered.length === 0 && <p className="p-3 text-center text-xs text-muted-foreground">No matches.</p>}
+          {filtered.map(o => {
+            const active = values.includes(o.value);
+            return (
+              <button
+                key={o.value}
+                type="button"
+                onClick={() => toggle(o.value)}
+                className={cn(
+                  "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent",
+                  active && "bg-accent/50",
+                )}
+              >
+                <span className={cn("grid h-4 w-4 place-items-center rounded border", active ? "bg-primary border-primary text-primary-foreground" : "border-input")}>
+                  {active && <Check className="h-3 w-3" />}
+                </span>
+                <span className="truncate flex-1 text-left">{o.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function CouponsCard() {
   const qc = useQueryClient();
   const list = useServerFn(adminListCoupons);
   const create = useServerFn(adminCreateCoupon);
   const update = useServerFn(adminUpdateCoupon);
   const del = useServerFn(adminDeleteCoupon);
+  const listUsersFn = useServerFn(adminListUsers);
   const { data } = useQuery({ queryKey: ["admin-coupons"], queryFn: () => list() });
+  const { data: services } = useQuery({
+    queryKey: ["admin-services-picker"],
+    queryFn: async () => {
+      const { data } = await supabase.from("services").select("id,name,category").eq("active", true).order("category");
+      return data ?? [];
+    },
+  });
+  const { data: users } = useQuery({ queryKey: ["admin-users-picker"], queryFn: () => listUsersFn() });
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<any>(defaultCoupon());
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const [confirmStop, setConfirmStop] = useState<any | null>(null);
+  const [serviceScope, setServiceScope] = useState<"all" | "selected">("all");
 
   function defaultCoupon() {
     return {
