@@ -357,26 +357,54 @@ function TaxCard({ settings, save, qc }: any) {
   const [enabled, setEnabled] = useState(!!cur.enabled);
   const [name, setName] = useState<string>(cur.name ?? "VAT");
   const [rate, setRate] = useState<number>(Number(cur.rate ?? 0));
-  const [appliesAll, setAppliesAll] = useState<boolean>(cur.applies_to_all_services !== false);
+  const [serviceScope, setServiceScope] = useState<"all" | "selected">(cur.applies_to_all_services === false ? "selected" : "all");
+  const [serviceIds, setServiceIds] = useState<string[]>(Array.isArray(cur.service_ids) ? cur.service_ids : []);
   const [showBreakdown, setShowBreakdown] = useState<boolean>(cur.show_breakdown !== false);
-  const [countriesAll, setCountriesAll] = useState<boolean>(!Array.isArray(cur.countries) || cur.countries.includes("__all__"));
+  const initialCountriesAll = !Array.isArray(cur.countries) || cur.countries.includes("__all__");
+  const [countryScope, setCountryScope] = useState<"all" | "selected">(initialCountriesAll ? "all" : "selected");
+  const [countryCodes, setCountryCodes] = useState<string[]>(initialCountriesAll ? [] : (cur.countries ?? []));
+
+  const { data: services } = useQuery({
+    queryKey: ["admin-services-picker"],
+    queryFn: async () => {
+      const { data } = await supabase.from("services").select("id,name,category").eq("active", true).order("category");
+      return data ?? [];
+    },
+  });
 
   useEffect(() => {
     setEnabled(!!cur.enabled);
     setName(cur.name ?? "VAT");
     setRate(Number(cur.rate ?? 0));
-    setAppliesAll(cur.applies_to_all_services !== false);
+    setServiceScope(cur.applies_to_all_services === false ? "selected" : "all");
+    setServiceIds(Array.isArray(cur.service_ids) ? cur.service_ids : []);
     setShowBreakdown(cur.show_breakdown !== false);
-    setCountriesAll(!Array.isArray(cur.countries) || cur.countries.includes("__all__"));
-  }, [settings]);
+    const cAll = !Array.isArray(cur.countries) || cur.countries.includes("__all__");
+    setCountryScope(cAll ? "all" : "selected");
+    setCountryCodes(cAll ? [] : (cur.countries ?? []));
+  }, [settings]); // eslint-disable-line
+
+  const savedServiceIds: string[] = Array.isArray(cur.service_ids) ? cur.service_ids : [];
+  const savedCountries: string[] = Array.isArray(cur.countries) ? cur.countries : ["__all__"];
+  const sameArr = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+  const dirty =
+    enabled !== !!cur.enabled ||
+    (name ?? "") !== (cur.name ?? "VAT") ||
+    Number(rate) !== Number(cur.rate ?? 0) ||
+    showBreakdown !== (cur.show_breakdown !== false) ||
+    (serviceScope === "all") !== (cur.applies_to_all_services !== false) ||
+    !sameArr([...serviceIds].sort(), [...savedServiceIds].sort()) ||
+    (countryScope === "all") !== initialCountriesAll ||
+    !sameArr([...countryCodes].sort(), [...(savedCountries.filter(c => c !== "__all__"))].sort());
 
   async function onSave() {
     try {
       await save({ data: { key: "tax_config", value: {
         enabled, name: name.trim() || "Tax", rate: Number(rate) || 0,
-        applies_to_all_services: appliesAll, service_ids: cur.service_ids ?? [],
+        applies_to_all_services: serviceScope === "all",
+        service_ids: serviceScope === "all" ? [] : serviceIds,
         show_breakdown: showBreakdown,
-        countries: countriesAll ? ["__all__"] : (cur.countries ?? []),
+        countries: countryScope === "all" ? ["__all__"] : countryCodes,
       }}});
       toast.success("Tax settings saved");
       qc.invalidateQueries({ queryKey: ["app-settings"] });
@@ -397,19 +425,53 @@ function TaxCard({ settings, save, qc }: any) {
         <div><Label>Tax name</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="VAT, GST, Sales Tax" /></div>
         <div><Label>Tax rate (%)</Label><Input type="number" step="0.01" value={rate} onChange={(e) => setRate(Number(e.target.value))} /></div>
       </div>
-      <div className="flex items-center gap-3">
-        <Switch checked={appliesAll} onCheckedChange={(v) => setAppliesAll(!!v)} />
-        <Label>Apply to all services</Label>
+      <div className="grid gap-3 md:grid-cols-2">
+        <div>
+          <Label>Apply to services</Label>
+          <select className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={serviceScope} onChange={(e) => setServiceScope(e.target.value as any)}>
+            <option value="all">All services</option>
+            <option value="selected">Selected services</option>
+          </select>
+        </div>
+        {serviceScope === "selected" && (
+          <div>
+            <Label>Choose services</Label>
+            <MultiSelectDropdown
+              label="services"
+              allLabel="Select services"
+              options={(services ?? []).map((s: any) => ({ value: s.id, label: s.name, keywords: s.category ?? "" }))}
+              values={serviceIds}
+              onChange={setServiceIds}
+            />
+          </div>
+        )}
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        <div>
+          <Label>Apply to countries</Label>
+          <select className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={countryScope} onChange={(e) => setCountryScope(e.target.value as any)}>
+            <option value="all">All countries</option>
+            <option value="selected">Selected countries</option>
+          </select>
+        </div>
+        {countryScope === "selected" && (
+          <div>
+            <Label>Choose countries</Label>
+            <MultiSelectDropdown
+              label="countries"
+              allLabel="Select countries"
+              options={COUNTRIES.map(c => ({ value: c.code, label: c.name, keywords: c.code }))}
+              values={countryCodes}
+              onChange={setCountryCodes}
+            />
+          </div>
+        )}
       </div>
       <div className="flex items-center gap-3">
         <Switch checked={showBreakdown} onCheckedChange={(v) => setShowBreakdown(!!v)} />
         <Label>Show tax breakdown at checkout</Label>
       </div>
-      <div className="flex items-center gap-3">
-        <Switch checked={countriesAll} onCheckedChange={(v) => setCountriesAll(!!v)} />
-        <Label>Apply to all countries</Label>
-      </div>
-      <div className="flex justify-end"><Button onClick={onSave}>Save</Button></div>
+      <DirtyFooter dirty={dirty} onSave={onSave} />
     </Card>
   );
 }
