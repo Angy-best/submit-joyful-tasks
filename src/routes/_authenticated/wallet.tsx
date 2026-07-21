@@ -66,6 +66,10 @@ function WalletPage() {
             <p className="mt-2 font-display text-5xl">{formatUsd(Number(profile?.wallet_balance ?? 0))}</p>
           </Card>
 
+          <Card className="mt-6 p-5 lg:hidden">
+            <AddFundsForm amount={amount} setAmount={setAmount} method={method} setMethod={setMethod} busy={busy} handleAdd={handleAdd} />
+          </Card>
+
           <h2 className="mt-8 font-display text-2xl">Transaction History</h2>
           <Card className="mt-3 divide-y divide-border">
             {(txs ?? []).map(t => {
@@ -110,43 +114,54 @@ function WalletPage() {
           </Card>
         </div>
 
-        <aside>
+        <aside className="hidden lg:block">
           <Card className="p-5">
-            <h3 className="font-display text-xl">Add Funds</h3>
-            <div className="mt-4 space-y-3">
-              <div>
-                <Label htmlFor="amt">Amount (USD)</Label>
-                <Input
-                  id="amt"
-                  type="number"
-                  inputMode="decimal"
-                  step="0.01"
-                  min={5}
-                  max={7000}
-                  placeholder="e.g. 100.50"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                />
-                
-              </div>
-              <div>
-                <Label>Payment method</Label>
-                <div className="mt-1 grid grid-cols-2 gap-2">
-                  {METHODS.map(m => (
-                    <button key={m} type="button" onClick={() => setMethod(m)}
-                      className={`rounded-md border px-3 py-2 text-sm ${method === m ? "border-accent bg-accent/10" : "border-border hover:bg-secondary"}`}>
-                      {m}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <Button className="w-full" onClick={handleAdd} disabled={busy || !Number(amount) || Number(amount) <= 0}>
-                {busy ? "Processing…" : `Add ${Number(amount) > 0 ? formatUsd(Number(amount)) : "Funds"}`}
-              </Button>
-            </div>
+            <AddFundsForm amount={amount} setAmount={setAmount} method={method} setMethod={setMethod} busy={busy} handleAdd={handleAdd} />
           </Card>
         </aside>
       </div>
     </AppShell>
+  );
+}
+
+function AddFundsForm({ amount, setAmount, method, setMethod, busy, handleAdd }: {
+  amount: string; setAmount: (v: string) => void;
+  method: string; setMethod: (v: string) => void;
+  busy: boolean; handleAdd: () => void;
+}) {
+  return (
+    <>
+      <h3 className="font-display text-xl">Add Funds</h3>
+      <div className="mt-4 space-y-3">
+        <div>
+          <Label htmlFor="amt">Amount (USD)</Label>
+          <Input
+            id="amt"
+            type="number"
+            inputMode="decimal"
+            step="0.01"
+            min={5}
+            max={7000}
+            placeholder="e.g. 100.50"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+        </div>
+        <div>
+          <Label>Payment method</Label>
+          <div className="mt-1 grid grid-cols-2 gap-2">
+            {METHODS.map(m => (
+              <button key={m} type="button" onClick={() => setMethod(m)}
+                className={`rounded-md border px-3 py-2 text-sm ${method === m ? "border-accent bg-accent/10" : "border-border hover:bg-secondary"}`}>
+                {m}
+              </button>
+            ))}
+          </div>
+        </div>
+        <Button className="w-full" onClick={handleAdd} disabled={busy || !Number(amount) || Number(amount) <= 0}>
+          {busy ? "Processing…" : `Add ${Number(amount) > 0 ? formatUsd(Number(amount)) : "Funds"}`}
+        </Button>
+      </div>
+    </>
   );
 }

@@ -32,7 +32,11 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Trash2, Play, Upload, RefreshCw, Plus, Ban } from "lucide-react";
+import { Trash2, Play, Upload, RefreshCw, Plus, Ban, Check, ChevronDown } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { adminListUsers } from "@/lib/admin.functions";
+import { COUNTRIES } from "@/lib/countries";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/settings")({
   component: AdminSettings,
@@ -64,17 +68,92 @@ function AdminSettings() {
   );
 }
 
+// Multi-select dropdown with search. Renders "All X" or "N selected".
+function MultiSelectDropdown({
+  label, options, values, onChange, allLabel = "All",
+}: {
+  label: string;
+  options: { value: string; label: string; keywords?: string }[];
+  values: string[];
+  onChange: (next: string[]) => void;
+  allLabel?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter(o => `${o.label} ${o.keywords ?? ""}`.toLowerCase().includes(q));
+  }, [options, query]);
+  const allSelected = values.length === 0 || values.length === options.length;
+  const summary = allSelected ? allLabel : `${values.length} selected`;
+  function toggle(v: string) {
+    onChange(values.includes(v) ? values.filter(x => x !== v) : [...values, v]);
+  }
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline" className="w-full justify-between font-normal">
+          <span className="truncate">{summary}</span>
+          <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="p-0 w-[--radix-popover-trigger-width] min-w-[280px]" align="start">
+        <div className="p-2 border-b border-border">
+          <Input placeholder={`Search ${label.toLowerCase()}...`} value={query} onChange={(e) => setQuery(e.target.value)} className="h-8" />
+        </div>
+        <div className="p-2 border-b border-border flex gap-2">
+          <Button size="sm" variant="outline" className="flex-1 h-7" onClick={() => onChange(options.map(o => o.value))}>Select all</Button>
+          <Button size="sm" variant="ghost" className="flex-1 h-7" onClick={() => onChange([])}>Clear</Button>
+        </div>
+        <div className="max-h-[300px] overflow-auto p-1">
+          {filtered.length === 0 && <p className="p-3 text-center text-xs text-muted-foreground">No matches.</p>}
+          {filtered.map(o => {
+            const active = values.includes(o.value);
+            return (
+              <button
+                key={o.value}
+                type="button"
+                onClick={() => toggle(o.value)}
+                className={cn(
+                  "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent",
+                  active && "bg-accent/50",
+                )}
+              >
+                <span className={cn("grid h-4 w-4 place-items-center rounded border", active ? "bg-primary border-primary text-primary-foreground" : "border-input")}>
+                  {active && <Check className="h-3 w-3" />}
+                </span>
+                <span className="truncate flex-1 text-left">{o.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function CouponsCard() {
   const qc = useQueryClient();
   const list = useServerFn(adminListCoupons);
   const create = useServerFn(adminCreateCoupon);
   const update = useServerFn(adminUpdateCoupon);
   const del = useServerFn(adminDeleteCoupon);
+  const listUsersFn = useServerFn(adminListUsers);
   const { data } = useQuery({ queryKey: ["admin-coupons"], queryFn: () => list() });
+  const { data: services } = useQuery({
+    queryKey: ["admin-services-picker"],
+    queryFn: async () => {
+      const { data } = await supabase.from("services").select("id,name,category").eq("active", true).order("category");
+      return data ?? [];
+    },
+  });
+  const { data: users } = useQuery({ queryKey: ["admin-users-picker"], queryFn: () => listUsersFn() });
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<any>(defaultCoupon());
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const [confirmStop, setConfirmStop] = useState<any | null>(null);
+  const [serviceScope, setServiceScope] = useState<"all" | "selected">("all");
 
   function defaultCoupon() {
     return {
@@ -148,9 +227,50 @@ function CouponsCard() {
               <option value="specific_users">Specific users</option>
             </select>
           </div>
-          <div className="flex items-center gap-3 pt-6">
-            <Switch checked={form.applies_to_all_services} onCheckedChange={(v) => setForm({ ...form, applies_to_all_services: !!v })} />
-            <Label>Apply to all services</Label>
+          {form.audience === "specific_users" && (
+            <div className="md:col-span-2">
+              <Label>Specific users</Label>
+              <MultiSelectDropdown
+                label="users"
+                allLabel="Select users"
+                options={(users ?? []).map((u: any) => ({
+                  value: u.id,
+                  label: `${(u.first_name ?? "").trim()} ${(u.last_name ?? "").trim()}`.trim() || u.email || u.user_code || u.id,
+                  keywords: `${u.email ?? ""} ${u.user_code ?? ""} ${u.phone ?? ""} ${u.country ?? ""}`,
+                }))}
+                values={form.user_ids}
+                onChange={(v) => setForm({ ...form, user_ids: v })}
+              />
+            </div>
+          )}
+          <div className="md:col-span-2 grid gap-2 md:grid-cols-2">
+            <div>
+              <Label>Applicable services</Label>
+              <select
+                className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                value={serviceScope}
+                onChange={(e) => {
+                  const v = e.target.value as "all" | "selected";
+                  setServiceScope(v);
+                  setForm({ ...form, applies_to_all_services: v === "all", service_ids: v === "all" ? [] : form.service_ids });
+                }}
+              >
+                <option value="all">All services</option>
+                <option value="selected">Selected services</option>
+              </select>
+            </div>
+            {serviceScope === "selected" && (
+              <div>
+                <Label>Choose services</Label>
+                <MultiSelectDropdown
+                  label="services"
+                  allLabel="Select services"
+                  options={(services ?? []).map((s: any) => ({ value: s.id, label: s.name, keywords: s.category ?? "" }))}
+                  values={form.service_ids}
+                  onChange={(v) => setForm({ ...form, service_ids: v })}
+                />
+              </div>
+            )}
           </div>
           <div className="flex items-center gap-3 pt-6">
             <Switch checked={form.active} onCheckedChange={(v) => setForm({ ...form, active: !!v })} />
@@ -237,26 +357,54 @@ function TaxCard({ settings, save, qc }: any) {
   const [enabled, setEnabled] = useState(!!cur.enabled);
   const [name, setName] = useState<string>(cur.name ?? "VAT");
   const [rate, setRate] = useState<number>(Number(cur.rate ?? 0));
-  const [appliesAll, setAppliesAll] = useState<boolean>(cur.applies_to_all_services !== false);
+  const [serviceScope, setServiceScope] = useState<"all" | "selected">(cur.applies_to_all_services === false ? "selected" : "all");
+  const [serviceIds, setServiceIds] = useState<string[]>(Array.isArray(cur.service_ids) ? cur.service_ids : []);
   const [showBreakdown, setShowBreakdown] = useState<boolean>(cur.show_breakdown !== false);
-  const [countriesAll, setCountriesAll] = useState<boolean>(!Array.isArray(cur.countries) || cur.countries.includes("__all__"));
+  const initialCountriesAll = !Array.isArray(cur.countries) || cur.countries.includes("__all__");
+  const [countryScope, setCountryScope] = useState<"all" | "selected">(initialCountriesAll ? "all" : "selected");
+  const [countryCodes, setCountryCodes] = useState<string[]>(initialCountriesAll ? [] : (cur.countries ?? []));
+
+  const { data: services } = useQuery({
+    queryKey: ["admin-services-picker"],
+    queryFn: async () => {
+      const { data } = await supabase.from("services").select("id,name,category").eq("active", true).order("category");
+      return data ?? [];
+    },
+  });
 
   useEffect(() => {
     setEnabled(!!cur.enabled);
     setName(cur.name ?? "VAT");
     setRate(Number(cur.rate ?? 0));
-    setAppliesAll(cur.applies_to_all_services !== false);
+    setServiceScope(cur.applies_to_all_services === false ? "selected" : "all");
+    setServiceIds(Array.isArray(cur.service_ids) ? cur.service_ids : []);
     setShowBreakdown(cur.show_breakdown !== false);
-    setCountriesAll(!Array.isArray(cur.countries) || cur.countries.includes("__all__"));
-  }, [settings]);
+    const cAll = !Array.isArray(cur.countries) || cur.countries.includes("__all__");
+    setCountryScope(cAll ? "all" : "selected");
+    setCountryCodes(cAll ? [] : (cur.countries ?? []));
+  }, [settings]); // eslint-disable-line
+
+  const savedServiceIds: string[] = Array.isArray(cur.service_ids) ? cur.service_ids : [];
+  const savedCountries: string[] = Array.isArray(cur.countries) ? cur.countries : ["__all__"];
+  const sameArr = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+  const dirty =
+    enabled !== !!cur.enabled ||
+    (name ?? "") !== (cur.name ?? "VAT") ||
+    Number(rate) !== Number(cur.rate ?? 0) ||
+    showBreakdown !== (cur.show_breakdown !== false) ||
+    (serviceScope === "all") !== (cur.applies_to_all_services !== false) ||
+    !sameArr([...serviceIds].sort(), [...savedServiceIds].sort()) ||
+    (countryScope === "all") !== initialCountriesAll ||
+    !sameArr([...countryCodes].sort(), [...(savedCountries.filter(c => c !== "__all__"))].sort());
 
   async function onSave() {
     try {
       await save({ data: { key: "tax_config", value: {
         enabled, name: name.trim() || "Tax", rate: Number(rate) || 0,
-        applies_to_all_services: appliesAll, service_ids: cur.service_ids ?? [],
+        applies_to_all_services: serviceScope === "all",
+        service_ids: serviceScope === "all" ? [] : serviceIds,
         show_breakdown: showBreakdown,
-        countries: countriesAll ? ["__all__"] : (cur.countries ?? []),
+        countries: countryScope === "all" ? ["__all__"] : countryCodes,
       }}});
       toast.success("Tax settings saved");
       qc.invalidateQueries({ queryKey: ["app-settings"] });
@@ -277,19 +425,53 @@ function TaxCard({ settings, save, qc }: any) {
         <div><Label>Tax name</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="VAT, GST, Sales Tax" /></div>
         <div><Label>Tax rate (%)</Label><Input type="number" step="0.01" value={rate} onChange={(e) => setRate(Number(e.target.value))} /></div>
       </div>
-      <div className="flex items-center gap-3">
-        <Switch checked={appliesAll} onCheckedChange={(v) => setAppliesAll(!!v)} />
-        <Label>Apply to all services</Label>
+      <div className="grid gap-3 md:grid-cols-2">
+        <div>
+          <Label>Apply to services</Label>
+          <select className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={serviceScope} onChange={(e) => setServiceScope(e.target.value as any)}>
+            <option value="all">All services</option>
+            <option value="selected">Selected services</option>
+          </select>
+        </div>
+        {serviceScope === "selected" && (
+          <div>
+            <Label>Choose services</Label>
+            <MultiSelectDropdown
+              label="services"
+              allLabel="Select services"
+              options={(services ?? []).map((s: any) => ({ value: s.id, label: s.name, keywords: s.category ?? "" }))}
+              values={serviceIds}
+              onChange={setServiceIds}
+            />
+          </div>
+        )}
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        <div>
+          <Label>Apply to countries</Label>
+          <select className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={countryScope} onChange={(e) => setCountryScope(e.target.value as any)}>
+            <option value="all">All countries</option>
+            <option value="selected">Selected countries</option>
+          </select>
+        </div>
+        {countryScope === "selected" && (
+          <div>
+            <Label>Choose countries</Label>
+            <MultiSelectDropdown
+              label="countries"
+              allLabel="Select countries"
+              options={COUNTRIES.map(c => ({ value: c.code, label: c.name, keywords: c.code }))}
+              values={countryCodes}
+              onChange={setCountryCodes}
+            />
+          </div>
+        )}
       </div>
       <div className="flex items-center gap-3">
         <Switch checked={showBreakdown} onCheckedChange={(v) => setShowBreakdown(!!v)} />
         <Label>Show tax breakdown at checkout</Label>
       </div>
-      <div className="flex items-center gap-3">
-        <Switch checked={countriesAll} onCheckedChange={(v) => setCountriesAll(!!v)} />
-        <Label>Apply to all countries</Label>
-      </div>
-      <div className="flex justify-end"><Button onClick={onSave}>Save</Button></div>
+      <DirtyFooter dirty={dirty} onSave={onSave} />
     </Card>
   );
 }

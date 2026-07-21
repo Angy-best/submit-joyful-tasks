@@ -18,6 +18,10 @@ import { LANGUAGES } from "@/lib/languages";
 import { COUNTRIES } from "@/lib/countries";
 import { FilePreviewDialog, type PreviewFile } from "@/components/FilePreviewDialog";
 import { saveDraft, deleteDraft, getDraft } from "@/lib/drafts";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 // Per-slug extra selection fields (dropdowns) rendered alongside standard fields.
 type ExtraSpec = { key: string; label: string; required: boolean; options: string[] };
@@ -169,6 +173,7 @@ function OrderPage() {
   const [couponInput, setCouponInput] = useState("");
   const [applied, setApplied] = useState<{ code: string; discount: number } | null>(null);
   const [couponBusy, setCouponBusy] = useState(false);
+  const [confirmPay, setConfirmPay] = useState(false);
   const previewCouponFn = useServerFn(previewCoupon);
   const hydrated = useRef(false);
   const extrasSpec = EXTRAS[slug] ?? [];
@@ -468,7 +473,7 @@ function OrderPage() {
             <div className="pt-2">
               <Label htmlFor="coupon" className="text-xs">Coupon code</Label>
               <div className="mt-1 flex gap-2">
-                <Input id="coupon" value={couponInput} onChange={(e) => setCouponInput(e.target.value.toUpperCase())} placeholder="e.g. WELCOME10" disabled={!!applied} />
+                <Input id="coupon" value={couponInput} onChange={(e) => setCouponInput(e.target.value.toUpperCase())} placeholder="" disabled={!!applied} />
                 {applied ? (
                   <Button variant="outline" size="sm" onClick={() => { setApplied(null); setCouponInput(""); }}>Remove</Button>
                 ) : (
@@ -501,9 +506,23 @@ function OrderPage() {
           {!canAfford && price > 0 && (
             <Link to="/wallet"><Button variant="outline" className="w-full">Add funds</Button></Link>
           )}
-          <Button className="w-full" onClick={submit} disabled={busy || price <= 0}>
+          <Button className="w-full" onClick={() => setConfirmPay(true)} disabled={busy || price <= 0}>
             {busy ? "Placing order…" : `Pay ${formatUsd(price)} & submit`}
           </Button>
+          <AlertDialog open={confirmPay} onOpenChange={setConfirmPay}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Confirm order</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Pay {formatUsd(price)} from your wallet and submit this order?
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>No</AlertDialogCancel>
+                <AlertDialogAction onClick={(e: any) => { e.preventDefault(); setConfirmPay(false); submit(); }}>Yes, pay & submit</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
           
         </aside>
       </div>
