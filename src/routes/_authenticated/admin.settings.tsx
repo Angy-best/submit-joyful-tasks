@@ -227,9 +227,50 @@ function CouponsCard() {
               <option value="specific_users">Specific users</option>
             </select>
           </div>
-          <div className="flex items-center gap-3 pt-6">
-            <Switch checked={form.applies_to_all_services} onCheckedChange={(v) => setForm({ ...form, applies_to_all_services: !!v })} />
-            <Label>Apply to all services</Label>
+          {form.audience === "specific_users" && (
+            <div className="md:col-span-2">
+              <Label>Specific users</Label>
+              <MultiSelectDropdown
+                label="users"
+                allLabel="Select users"
+                options={(users ?? []).map((u: any) => ({
+                  value: u.id,
+                  label: `${(u.first_name ?? "").trim()} ${(u.last_name ?? "").trim()}`.trim() || u.email || u.user_code || u.id,
+                  keywords: `${u.email ?? ""} ${u.user_code ?? ""} ${u.phone ?? ""} ${u.country ?? ""}`,
+                }))}
+                values={form.user_ids}
+                onChange={(v) => setForm({ ...form, user_ids: v })}
+              />
+            </div>
+          )}
+          <div className="md:col-span-2 grid gap-2 md:grid-cols-2">
+            <div>
+              <Label>Applicable services</Label>
+              <select
+                className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                value={serviceScope}
+                onChange={(e) => {
+                  const v = e.target.value as "all" | "selected";
+                  setServiceScope(v);
+                  setForm({ ...form, applies_to_all_services: v === "all", service_ids: v === "all" ? [] : form.service_ids });
+                }}
+              >
+                <option value="all">All services</option>
+                <option value="selected">Selected services</option>
+              </select>
+            </div>
+            {serviceScope === "selected" && (
+              <div>
+                <Label>Choose services</Label>
+                <MultiSelectDropdown
+                  label="services"
+                  allLabel="Select services"
+                  options={(services ?? []).map((s: any) => ({ value: s.id, label: s.name, keywords: s.category ?? "" }))}
+                  values={form.service_ids}
+                  onChange={(v) => setForm({ ...form, service_ids: v })}
+                />
+              </div>
+            )}
           </div>
           <div className="flex items-center gap-3 pt-6">
             <Switch checked={form.active} onCheckedChange={(v) => setForm({ ...form, active: !!v })} />
