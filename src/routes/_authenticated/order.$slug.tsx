@@ -519,7 +519,7 @@ function OrderPage() {
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>No</AlertDialogCancel>
-                <AlertDialogAction onClick={(e) => { e.preventDefault(); setConfirmPay(false); submit(); }}>Yes, pay & submit</AlertDialogAction>
+                <AlertDialogAction onClick={(e: any) => { e.preventDefault(); setConfirmPay(false); submit(); }}>Yes, pay & submit</AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
