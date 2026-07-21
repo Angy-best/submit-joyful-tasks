@@ -18,6 +18,10 @@ import { LANGUAGES } from "@/lib/languages";
 import { COUNTRIES } from "@/lib/countries";
 import { FilePreviewDialog, type PreviewFile } from "@/components/FilePreviewDialog";
 import { saveDraft, deleteDraft, getDraft } from "@/lib/drafts";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 // Per-slug extra selection fields (dropdowns) rendered alongside standard fields.
 type ExtraSpec = { key: string; label: string; required: boolean; options: string[] };
