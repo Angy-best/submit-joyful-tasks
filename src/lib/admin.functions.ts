@@ -790,14 +790,14 @@ export const adminListNotifications = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin(context.supabase, context.userId);
-    async function safe<T>(p: Promise<{ data: T | null; error: any }>): Promise<T[]> {
-      try { const { data } = await p; return (data as any) ?? []; } catch { return []; }
+    async function safe(qb: any): Promise<any[]> {
+      try { const { data } = await qb; return data ?? []; } catch { return []; }
     }
     const [orders, tickets, msgs, replies] = await Promise.all([
-      safe<any>(context.supabase.from("orders").select("id,order_code,service_name,title,status,created_at,user_id,updated_at").order("created_at", { ascending: false }).limit(100)),
-      safe<any>(context.supabase.from("support_tickets").select("id,subject,body,status,created_at,updated_at,user_id").order("updated_at", { ascending: false }).limit(100)),
-      safe<any>(context.supabase.from("messages").select("id,order_id,body,created_at,sender_id,is_admin").eq("is_admin", false).order("created_at", { ascending: false }).limit(100)),
-      safe<any>(context.supabase.from("support_replies").select("id,ticket_id,body,created_at,author_id,from_admin").eq("from_admin", false).order("created_at", { ascending: false }).limit(100)),
+      safe(context.supabase.from("orders").select("id,order_code,service_name,title,status,created_at,user_id,updated_at").order("created_at", { ascending: false }).limit(100)),
+      safe(context.supabase.from("support_tickets").select("id,subject,body,status,created_at,updated_at,user_id").order("updated_at", { ascending: false }).limit(100)),
+      safe(context.supabase.from("messages").select("id,order_id,body,created_at,sender_id,is_admin").eq("is_admin", false).order("created_at", { ascending: false }).limit(100)),
+      safe(context.supabase.from("support_replies").select("id,ticket_id,body,created_at,author_id,from_admin").eq("from_admin", false).order("created_at", { ascending: false }).limit(100)),
     ]);
     const notifications: any[] = [];
     for (const o of orders) {
