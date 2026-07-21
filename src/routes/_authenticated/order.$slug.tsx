@@ -501,9 +501,23 @@ function OrderPage() {
           {!canAfford && price > 0 && (
             <Link to="/wallet"><Button variant="outline" className="w-full">Add funds</Button></Link>
           )}
-          <Button className="w-full" onClick={submit} disabled={busy || price <= 0}>
+          <Button className="w-full" onClick={() => setConfirmPay(true)} disabled={busy || price <= 0}>
             {busy ? "Placing order…" : `Pay ${formatUsd(price)} & submit`}
           </Button>
+          <AlertDialog open={confirmPay} onOpenChange={setConfirmPay}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Confirm order</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Pay {formatUsd(price)} from your wallet and submit this order?
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>No</AlertDialogCancel>
+                <AlertDialogAction onClick={(e) => { e.preventDefault(); setConfirmPay(false); submit(); }}>Yes, pay & submit</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
           
         </aside>
       </div>
