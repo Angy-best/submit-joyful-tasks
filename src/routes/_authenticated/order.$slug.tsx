@@ -169,6 +169,7 @@ function OrderPage() {
   const [couponInput, setCouponInput] = useState("");
   const [applied, setApplied] = useState<{ code: string; discount: number } | null>(null);
   const [couponBusy, setCouponBusy] = useState(false);
+  const [confirmPay, setConfirmPay] = useState(false);
   const previewCouponFn = useServerFn(previewCoupon);
   const hydrated = useRef(false);
   const extrasSpec = EXTRAS[slug] ?? [];
