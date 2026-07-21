@@ -468,7 +468,7 @@ function OrderPage() {
             <div className="pt-2">
               <Label htmlFor="coupon" className="text-xs">Coupon code</Label>
               <div className="mt-1 flex gap-2">
-                <Input id="coupon" value={couponInput} onChange={(e) => setCouponInput(e.target.value.toUpperCase())} placeholder="e.g. WELCOME10" disabled={!!applied} />
+                <Input id="coupon" value={couponInput} onChange={(e) => setCouponInput(e.target.value.toUpperCase())} placeholder="" disabled={!!applied} />
                 {applied ? (
                   <Button variant="outline" size="sm" onClick={() => { setApplied(null); setCouponInput(""); }}>Remove</Button>
                 ) : (
