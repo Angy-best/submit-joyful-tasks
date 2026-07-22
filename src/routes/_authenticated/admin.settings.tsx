@@ -1130,8 +1130,8 @@ function FilesCard() {
                   />
                 </td>
                 <td className="p-2">
-                  <p className="truncate max-w-md">{f.name}</p>
-                  <p className="text-xs text-muted-foreground truncate max-w-md">{f.path}</p>
+                  <p className="break-all">{f.name}</p>
+                  <p className="text-xs text-muted-foreground break-all">{f.path}</p>
                 </td>
                 <td className="p-2">{humanSize(Number(f.size))}</td>
                 <td className="p-2 text-xs text-muted-foreground">{f.created_at ? new Date(f.created_at).toLocaleString() : "—"}</td>
