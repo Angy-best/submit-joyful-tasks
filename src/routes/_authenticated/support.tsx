@@ -53,8 +53,8 @@ function SupportPage() {
       </div>
       <p className="mt-2 text-sm text-muted-foreground sm:text-base">Open a ticket and our team will reply here.</p>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_360px]">
-        <Card className="p-4 sm:p-6">
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <Card className="p-4 sm:p-6 min-w-0">
           <h2 className="font-display text-xl sm:text-2xl">New ticket</h2>
           <form
             className="mt-4 grid gap-3"
@@ -78,7 +78,7 @@ function SupportPage() {
           </form>
         </Card>
 
-        <Card className="p-4">
+        <Card className="p-4 min-w-0">
           <h3 className="font-display text-xl px-2">Your tickets</h3>
           <div className="mt-2 divide-y divide-border">
             {(tickets ?? []).length === 0 && (
@@ -86,12 +86,12 @@ function SupportPage() {
             )}
             {(tickets ?? []).map((t: any) => (
               <button key={t.id} onClick={() => setOpenTicket(t.id)}
-                className="w-full text-left px-3 py-3 hover:bg-muted/60 rounded-md">
+                className="w-full text-left px-3 py-3 hover:bg-muted/60 rounded-md min-w-0">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-medium truncate">{t.subject}</p>
-                  <span className="text-xs uppercase tracking-wide text-muted-foreground">{t.status}</span>
+                  <p className="font-medium break-words min-w-0 flex-1">{t.subject}</p>
+                  <span className="text-xs uppercase tracking-wide text-muted-foreground shrink-0">{t.status}</span>
                 </div>
-                <p className="text-xs text-muted-foreground truncate">{t.body}</p>
+                <p className="text-xs text-muted-foreground break-words">{t.body}</p>
               </button>
             ))}
           </div>
