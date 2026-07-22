@@ -284,3 +284,41 @@ function InfoRow({ icon, label, value }: { icon: ReactNode; label: string; value
     </div>
   );
 }
+
+function SessionsList({ sessions, isOwner, userId, onTerminate }: {
+  sessions: any[]; isOwner: boolean; userId: string | null; onTerminate: (s: any) => void;
+}) {
+  const [showAll, setShowAll] = useState(false);
+  if (sessions.length === 0) return <p className="text-sm text-muted-foreground">No recorded sessions yet.</p>;
+  const visible = showAll ? sessions : sessions.slice(0, 3);
+  return (
+    <div className="space-y-2">
+      {visible.map((s: any) => (
+        <div key={s.id} className={`rounded border border-border p-3 text-sm ${s.terminated_at ? "opacity-60" : ""}`}>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="min-w-0">
+              <div className="font-medium break-words">{s.device_name} · {s.browser} · {s.device_type}</div>
+              <div className="text-xs text-muted-foreground break-words">
+                IP Address: <span className="font-mono">{s.ip ?? "—"}</span> · {[s.city, s.country].filter(Boolean).join(", ") || "Unknown"} · ISP: {s.isp ?? "—"}
+              </div>
+              <div className="text-xs text-muted-foreground">
+                First: {new Date(s.first_seen).toLocaleString()} · Last: {new Date(s.last_seen).toLocaleString()}
+                {s.terminated_at && <> · <span className="text-red-500">Terminated {new Date(s.terminated_at).toLocaleString()}</span></>}
+              </div>
+            </div>
+            {!s.terminated_at && !!userId && !isOwner && (
+              <Button size="sm" variant="outline" onClick={() => onTerminate(s)}>
+                <LogOut className="h-3 w-3 mr-1" />Terminate
+              </Button>
+            )}
+          </div>
+        </div>
+      ))}
+      {sessions.length > 3 && (
+        <Button variant="ghost" size="sm" onClick={() => setShowAll(v => !v)}>
+          {showAll ? "Minimize" : `See all (${sessions.length})`}
+        </Button>
+      )}
+    </div>
+  );
+}
