@@ -226,7 +226,7 @@ function AdminOrderDetail() {
                   <div className="flex items-center gap-3 min-w-0">
                     <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
                     <div className="min-w-0">
-                      <p className="truncate text-sm">{a.name}</p>
+                      <p className="break-all text-sm">{a.name}</p>
                       <p className="text-xs text-muted-foreground">{a.mime ?? "file"}{a.size ? ` · ${(a.size / 1024).toFixed(0)} KB` : ""}</p>
                     </div>
                   </div>
@@ -264,7 +264,7 @@ function AdminOrderDetail() {
                       <ul className="mt-2 space-y-1">
                         {userFiles.map((f, i) => (
                           <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
-                            <span className="truncate flex items-center gap-2"><FileIcon className="h-3 w-3" />{f.name}</span>
+                            <span className="break-all flex items-start gap-2 min-w-0"><FileIcon className="h-3 w-3" />{f.name}</span>
                             <Button size="sm" variant="outline" onClick={() => download(f.path)}><Download className="h-3 w-3 mr-1" />Download</Button>
                           </li>
                         ))}
@@ -278,7 +278,7 @@ function AdminOrderDetail() {
                           <ul className="mt-2 space-y-1">
                             {adminFilesArr.map((f, i) => (
                               <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
-                                <span className="truncate flex items-center gap-2"><FileIcon className="h-3 w-3" />{f.name}</span>
+                                <span className="break-all flex items-start gap-2 min-w-0"><FileIcon className="h-3 w-3" />{f.name}</span>
                                 <Button size="sm" variant="outline" onClick={() => download(f.path)}><Download className="h-3 w-3 mr-1" />Download</Button>
                               </li>
                             ))}
@@ -320,7 +320,7 @@ function AdminOrderDetail() {
                       <div className="flex items-center gap-3 min-w-0">
                         <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
                         <div className="min-w-0">
-                          <p className="truncate text-sm">{f.name}</p>
+                          <p className="break-all text-sm">{f.name}</p>
                           <p className="text-xs text-muted-foreground">{f.mime ?? "file"}{f.size ? ` · ${(f.size / 1024).toFixed(0)} KB` : ""}</p>
                         </div>
                       </div>
@@ -370,7 +370,7 @@ function AdminOrderDetail() {
                   <ul className="mt-2 space-y-2">
                     {adminFiles.map((f, i) => (
                       <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
-                        <span className="truncate">{f.name}</span>
+                        <span className="break-all min-w-0">{f.name}</span>
                         <div className="flex gap-1">
                           <Button type="button" size="sm" variant="ghost" onClick={() => { setReplaceIdx(i); replaceRef.current?.click(); }}>
                             <RefreshCcw className="h-4 w-4" />
@@ -478,7 +478,7 @@ function RevisionSubmitForm({ orderId, revisionId, onSubmitted, submitRev }: { o
           <ul className="mt-2 space-y-2">
             {files.map((f, i) => (
               <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
-                <span className="truncate">{f.name}</span>
+                <span className="break-all min-w-0">{f.name}</span>
                 <Button type="button" size="sm" variant="ghost" onClick={() => removeAt(i)}><Trash2 className="h-4 w-4" /></Button>
               </li>
             ))}

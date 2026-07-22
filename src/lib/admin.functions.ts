@@ -601,10 +601,17 @@ export const adminStats = createServerFn({ method: "POST" })
 
     // ==== Wallet deposit totals ====
     // Total wallet deposited = external funds users paid into their wallets (type='deposit').
+    // This value is monotonic: it never decreases when a user places an order (order spend
+    // is money moving inside Submit Tasks, not money leaving the deposit ledger).
     const depositsAllTime = allTxs.filter((t: any) => t.type === "deposit").reduce((s: number, t: any) => s + Number(t.amount || 0), 0);
     const depositsInRange = txsR.filter((t: any) => t.type === "deposit").reduce((s: number, t: any) => s + Number(t.amount || 0), 0);
-    // Current holdings across all user wallets (from profiles table — the ground truth).
+    // Current holdings across all user wallets (from profiles table, ground truth).
     const walletBalanceTotal = allUsers.reduce((s: number, u: any) => s + Number(u.wallet_balance || 0), 0);
+    // Total order balance = money users have spent on orders across the platform.
+    // Excludes rejected orders (fully refunded), and subtracts refunds tied to any
+    // remaining order (rejections, cancellations, credit-code revocations, etc.).
+    const orderSpendAllTime = allOrders.filter(notRejected).reduce((s: number, o: any) => s + Number(o.price || 0), 0);
+    const orderBalance = Math.max(0, orderSpendAllTime - refundTotal);
 
     // ==== Rankings — all use filtered range where relevant ====
     // Most ordered task (service_name)
@@ -704,10 +711,11 @@ export const adminStats = createServerFn({ method: "POST" })
       completed: allOrders.filter((o: any) => o.status === "completed").length,
       pendingRev: revisionRequestsCount,
       revenue: ordersR.filter(notRejected).reduce((s: number, o: any) => s + Number(o.price || 0), 0),
-      deposits: (from || to) ? depositsInRange : depositsAllTime,
+      deposits: depositsAllTime,
       depositsAllTime,
       depositsInRange,
       walletBalanceTotal,
+      orderBalance,
       userCount: usersR.length,
       totalUsers: allUsers.length,
 

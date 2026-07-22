@@ -1050,6 +1050,7 @@ function FilesCard() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [showAllFiles, setShowAllFiles] = useState(false);
   const range = useMemo(() => rangeFor(preset, from, to), [preset, from, to]);
   const { data: files, isFetching } = useQuery({
     queryKey: ["admin-files", range.from, range.to],
@@ -1116,7 +1117,7 @@ function FilesCard() {
             {isFetching && (!files || files.length === 0) && (
               <tr><td colSpan={4} className="p-6 text-center text-muted-foreground">Loading…</td></tr>
             )}
-            {(files ?? []).map((f: any) => (
+            {(showAllFiles ? (files ?? []) : (files ?? []).slice(0, 3)).map((f: any) => (
               <tr key={f.path} className="border-t border-border">
                 <td className="p-2">
                   <input
@@ -1130,8 +1131,8 @@ function FilesCard() {
                   />
                 </td>
                 <td className="p-2">
-                  <p className="truncate max-w-md">{f.name}</p>
-                  <p className="text-xs text-muted-foreground truncate max-w-md">{f.path}</p>
+                  <p className="break-all">{f.name}</p>
+                  <p className="text-xs text-muted-foreground break-all">{f.path}</p>
                 </td>
                 <td className="p-2">{humanSize(Number(f.size))}</td>
                 <td className="p-2 text-xs text-muted-foreground">{f.created_at ? new Date(f.created_at).toLocaleString() : "—"}</td>
@@ -1143,6 +1144,13 @@ function FilesCard() {
           </tbody>
         </table>
       </div>
+      {(files?.length ?? 0) > 3 && (
+        <div>
+          <Button variant="ghost" size="sm" onClick={() => setShowAllFiles(v => !v)}>
+            {showAllFiles ? "Minimize" : `See all (${files?.length ?? 0})`}
+          </Button>
+        </div>
+      )}
     </Card>
   );
 }
