@@ -70,7 +70,7 @@ function SupportPage() {
               <Textarea id="body" required minLength={10} maxLength={5000} rows={6}
                 value={body} onChange={(e) => setBody(e.target.value)} placeholder="Describe your question or issue in detail." />
             </div>
-            <div className="flex justify-end">
+            <div className="flex justify-start">
               <Button type="submit" disabled={createMut.isPending}>
                 {createMut.isPending ? "Creating…" : "Create ticket"}
               </Button>
