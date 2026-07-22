@@ -198,30 +198,7 @@ function DetailView({ selected, kind, onBack }: { selected: { userId: string | n
 
       <Card className="p-4">
         <h3 className="font-display text-lg mb-2">All activity sessions ({activeSessions.length} active / {sessions.length} total)</h3>
-        <div className="space-y-2">
-          {sessions.length === 0 && <p className="text-sm text-muted-foreground">No recorded sessions yet.</p>}
-          {sessions.map((s: any) => (
-            <div key={s.id} className={`rounded border border-border p-3 text-sm ${s.terminated_at ? "opacity-60" : ""}`}>
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="min-w-0">
-                  <div className="font-medium">{s.device_name} · {s.browser} · {s.device_type}</div>
-                  <div className="text-xs text-muted-foreground">
-                    IP Address: <span className="font-mono">{s.ip ?? "—"}</span> · {[s.city, s.country].filter(Boolean).join(", ") || "Unknown"} · ISP: {s.isp ?? "—"}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    First: {new Date(s.first_seen).toLocaleString()} · Last: {new Date(s.last_seen).toLocaleString()}
-                    {s.terminated_at && <> · <span className="text-red-500">Terminated {new Date(s.terminated_at).toLocaleString()}</span></>}
-                  </div>
-                </div>
-                {!s.terminated_at && !!userId && !isOwner && (
-                  <Button size="sm" variant="outline" onClick={() => setConfirmSession(s)}>
-                    <LogOut className="h-3 w-3 mr-1" />Terminate
-                  </Button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+        <SessionsList sessions={sessions} isOwner={isOwner} userId={userId} onTerminate={setConfirmSession} />
       </Card>
 
       {kind === "admin" && (
