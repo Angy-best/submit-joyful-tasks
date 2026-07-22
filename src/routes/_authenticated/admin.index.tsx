@@ -99,11 +99,11 @@ function AdminOverview() {
   const isAll = preset === "all";
   const totals = [
     {
-      l: isAll ? "Total wallet deposited (all-time)" : "Wallet deposited (range)",
-      v: formatUsd(data?.deposits ?? 0),
+      l: "Total wallet deposited (all-time)",
+      v: formatUsd(data?.depositsAllTime ?? data?.deposits ?? 0),
       i: Wallet,
     },
-    { l: "Current wallet balance (all users)", v: formatUsd((data as any)?.walletBalanceTotal ?? 0), i: Wallet },
+    { l: "Total order balance", v: formatUsd((data as any)?.orderBalance ?? 0), i: Wallet },
     { l: "Total users", v: (isAll ? data?.totalUsers : data?.userCount) ?? 0, i: Users },
     { l: "Total orders", v: data?.orderCount ?? 0, i: ShoppingBag },
   ];
