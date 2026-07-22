@@ -1050,6 +1050,7 @@ function FilesCard() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [showAllFiles, setShowAllFiles] = useState(false);
   const range = useMemo(() => rangeFor(preset, from, to), [preset, from, to]);
   const { data: files, isFetching } = useQuery({
     queryKey: ["admin-files", range.from, range.to],
