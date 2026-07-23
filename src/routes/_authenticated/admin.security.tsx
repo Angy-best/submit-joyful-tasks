@@ -301,3 +301,37 @@ function SessionsList({ sessions, isOwner, userId, onTerminate }: {
     </div>
   );
 }
+
+function ActivityLog({ activity }: { activity: any[] }) {
+  const [showAll, setShowAll] = useState(false);
+  const visible = showAll ? activity : activity.slice(0, 3);
+  return (
+    <Card className="p-4">
+      <h3 className="font-display text-lg mb-2">Activity log</h3>
+      <div className="space-y-1">
+        {activity.length === 0 && <p className="text-sm text-muted-foreground">No activity recorded yet.</p>}
+        {visible.map((a: any) => (
+          <div key={a.id} className="text-sm border-b border-border py-2">
+            <div className="flex justify-between gap-2 flex-wrap">
+              <span className="font-medium break-words">{a.action}</span>
+              <span className="text-xs text-muted-foreground">{new Date(a.created_at).toLocaleString()}</span>
+            </div>
+            {(a.target_type || a.target_id) && (
+              <div className="text-xs text-muted-foreground break-words">
+                {a.target_type}{a.target_id ? `: ${a.target_id}` : ""}
+              </div>
+            )}
+            {a.details && <pre className="text-xs text-muted-foreground mt-1 whitespace-pre-wrap break-words">{JSON.stringify(a.details, null, 2)}</pre>}
+          </div>
+        ))}
+      </div>
+      {activity.length > 3 && (
+        <div className="mt-2">
+          <Button variant="outline" size="sm" onClick={() => setShowAll(v => !v)} className="border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive">
+            {showAll ? "Minimize" : `See all (${activity.length})`}
+          </Button>
+        </div>
+      )}
+    </Card>
+  );
+}
