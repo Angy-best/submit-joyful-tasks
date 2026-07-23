@@ -201,28 +201,7 @@ function DetailView({ selected, kind, onBack }: { selected: { userId: string | n
         <SessionsList sessions={sessions} isOwner={isOwner} userId={userId} onTerminate={setConfirmSession} />
       </Card>
 
-      {kind === "admin" && (
-        <Card className="p-4">
-          <h3 className="font-display text-lg mb-2">Activity log</h3>
-          <div className="space-y-1 max-h-96 overflow-auto">
-            {activity.length === 0 && <p className="text-sm text-muted-foreground">No activity recorded yet.</p>}
-            {activity.map((a: any) => (
-              <div key={a.id} className="text-sm border-b border-border py-2">
-                <div className="flex justify-between gap-2 flex-wrap">
-                  <span className="font-medium">{a.action}</span>
-                  <span className="text-xs text-muted-foreground">{new Date(a.created_at).toLocaleString()}</span>
-                </div>
-                {(a.target_type || a.target_id) && (
-                  <div className="text-xs text-muted-foreground">
-                    {a.target_type}{a.target_id ? `: ${a.target_id}` : ""}
-                  </div>
-                )}
-                {a.details && <pre className="text-xs text-muted-foreground mt-1 whitespace-pre-wrap">{JSON.stringify(a.details, null, 2)}</pre>}
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
+      {kind === "admin" && <ActivityLog activity={activity} />}
 
       <AlertDialog open={!!confirmSession} onOpenChange={(o) => !o && setConfirmSession(null)}>
         <AlertDialogContent>
