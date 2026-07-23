@@ -64,7 +64,7 @@ function CollapsibleRankList({ items, valueLabel, format }: { items: any[]; valu
         })}
       </Card>
       {items.length > 3 && (
-        <Button variant="ghost" size="sm" onClick={() => setShowAll((v) => !v)}>
+        <Button variant="outline" size="sm" onClick={() => setShowAll((v) => !v)} className="border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive">
           {showAll ? "Minimize" : `See all (${items.length})`}
         </Button>
       )}
