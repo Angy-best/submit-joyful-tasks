@@ -206,8 +206,8 @@ function OrderDetail() {
                   <h3 className="font-display text-lg">Request Revision</h3>
                   <p className="text-sm text-muted-foreground">
                     {nextIsFree
-                      ? `First revision is free · ${MAX - used - 1} paid revisions after this ($5 each)`
-                      : `Revision fee $5 · ${MAX - used - 1} paid revision${MAX - used - 1 === 1 ? "" : "s"} left after this`}
+                      ? `First revision is free.`
+                      : `${MAX - used} paid revision${MAX - used === 1 ? "" : "s"} left.`}
                   </p>
                 </div>
                 <Button variant="outline" onClick={() => setRevisionOpen(!revisionOpen)}><RefreshCcw className="mr-1 h-4 w-4" /> Request</Button>
