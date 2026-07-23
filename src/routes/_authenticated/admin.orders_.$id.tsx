@@ -300,6 +300,46 @@ function AdminOrderDetail() {
             </>
           )}
 
+          {/* Previously submitted deliverables — shown alongside pending/delivered revisions so admin can see original context */}
+          {!isCompleted && !isRejected && (revisions ?? []).length > 0 && (completedFiles.length > 0 || (Array.isArray(data.messages) && data.messages.some((m: any) => m.is_admin))) && (
+            <Card className="p-5">
+              <h3 className="font-display text-lg">Previously submitted</h3>
+              <p className="text-sm text-muted-foreground">Original delivery for reference.</p>
+              {completedFiles.length > 0 && (
+                <ul className="mt-3 space-y-2">
+                  {completedFiles.map((f, i) => (
+                    <li key={i} className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words text-sm">{f.name}</p>
+                          <p className="text-xs text-muted-foreground">{f.mime ?? "file"}{f.size ? ` · ${(f.size / 1024).toFixed(0)} KB` : ""}</p>
+                        </div>
+                      </div>
+                      <Button size="sm" variant="outline" onClick={() => download(f.path)}>
+                        <Download className="h-4 w-4 mr-1" /> Download
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {Array.isArray(data.messages) && data.messages.filter((m: any) => m.is_admin).length > 0 && (
+                <div className="mt-4">
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground">Message sent with submission</p>
+                  <ul className="mt-2 space-y-2">
+                    {data.messages.filter((m: any) => m.is_admin).map((m: any) => (
+                      <li key={m.id} className="rounded-md border border-border p-3 text-sm whitespace-pre-line break-words">
+                        <p className="text-xs text-muted-foreground mb-1">{new Date(m.created_at).toLocaleString()}</p>
+                        {m.body}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </Card>
+          )}
+
+
 
           {isRejected ? (
             <Card className="p-5 pointer-events-none select-none opacity-90">
