@@ -244,7 +244,7 @@ function OrderDetail() {
             </Card>
           )}
 
-          {canRequest && (
+          {canRequest && revs.length === 0 && (
             <Card className="p-5">
               <div className="flex items-center justify-between">
                 <div>
