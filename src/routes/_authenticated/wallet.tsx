@@ -173,7 +173,7 @@ function TransactionsList({ txs }: { txs: any[] }) {
       </Card>
       {txs.length > 3 && (
         <div className="mt-2">
-          <Button variant="ghost" size="sm" onClick={() => setShowAll(v => !v)}>
+          <Button variant="outline" size="sm" onClick={() => setShowAll(v => !v)} className="border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive">
             {showAll ? "Minimize" : `See all (${txs.length})`}
           </Button>
         </div>

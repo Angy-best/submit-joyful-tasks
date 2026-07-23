@@ -140,12 +140,12 @@ function OrderDetail() {
                 {r.admin_replied_at && (
                   <>
                     <p className="mt-4 text-xs uppercase tracking-wide text-muted-foreground">Revised delivery</p>
-                    {r.admin_message && <p className="mt-1 whitespace-pre-line text-sm">{r.admin_message}</p>}
+                    {r.admin_message && <p className="mt-1 whitespace-pre-line text-sm break-words">{r.admin_message}</p>}
                     {adminFiles.length > 0 && (
                       <ul className="mt-2 space-y-1">
                         {adminFiles.map((f: any, i: number) => (
                           <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
-                            <span className="break-all flex items-start gap-2 min-w-0"><FileIcon className="h-3 w-3" />{f.name}</span>
+                            <span className="break-words flex items-start gap-2 min-w-0 flex-1"><FileIcon className="h-3 w-3 mt-1 shrink-0" />{f.name}</span>
                             <Button size="sm" variant="outline" onClick={() => downloadFile(f.path)}><Download className="h-3 w-3 mr-1" />Download</Button>
                           </li>
                         ))}
@@ -153,6 +153,51 @@ function OrderDetail() {
                     )}
                     <p className="mt-2 text-xs text-muted-foreground">Delivered {new Date(r.admin_replied_at).toLocaleString()}</p>
                   </>
+                )}
+                {idx === 0 && canRequest && r.admin_replied_at && (
+                  <div className="mt-4 border-t border-border pt-4">
+                    <div className="flex items-center justify-between gap-3 flex-wrap">
+                      <div>
+                        <p className="font-medium text-sm">Request another revision</p>
+                        <p className="text-xs text-muted-foreground">
+                          {nextIsFree ? "First revision is free." : `${MAX - used} paid revision${MAX - used === 1 ? "" : "s"} left.`}
+                        </p>
+                      </div>
+                      <Button size="sm" variant="outline" onClick={() => setRevisionOpen(!revisionOpen)}>
+                        <RefreshCcw className="mr-1 h-4 w-4" /> {revisionOpen ? "Cancel" : "Request"}
+                      </Button>
+                    </div>
+                    {revisionOpen && (
+                      <div className="mt-3 space-y-3">
+                        <div>
+                          <p className="text-xs uppercase tracking-wide text-muted-foreground mb-1">What needs to change (required)</p>
+                          <Textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Describe what needs to change (min 10 chars)…" />
+                        </div>
+                        <div>
+                          <div className="flex items-center justify-between">
+                            <p className="text-xs uppercase tracking-wide text-muted-foreground">Attach files (optional)</p>
+                            <input ref={fileRef} type="file" multiple hidden onChange={(e) => pickAdd(e.target.files)} />
+                            <Button type="button" size="sm" variant="outline" onClick={() => fileRef.current?.click()} disabled={uploading}>
+                              <Paperclip className="h-4 w-4 mr-1" /> {uploading ? "Uploading…" : "Add file"}
+                            </Button>
+                          </div>
+                          {revFiles.length > 0 && (
+                            <ul className="mt-2 space-y-1">
+                              {revFiles.map((f, i) => (
+                                <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
+                                  <span className="break-words min-w-0 flex-1">{f.name}</span>
+                                  <Button type="button" size="sm" variant="ghost" onClick={() => removeAttach(i)}><Trash2 className="h-4 w-4" /></Button>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                        <Button onClick={submitRevision} disabled={submitting || notes.trim().length < 10}>
+                          {submitting ? "Submitting…" : (fee > 0 ? `Pay $${fee} & submit revision` : "Submit free revision")}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
                 )}
               </Card>
             );
@@ -199,15 +244,15 @@ function OrderDetail() {
             </Card>
           )}
 
-          {canRequest && (
+          {canRequest && revs.length === 0 && (
             <Card className="p-5">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="font-display text-lg">Request Revision</h3>
                   <p className="text-sm text-muted-foreground">
                     {nextIsFree
-                      ? `First revision is free · ${MAX - used - 1} paid revisions after this ($5 each)`
-                      : `Revision fee $5 · ${MAX - used - 1} paid revision${MAX - used - 1 === 1 ? "" : "s"} left after this`}
+                      ? `First revision is free.`
+                      : `${MAX - used} paid revision${MAX - used === 1 ? "" : "s"} left.`}
                   </p>
                 </div>
                 <Button variant="outline" onClick={() => setRevisionOpen(!revisionOpen)}><RefreshCcw className="mr-1 h-4 w-4" /> Request</Button>

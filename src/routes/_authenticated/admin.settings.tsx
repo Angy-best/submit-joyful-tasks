@@ -1146,7 +1146,7 @@ function FilesCard() {
       </div>
       {(files?.length ?? 0) > 3 && (
         <div>
-          <Button variant="ghost" size="sm" onClick={() => setShowAllFiles(v => !v)}>
+          <Button variant="outline" size="sm" onClick={() => setShowAllFiles(v => !v)} className="border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive">
             {showAllFiles ? "Minimize" : `See all (${files?.length ?? 0})`}
           </Button>
         </div>

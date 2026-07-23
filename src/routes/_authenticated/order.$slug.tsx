@@ -625,7 +625,7 @@ function FieldInput(props: {
         <ul className="mt-2 space-y-1">
           {mine.map(({ a, i }) => (
             <li key={a.path} className="flex items-center justify-between gap-2 rounded border border-border bg-secondary/50 px-2 py-1 text-xs">
-              <span className="truncate min-w-0">{a.name} <span className="text-muted-foreground">· {(a.size / 1024).toFixed(0)} KB{a.durationMinutes ? ` · ${a.durationMinutes} min` : ""}{a.pageCount ? ` · ${a.pageCount} page${a.pageCount === 1 ? "" : "s"}` : ""}</span></span>
+              <span className="break-words min-w-0 flex-1">{a.name} <span className="text-muted-foreground">· {(a.size / 1024).toFixed(0)} KB{a.durationMinutes ? ` · ${a.durationMinutes} min` : ""}{a.pageCount ? ` · ${a.pageCount} page${a.pageCount === 1 ? "" : "s"}` : ""}</span></span>
               <div className="flex shrink-0 items-center gap-2">
                 <button type="button" onClick={() => props.onPreview(a)} className="inline-flex items-center gap-1 text-primary hover:underline" aria-label="Preview file">
                   <Eye className="h-3 w-3" /> Preview

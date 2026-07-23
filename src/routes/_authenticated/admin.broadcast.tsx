@@ -126,7 +126,21 @@ function MessageBroadcastCard() {
         <div><Label>Message body</Label><Textarea rows={5} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write your message here" /></div>
         <div className="grid gap-4 md:grid-cols-2">
           <div><Label>Button label (optional)</Label><Input value={ctaLabel} onChange={(e) => setCtaLabel(e.target.value)} placeholder="e.g. Make your first order" /></div>
-          <div><Label>Button link (optional)</Label><Input value={ctaHref} onChange={(e) => setCtaHref(e.target.value)} placeholder="/services" /></div>
+          <div><Label>Button link (optional)</Label>
+            <SearchableSelect
+              value={ctaHref}
+              onChange={setCtaHref}
+              placeholder="Choose destination"
+              options={[
+                { value: "", label: "None" },
+                { value: "/services", label: "Order now" },
+                { value: "/orders", label: "My orders" },
+                { value: "/wallet", label: "Wallet" },
+                { value: "/support", label: "Support" },
+                { value: "/profile", label: "Profile" },
+              ]}
+            />
+          </div>
         </div>
         <div className="flex justify-end"><Button type="submit" disabled={busy}>{busy ? "Sending…" : "Send message"}</Button></div>
       </form>
