@@ -358,7 +358,7 @@ export const cancelOrderRefund = createServerFn({ method: "POST" })
     await supabase.from("profiles").update({ wallet_balance: newBalance }).eq("id", userId);
     await supabase.from("wallet_transactions").insert({
       user_id: userId, amount: price, type: "refund",
-      description: `Order cancelled (overdue) · ${order.order_code}`,
+      description: `Order cancelled (overdue): ${order.order_code}`,
       order_id: order.id, balance_after: newBalance,
     });
     const { error } = await supabase.from("orders").update({ status: "cancelled" as any }).eq("id", order.id);
@@ -383,7 +383,7 @@ export const notifyOverdueIfNeeded = createServerFn({ method: "POST" })
     await supabase.from("user_messages").insert({
       user_id: userId,
       subject: `Delayed submission · ${order.order_code}`,
-      body: `We're sorry — your order "${order.service_name}" is running past its expected delivery. Please choose to wait up to 48 more hours for delivery, or cancel and get a full refund to your wallet.`,
+      body: `We're sorry, your order "${order.service_name}" is running past its expected delivery. Please choose to wait up to 48 more hours for delivery, or cancel and get a full refund to your wallet.`,
       category: "Delayed Submission",
       color: "#f97316",
       cta_label: "Open order",
