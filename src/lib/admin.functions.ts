@@ -309,7 +309,7 @@ export const adminRejectOrder = createServerFn({ method: "POST" })
         reorder_href: reorderHref,
       } as any)
       .eq("id", order.id)
-      .neq("status", "rejected")
+      .filter("status", "neq", "rejected")
       .select("id, user_id, price, order_code, service_name")
       .maybeSingle();
     if (lockErr) throw new Error(lockErr.message);
