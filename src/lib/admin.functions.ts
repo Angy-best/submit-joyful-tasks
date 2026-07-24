@@ -279,12 +279,13 @@ export const adminRejectOrder = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: order, error: oErr } = await supabaseAdmin
+    const { data: orderRow, error: oErr } = await supabaseAdmin
       .from("orders" as any)
       .select("id, user_id, price, status, order_code, service_name, service_id, rejection_refunded_at")
       .eq("id", data.orderId)
       .maybeSingle();
-    if (oErr || !order) throw new Error(oErr?.message ?? "Order not found");
+    if (oErr || !orderRow) throw new Error(oErr?.message ?? "Order not found");
+    const order = orderRow as any;
 
     let serviceSlug: string | null = null;
     if (order.service_id) {
@@ -299,7 +300,7 @@ export const adminRejectOrder = createServerFn({ method: "POST" })
     }
 
     const rejectedAt = new Date().toISOString();
-    const { data: lockedOrder, error: lockErr } = await supabaseAdmin
+    const { data: lockedOrderRow, error: lockErr } = await supabaseAdmin
       .from("orders" as any)
       .update({
         status: "rejected" as any,
@@ -313,7 +314,7 @@ export const adminRejectOrder = createServerFn({ method: "POST" })
       .select("id, user_id, price, order_code, service_name")
       .maybeSingle();
     if (lockErr) throw new Error(lockErr.message);
-    if (!lockedOrder) return { ok: true, alreadyRejected: true };
+    if (!lockedOrderRow) return { ok: true, alreadyRejected: true };
 
     const price = Number(order.price || 0);
     const refundDescription = `Order rejected: ${order.order_code}`;
