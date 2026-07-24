@@ -149,10 +149,10 @@ function AdminOrderDetail() {
       </Link>
 
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <p className="text-xs uppercase tracking-wide text-muted-foreground">{o.category}</p>
-          <h1 className="font-display text-3xl">{o.service_name}</h1>
-          <p className="text-sm font-mono text-muted-foreground">{o.order_code}</p>
+          <h1 className="break-words font-display text-3xl">{o.service_name}</h1>
+          <p className="break-words text-sm font-mono text-muted-foreground">{o.order_code}</p>
         </div>
         <div className="flex items-center gap-2">
           {(o.status as string) !== "rejected" && !isCompleted && (
@@ -206,15 +206,15 @@ function AdminOrderDetail() {
           <Card className="p-5">
             <p className="text-xs uppercase tracking-wide text-muted-foreground">Customer</p>
             {p ? (
-              <Link to="/admin/users/$id" params={{ id: p.id }} className="font-medium hover:underline">
+              <Link to="/admin/users/$id" params={{ id: p.id }} className="break-words font-medium hover:underline">
                 {p.first_name} {p.last_name}<span className="text-xs text-muted-foreground"> · {(p as any).email ?? "—"} · {p.user_code}</span>
               </Link>
             ) : <p className="text-sm text-muted-foreground">—</p>}
           </Card>
 
           <Card className="p-5">
-            <h3 className="font-display text-lg">{o.title}</h3>
-            {o.brief && <p className="mt-2 whitespace-pre-line text-sm text-muted-foreground">{o.brief}</p>}
+            <h3 className="break-words font-display text-lg">{o.title}</h3>
+            {o.brief && <p className="mt-2 whitespace-pre-line break-words text-sm text-muted-foreground">{o.brief}</p>}
           </Card>
 
           <Card className="p-5">
@@ -222,15 +222,15 @@ function AdminOrderDetail() {
             {attachments.length === 0 && <p className="text-sm text-muted-foreground">None.</p>}
             <ul className="space-y-2">
               {attachments.map((a, i) => (
-                <li key={i} className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
-                  <div className="flex items-center gap-3 min-w-0">
+                <li key={i} className="grid grid-cols-1 gap-3 rounded-md border border-border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                  <div className="flex min-w-0 items-start gap-3">
                     <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    <div className="min-w-0">
-                      <p className="break-all text-sm">{a.name}</p>
-                      <p className="text-xs text-muted-foreground">{a.mime ?? "file"}{a.size ? ` · ${(a.size / 1024).toFixed(0)} KB` : ""}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="overflow-wrap-anywhere text-sm">{a.name}</p>
+                      <p className="overflow-wrap-anywhere text-xs text-muted-foreground">{a.mime ?? "file"}{a.size ? ` · ${(a.size / 1024).toFixed(0)} KB` : ""}</p>
                     </div>
                   </div>
-                  <Button size="sm" variant="outline" onClick={() => download(a.path)}>
+                  <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => download(a.path)}>
                     <Download className="h-4 w-4 mr-1" /> Download
                   </Button>
                 </li>
@@ -259,13 +259,13 @@ function AdminOrderDetail() {
                       )}
                     </div>
                     <p className="mt-3 text-xs uppercase tracking-wide text-muted-foreground">Customer request</p>
-                    <p className="mt-1 whitespace-pre-line text-sm">{r.notes}</p>
+                    <p className="mt-1 whitespace-pre-line break-words text-sm">{r.notes}</p>
                     {userFiles.length > 0 && (
                       <ul className="mt-2 space-y-1">
                         {userFiles.map((f, i) => (
-                          <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
-                            <span className="break-all flex items-start gap-2 min-w-0"><FileIcon className="h-3 w-3" />{f.name}</span>
-                            <Button size="sm" variant="outline" onClick={() => download(f.path)}><Download className="h-3 w-3 mr-1" />Download</Button>
+                          <li key={i} className="grid grid-cols-1 gap-2 rounded-md border border-border p-2 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                            <span className="flex min-w-0 items-start gap-2 overflow-wrap-anywhere"><FileIcon className="mt-0.5 h-3 w-3 shrink-0" />{f.name}</span>
+                            <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => download(f.path)}><Download className="h-3 w-3 mr-1" />Download</Button>
                           </li>
                         ))}
                       </ul>
@@ -273,27 +273,27 @@ function AdminOrderDetail() {
                     {r.admin_replied_at ? (
                       <>
                         <p className="mt-4 text-xs uppercase tracking-wide text-muted-foreground">Your submission</p>
-                        {r.admin_message && <p className="mt-1 whitespace-pre-line text-sm">{r.admin_message}</p>}
+                        {r.admin_message && <p className="mt-1 whitespace-pre-line break-words text-sm">{r.admin_message}</p>}
                         {adminFilesArr.length > 0 && (
                           <ul className="mt-2 space-y-1">
                             {adminFilesArr.map((f, i) => (
-                              <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
-                                <span className="break-all flex items-start gap-2 min-w-0"><FileIcon className="h-3 w-3" />{f.name}</span>
-                                <Button size="sm" variant="outline" onClick={() => download(f.path)}><Download className="h-3 w-3 mr-1" />Download</Button>
+                              <li key={i} className="grid grid-cols-1 gap-2 rounded-md border border-border p-2 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                                <span className="flex min-w-0 items-start gap-2 overflow-wrap-anywhere"><FileIcon className="mt-0.5 h-3 w-3 shrink-0" />{f.name}</span>
+                                <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => download(f.path)}><Download className="h-3 w-3 mr-1" />Download</Button>
                               </li>
                             ))}
                           </ul>
                         )}
                         <p className="mt-2 text-xs text-muted-foreground">Delivered {new Date(r.admin_replied_at).toLocaleString()}</p>
                       </>
-                    ) : (
+                    ) : !isRejected ? (
                       <RevisionSubmitForm
                         orderId={id}
                         revisionId={r.id}
                         onSubmitted={() => { qc.invalidateQueries({ queryKey: ["admin-order", id] }); qc.invalidateQueries({ queryKey: ["admin-order-revisions", id] }); qc.invalidateQueries({ queryKey: ["admin-orders"] }); }}
                         submitRev={submitRev}
                       />
-                    )}
+                    ) : null}
                   </Card>
                 );
               })}
@@ -308,15 +308,15 @@ function AdminOrderDetail() {
               {completedFiles.length > 0 && (
                 <ul className="mt-3 space-y-2">
                   {completedFiles.map((f, i) => (
-                    <li key={i} className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <li key={i} className="grid grid-cols-1 gap-3 rounded-md border border-border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                      <div className="flex min-w-0 flex-1 items-start gap-3">
                         <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
                         <div className="min-w-0 flex-1">
-                          <p className="break-words text-sm">{f.name}</p>
-                          <p className="text-xs text-muted-foreground">{f.mime ?? "file"}{f.size ? ` · ${(f.size / 1024).toFixed(0)} KB` : ""}</p>
+                          <p className="overflow-wrap-anywhere text-sm">{f.name}</p>
+                          <p className="overflow-wrap-anywhere text-xs text-muted-foreground">{f.mime ?? "file"}{f.size ? ` · ${(f.size / 1024).toFixed(0)} KB` : ""}</p>
                         </div>
                       </div>
-                      <Button size="sm" variant="outline" onClick={() => download(f.path)}>
+                      <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => download(f.path)}>
                         <Download className="h-4 w-4 mr-1" /> Download
                       </Button>
                     </li>
@@ -342,10 +342,16 @@ function AdminOrderDetail() {
 
 
           {isRejected ? (
-            <Card className="p-5 pointer-events-none select-none opacity-90">
+            <Card className="p-5 select-none opacity-90">
               <div className="inline-block rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-medium text-red-600 dark:text-red-400">Rejected</div>
               <h3 className="mt-2 font-display text-lg">Order rejected</h3>
-              <p className="text-sm text-muted-foreground">This order was rejected and the customer refunded. It is now read-only — no further actions can be taken.</p>
+              <p className="text-sm text-muted-foreground">This order was rejected and the customer refunded. It is now read-only, no further actions can be taken.</p>
+              {(o as any).rejection_reason && (
+                <div className="mt-3 rounded-md border border-red-500/30 bg-red-500/10 p-3">
+                  <p className="text-xs uppercase tracking-wide text-red-600 dark:text-red-400">Reason</p>
+                  <p className="mt-1 whitespace-pre-line break-words text-sm">{(o as any).rejection_reason}</p>
+                </div>
+              )}
             </Card>
           ) : isCompleted ? (
             <Card className="p-5">
@@ -356,15 +362,15 @@ function AdminOrderDetail() {
               ) : (
                 <ul className="mt-3 space-y-2">
                   {completedFiles.map((f, i) => (
-                    <li key={i} className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
-                      <div className="flex items-center gap-3 min-w-0">
+                    <li key={i} className="grid grid-cols-1 gap-3 rounded-md border border-border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                      <div className="flex min-w-0 items-start gap-3">
                         <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        <div className="min-w-0">
-                          <p className="break-all text-sm">{f.name}</p>
-                          <p className="text-xs text-muted-foreground">{f.mime ?? "file"}{f.size ? ` · ${(f.size / 1024).toFixed(0)} KB` : ""}</p>
+                        <div className="min-w-0 flex-1">
+                          <p className="overflow-wrap-anywhere text-sm">{f.name}</p>
+                          <p className="overflow-wrap-anywhere text-xs text-muted-foreground">{f.mime ?? "file"}{f.size ? ` · ${(f.size / 1024).toFixed(0)} KB` : ""}</p>
                         </div>
                       </div>
-                      <Button size="sm" variant="outline" onClick={() => download(f.path)}>
+                      <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => download(f.path)}>
                         <Download className="h-4 w-4 mr-1" /> Download
                       </Button>
                     </li>
@@ -388,7 +394,7 @@ function AdminOrderDetail() {
           ) : (
           <Card className="p-5">
             <h3 className="font-display text-lg">Submit Task</h3>
-            <p className="text-sm text-muted-foreground">Attach the deliverable files and add a note. This stays within the task.</p>
+              <p className="text-sm text-muted-foreground">Attach the deliverable files and add a note. This stays within the task.</p>
             <form onSubmit={submitMsg} className="mt-4 space-y-3">
               <div>
                 <Label>Message</Label>
@@ -409,9 +415,9 @@ function AdminOrderDetail() {
                 {adminFiles.length > 0 && (
                   <ul className="mt-2 space-y-2">
                     {adminFiles.map((f, i) => (
-                      <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
-                        <span className="break-all min-w-0">{f.name}</span>
-                        <div className="flex gap-1">
+                      <li key={i} className="grid grid-cols-1 gap-2 rounded-md border border-border p-2 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                        <span className="min-w-0 overflow-wrap-anywhere">{f.name}</span>
+                        <div className="flex flex-wrap gap-1 sm:justify-end">
                           <Button type="button" size="sm" variant="ghost" onClick={() => { setReplaceIdx(i); replaceRef.current?.click(); }}>
                             <RefreshCcw className="h-4 w-4" />
                           </Button>
@@ -449,7 +455,7 @@ function AdminOrderDetail() {
 }
 
 function Row({ k, v }: { k: string; v: React.ReactNode }) {
-  return <div className="flex justify-between"><span className="text-muted-foreground">{k}</span><span>{v}</span></div>;
+  return <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3"><span className="text-muted-foreground">{k}</span><span className="min-w-0 text-right break-words">{v}</span></div>;
 }
 
 function formatCountdown(ms: number) {
@@ -517,9 +523,9 @@ function RevisionSubmitForm({ orderId, revisionId, onSubmitted, submitRev }: { o
         {files.length > 0 && (
           <ul className="mt-2 space-y-2">
             {files.map((f, i) => (
-              <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
-                <span className="break-all min-w-0">{f.name}</span>
-                <Button type="button" size="sm" variant="ghost" onClick={() => removeAt(i)}><Trash2 className="h-4 w-4" /></Button>
+              <li key={i} className="grid grid-cols-1 gap-2 rounded-md border border-border p-2 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                <span className="min-w-0 overflow-wrap-anywhere">{f.name}</span>
+                <Button type="button" size="sm" variant="ghost" className="justify-self-start sm:justify-self-end" onClick={() => removeAt(i)}><Trash2 className="h-4 w-4" /></Button>
               </li>
             ))}
           </ul>

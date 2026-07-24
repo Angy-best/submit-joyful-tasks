@@ -91,7 +91,8 @@ function OrderDetail() {
   const revs = revisions ?? [];
   const used = order.revision_count ?? 0;
   const MAX = 3, FREE = 1;
-  const canRequest = order.status === "completed" && used < MAX;
+  const orderStatus = order.status as string;
+  const canRequest = orderStatus === "completed" && used < MAX;
   const nextIsFree = used < FREE;
   const fee = nextIsFree ? 0 : 5;
 
@@ -104,11 +105,27 @@ function OrderDetail() {
           <h1 className="font-display text-4xl">{order.service_name}</h1>
           <p className="text-sm text-muted-foreground font-mono">{order.order_code}</p>
         </div>
-        <span className="rounded-full bg-secondary px-3 py-1 text-xs capitalize">{order.status.replaceAll("_", " ")}</span>
+        <span className={`rounded-full px-3 py-1 text-xs capitalize ${orderStatus === "rejected" ? "bg-red-500/15 text-red-600 dark:text-red-400" : "bg-secondary"}`}>{orderStatus.replaceAll("_", " ")}</span>
       </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-4">
+          {orderStatus === "rejected" && (
+            <Card className="border-red-500/30 bg-red-500/10 p-5">
+              <div className="inline-flex rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-medium text-red-600 dark:text-red-400">Rejected</div>
+              <h2 className="mt-2 break-words font-display text-xl">This task was rejected</h2>
+              {(order as any).rejection_reason && (
+                <p className="mt-2 whitespace-pre-line break-words text-sm text-muted-foreground">{(order as any).rejection_reason}</p>
+              )}
+              <Button
+                className="mt-4"
+                onClick={() => { window.location.href = String((order as any).reorder_href || "/services"); }}
+              >
+                Re-order this task
+              </Button>
+            </Card>
+          )}
+
           {/* Revision history — newest at top */}
           {[...revs].reverse().map((r: any, idx) => {
             const number = revs.length - idx;
@@ -130,9 +147,9 @@ function OrderDetail() {
                 {userFiles.length > 0 && (
                   <ul className="mt-2 space-y-1">
                     {userFiles.map((f, i) => (
-                      <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
-                        <span className="break-all flex items-start gap-2 min-w-0"><FileIcon className="h-3 w-3" />{f.name}</span>
-                        <Button size="sm" variant="outline" onClick={() => downloadFile(f.path)}><Download className="h-3 w-3 mr-1" />Download</Button>
+                          <li key={i} className="grid grid-cols-1 gap-2 rounded-md border border-border p-2 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                            <span className="flex min-w-0 items-start gap-2 overflow-wrap-anywhere"><FileIcon className="mt-0.5 h-3 w-3 shrink-0" />{f.name}</span>
+                            <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => downloadFile(f.path)}><Download className="h-3 w-3 mr-1" />Download</Button>
                       </li>
                     ))}
                   </ul>
@@ -144,9 +161,9 @@ function OrderDetail() {
                     {adminFiles.length > 0 && (
                       <ul className="mt-2 space-y-1">
                         {adminFiles.map((f: any, i: number) => (
-                          <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
-                            <span className="break-words flex items-start gap-2 min-w-0 flex-1"><FileIcon className="h-3 w-3 mt-1 shrink-0" />{f.name}</span>
-                            <Button size="sm" variant="outline" onClick={() => downloadFile(f.path)}><Download className="h-3 w-3 mr-1" />Download</Button>
+                          <li key={i} className="grid grid-cols-1 gap-2 rounded-md border border-border p-2 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                            <span className="flex min-w-0 flex-1 items-start gap-2 overflow-wrap-anywhere"><FileIcon className="mt-0.5 h-3 w-3 shrink-0" />{f.name}</span>
+                            <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => downloadFile(f.path)}><Download className="h-3 w-3 mr-1" />Download</Button>
                           </li>
                         ))}
                       </ul>
@@ -174,7 +191,7 @@ function OrderDetail() {
                           <Textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Describe what needs to change (min 10 chars)…" />
                         </div>
                         <div>
-                          <div className="flex items-center justify-between">
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:flex sm:flex-wrap sm:justify-between">
                             <p className="text-xs uppercase tracking-wide text-muted-foreground">Attach files (optional)</p>
                             <input ref={fileRef} type="file" multiple hidden onChange={(e) => pickAdd(e.target.files)} />
                             <Button type="button" size="sm" variant="outline" onClick={() => fileRef.current?.click()} disabled={uploading}>
@@ -184,9 +201,9 @@ function OrderDetail() {
                           {revFiles.length > 0 && (
                             <ul className="mt-2 space-y-1">
                               {revFiles.map((f, i) => (
-                                <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
-                                  <span className="break-words min-w-0 flex-1">{f.name}</span>
-                                  <Button type="button" size="sm" variant="ghost" onClick={() => removeAttach(i)}><Trash2 className="h-4 w-4" /></Button>
+                            <li key={i} className="grid grid-cols-1 gap-2 rounded-md border border-border p-2 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                              <span className="min-w-0 flex-1 overflow-wrap-anywhere">{f.name}</span>
+                              <Button type="button" size="sm" variant="ghost" className="justify-self-start sm:justify-self-end" onClick={() => removeAttach(i)}><Trash2 className="h-4 w-4" /></Button>
                                 </li>
                               ))}
                             </ul>
@@ -220,15 +237,15 @@ function OrderDetail() {
               <p className="text-sm text-muted-foreground">Files submitted by the team for this task.</p>
               <ul className="mt-3 space-y-2">
                 {deliverables.map((f, i) => (
-                  <li key={i} className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
-                    <div className="flex items-center gap-3 min-w-0">
+                    <li key={i} className="grid grid-cols-1 gap-3 rounded-md border border-border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                      <div className="flex min-w-0 items-start gap-3">
                       <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
-                      <div className="min-w-0">
-                        <p className="break-all text-sm">{f.name}</p>
-                        <p className="text-xs text-muted-foreground">{f.mime ?? "file"}{f.size ? ` · ${(f.size / 1024).toFixed(0)} KB` : ""}</p>
+                        <div className="min-w-0 flex-1">
+                          <p className="overflow-wrap-anywhere text-sm">{f.name}</p>
+                          <p className="overflow-wrap-anywhere text-xs text-muted-foreground">{f.mime ?? "file"}{f.size ? ` · ${(f.size / 1024).toFixed(0)} KB` : ""}</p>
                       </div>
                     </div>
-                    <Button size="sm" variant="outline" onClick={() => downloadFile(f.path)}>
+                      <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => downloadFile(f.path)}>
                       <Download className="h-4 w-4 mr-1" /> Download
                     </Button>
                   </li>
@@ -264,7 +281,7 @@ function OrderDetail() {
                     <Textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Describe what needs to change (min 10 chars)…" />
                   </div>
                   <div>
-                    <div className="flex items-center justify-between">
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:flex sm:flex-wrap sm:justify-between">
                       <p className="text-xs uppercase tracking-wide text-muted-foreground">Attach files (optional)</p>
                       <input ref={fileRef} type="file" multiple hidden onChange={(e) => pickAdd(e.target.files)} />
                       <Button type="button" size="sm" variant="outline" onClick={() => fileRef.current?.click()} disabled={uploading}>
@@ -274,9 +291,9 @@ function OrderDetail() {
                     {revFiles.length > 0 && (
                       <ul className="mt-2 space-y-1">
                         {revFiles.map((f, i) => (
-                          <li key={i} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
-                            <span className="break-all min-w-0">{f.name}</span>
-                            <Button type="button" size="sm" variant="ghost" onClick={() => removeAttach(i)}><Trash2 className="h-4 w-4" /></Button>
+                            <li key={i} className="grid grid-cols-1 gap-2 rounded-md border border-border p-2 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                              <span className="min-w-0 overflow-wrap-anywhere">{f.name}</span>
+                              <Button type="button" size="sm" variant="ghost" className="justify-self-start sm:justify-self-end" onClick={() => removeAttach(i)}><Trash2 className="h-4 w-4" /></Button>
                           </li>
                         ))}
                       </ul>
@@ -311,5 +328,5 @@ function OrderDetail() {
 }
 
 function Row({ k, v }: { k: string; v: React.ReactNode }) {
-  return <div className="flex justify-between"><span className="text-muted-foreground">{k}</span><span>{v}</span></div>;
+  return <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3"><span className="text-muted-foreground">{k}</span><span className="min-w-0 text-right break-words">{v}</span></div>;
 }

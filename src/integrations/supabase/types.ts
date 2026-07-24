@@ -299,6 +299,11 @@ export type Database = {
           price: number
           pricing_model: Database["public"]["Enums"]["pricing_model"]
           quantity: number
+          rejected_at: string | null
+          rejected_by: string | null
+          rejection_reason: string | null
+          rejection_refunded_at: string | null
+          reorder_href: string | null
           revision_count: number
           service_id: string | null
           service_name: string
@@ -329,6 +334,11 @@ export type Database = {
           price: number
           pricing_model: Database["public"]["Enums"]["pricing_model"]
           quantity: number
+          rejected_at?: string | null
+          rejected_by?: string | null
+          rejection_reason?: string | null
+          rejection_refunded_at?: string | null
+          reorder_href?: string | null
           revision_count?: number
           service_id?: string | null
           service_name: string
@@ -359,6 +369,11 @@ export type Database = {
           price?: number
           pricing_model?: Database["public"]["Enums"]["pricing_model"]
           quantity?: number
+          rejected_at?: string | null
+          rejected_by?: string | null
+          rejection_reason?: string | null
+          rejection_refunded_at?: string | null
+          reorder_href?: string | null
           revision_count?: number
           service_id?: string | null
           service_name?: string

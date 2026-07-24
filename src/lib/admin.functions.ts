@@ -279,34 +279,13 @@ export const adminRejectOrder = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: order, error: oErr } = await supabaseAdmin
-      .from("orders").select("id, user_id, price, status, order_code, service_name, service_id").eq("id", data.orderId).maybeSingle();
-    if (oErr || !order) throw new Error(oErr?.message ?? "Order not found");
-    if ((order.status as string) === "rejected") throw new Error("Order already rejected");
-
-    const price = Number(order.price || 0);
-    const { data: profile, error: pErr } = await supabaseAdmin
-      .from("profiles").select("wallet_balance").eq("id", order.user_id).maybeSingle();
-    if (pErr || !profile) throw new Error(pErr?.message ?? "Profile not found");
-    const newBalance = Number(profile.wallet_balance || 0) + price;
-
-    const { error: upErr } = await supabaseAdmin
-      .from("profiles").update({ wallet_balance: newBalance }).eq("id", order.user_id);
-    if (upErr) throw new Error(upErr.message);
-
-    const { error: txErr } = await supabaseAdmin.from("wallet_transactions").insert({
-      user_id: order.user_id,
-      amount: price,
-      type: "refund",
-      description: `Order rejected · ${order.order_code}`,
-      order_id: order.id,
-      balance_after: newBalance,
-    });
-    if (txErr) throw new Error(txErr.message);
-
-    const { error: sErr } = await supabaseAdmin
-      .from("orders").update({ status: "rejected" as any }).eq("id", order.id);
-    if (sErr) throw new Error(sErr.message);
+    const { data: orderRow, error: oErr } = await supabaseAdmin
+      .from("orders" as any)
+      .select("id, user_id, price, status, order_code, service_name, service_id, rejection_refunded_at")
+      .eq("id", data.orderId)
+      .maybeSingle();
+    if (oErr || !orderRow) throw new Error(oErr?.message ?? "Order not found");
+    const order = orderRow as any;
 
     let serviceSlug: string | null = null;
     if (order.service_id) {
@@ -314,17 +293,87 @@ export const adminRejectOrder = createServerFn({ method: "POST" })
         .from("services").select("slug").eq("id", order.service_id).maybeSingle();
       serviceSlug = (svc?.slug as string) ?? null;
     }
+    const reorderHref = serviceSlug ? `/order/${serviceSlug}` : "/services";
 
-    await supabaseAdmin.from("user_messages").insert({
-      user_id: order.user_id,
-      sender_id: context.userId,
-      subject: `Rejected Order · ${order.order_code}`,
-      body: `Your order "${order.service_name}" was rejected.\n\nReason: ${data.reason}\n\nYou have been refunded $${price.toFixed(2)} to your wallet.`,
-      category: "Rejected Order",
-      color: "#ef4444",
-      cta_label: serviceSlug ? "Reorder this task" : "View wallet",
-      cta_href: serviceSlug ? `/order/${serviceSlug}` : "/wallet",
-    });
+    if ((order.status as string) === "rejected") {
+      return { ok: true, alreadyRejected: true };
+    }
+
+    const rejectedAt = new Date().toISOString();
+    const { data: lockedOrderRow, error: lockErr } = await supabaseAdmin
+      .from("orders" as any)
+      .update({
+        status: "rejected" as any,
+        rejection_reason: data.reason.trim(),
+        rejected_at: rejectedAt,
+        rejected_by: context.userId,
+        reorder_href: reorderHref,
+      } as any)
+      .eq("id", order.id)
+      .filter("status", "neq", "rejected")
+      .select("id, user_id, price, order_code, service_name")
+      .maybeSingle();
+    if (lockErr) throw new Error(lockErr.message);
+    if (!lockedOrderRow) return { ok: true, alreadyRejected: true };
+
+    const price = Number(order.price || 0);
+    const refundDescription = `Order rejected: ${order.order_code}`;
+    const { data: existingRefund } = await supabaseAdmin
+      .from("wallet_transactions")
+      .select("id")
+      .eq("order_id", order.id)
+      .eq("type", "refund")
+      .eq("description", refundDescription)
+      .limit(1)
+      .maybeSingle();
+
+    if (!existingRefund && price > 0) {
+      const { data: profile, error: pErr } = await supabaseAdmin
+        .from("profiles").select("wallet_balance").eq("id", order.user_id).maybeSingle();
+      if (pErr || !profile) throw new Error(pErr?.message ?? "Profile not found");
+      const newBalance = Math.round((Number(profile.wallet_balance || 0) + price) * 100) / 100;
+
+      const { error: upErr } = await supabaseAdmin
+        .from("profiles").update({ wallet_balance: newBalance }).eq("id", order.user_id);
+      if (upErr) throw new Error(upErr.message);
+
+      const { error: txErr } = await supabaseAdmin.from("wallet_transactions").insert({
+        user_id: order.user_id,
+        amount: price,
+        type: "refund",
+        description: refundDescription,
+        order_id: order.id,
+        balance_after: newBalance,
+      });
+      if (txErr) throw new Error(txErr.message);
+    }
+
+    await supabaseAdmin
+      .from("orders" as any)
+      .update({ rejection_refunded_at: new Date().toISOString() } as any)
+      .eq("id", order.id)
+      .is("rejection_refunded_at", null);
+
+    const { data: existingMessage } = await supabaseAdmin
+      .from("user_messages")
+      .select("id")
+      .eq("user_id", order.user_id)
+      .eq("category", "Rejected Order")
+      .ilike("subject", `%${order.order_code}%`)
+      .limit(1)
+      .maybeSingle();
+    if (!existingMessage) {
+      await supabaseAdmin.from("user_messages").insert({
+        user_id: order.user_id,
+        sender_id: context.userId,
+        subject: `Rejected Order: ${order.order_code}`,
+        body: `Your order "${order.service_name}" was rejected.\n\nReason: ${data.reason.trim()}\n\nYou have been refunded $${price.toFixed(2)} to your wallet.`,
+        category: "Rejected Order",
+        color: "#ef4444",
+        cta_label: "Reorder this task",
+        cta_href: reorderHref,
+      });
+    }
 
     return { ok: true };
   });
@@ -389,16 +438,6 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
       }
       const { error } = await supabaseAdmin.from("orders").update(patch).eq("id", order.id);
       if (error) throw new Error(error.message);
-      // Drop a "Submission" notification into the user's inbox
-      await supabaseAdmin.from("user_messages" as any).insert({
-        user_id: order.user_id,
-        subject: `Submission · ${(order as any).order_code}`,
-        body: `Your task "${(order as any).service_name}" has been delivered.${data.body?.trim() ? `\n\n${data.body.trim()}` : ""}`,
-        category: "Submission",
-        color: "#16a34a",
-        cta_label: "View order",
-        cta_href: `/orders/${order.id}`,
-      });
     }
     return { ok: true };
   });
@@ -459,19 +498,6 @@ export const adminSubmitRevision = createServerFn({ method: "POST" })
     // Return order to completed
     const { error: oErr } = await supabaseAdmin.from("orders").update({ status: "completed" as any, updated_at: new Date().toISOString() }).eq("id", (rev as any).order_id);
     if (oErr) throw new Error(oErr.message);
-    // Notify user
-    const { data: order } = await supabaseAdmin.from("orders").select("order_code, service_name, user_id").eq("id", (rev as any).order_id).maybeSingle();
-    if (order) {
-      await supabaseAdmin.from("user_messages").insert({
-        user_id: (order as any).user_id,
-        subject: `Revision delivered · ${(order as any).order_code}`,
-        body: `Your revision for "${(order as any).service_name}" has been delivered.${data.message?.trim() ? `\n\n${data.message.trim()}` : ""}`,
-        category: "Revision",
-        color: "#16a34a",
-        cta_label: "Open order",
-        cta_href: `/orders/${(rev as any).order_id}`,
-      });
-    }
     return { ok: true };
   });
 
