@@ -280,7 +280,7 @@ export const adminRejectOrder = createServerFn({ method: "POST" })
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: order, error: oErr } = await supabaseAdmin
-      .from("orders")
+      .from("orders" as any)
       .select("id, user_id, price, status, order_code, service_name, service_id, rejection_refunded_at")
       .eq("id", data.orderId)
       .maybeSingle();
@@ -300,7 +300,7 @@ export const adminRejectOrder = createServerFn({ method: "POST" })
 
     const rejectedAt = new Date().toISOString();
     const { data: lockedOrder, error: lockErr } = await supabaseAdmin
-      .from("orders")
+      .from("orders" as any)
       .update({
         status: "rejected" as any,
         rejection_reason: data.reason.trim(),
@@ -348,7 +348,7 @@ export const adminRejectOrder = createServerFn({ method: "POST" })
     }
 
     await supabaseAdmin
-      .from("orders")
+      .from("orders" as any)
       .update({ rejection_refunded_at: new Date().toISOString() } as any)
       .eq("id", order.id)
       .is("rejection_refunded_at", null);
