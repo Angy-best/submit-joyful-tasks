@@ -84,7 +84,7 @@ export const adminDeleteCoupon = createServerFn({ method: "POST" })
 export async function evaluateCoupon(
   supabaseAdmin: any,
   args: { code: string; userId: string; serviceId: string; subtotal: number },
-): Promise<{ coupon: any; discount: number }> {
+): Promise<{ coupon: any; discount: number; hasOrdered: boolean; usedCount: number }> {
   const { data: c } = await supabaseAdmin
     .from("coupon_codes")
     .select("*")
@@ -134,7 +134,7 @@ export async function evaluateCoupon(
   let discount = c.discount_type === "percent" ? (args.subtotal * val) / 100 : val;
   discount = Math.min(discount, args.subtotal);
   discount = Math.round(discount * 100) / 100;
-  return { coupon: c, discount };
+  return { coupon: c, discount, hasOrdered, usedCount: usedCount ?? 0 };
 }
 
 export const previewCoupon = createServerFn({ method: "POST" })
@@ -150,7 +150,7 @@ export const previewCoupon = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { coupon, discount } = await evaluateCoupon(supabaseAdmin, {
+    const { coupon, discount, hasOrdered, usedCount } = await evaluateCoupon(supabaseAdmin, {
       code: data.code,
       userId: context.userId,
       serviceId: data.serviceId,
@@ -161,6 +161,16 @@ export const previewCoupon = createServerFn({ method: "POST" })
       code: coupon.code,
       discount_type: coupon.discount_type,
       discount_value: Number(coupon.discount_value),
+      min_order_amount: Number(coupon.min_order_amount || 0),
+      max_uses_per_user: Number(coupon.max_uses_per_user || 1),
+      audience: coupon.audience,
+      applies_to_all_services: !!coupon.applies_to_all_services,
+      service_ids: coupon.service_ids ?? [],
+      starts_at: coupon.starts_at,
+      expires_at: coupon.expires_at,
+      active: !!coupon.active,
+      used_count: usedCount,
+      has_ordered: hasOrdered,
       discount,
     };
   });
