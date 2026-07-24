@@ -91,7 +91,8 @@ function OrderDetail() {
   const revs = revisions ?? [];
   const used = order.revision_count ?? 0;
   const MAX = 3, FREE = 1;
-  const canRequest = order.status === "completed" && used < MAX;
+  const orderStatus = order.status as string;
+  const canRequest = orderStatus === "completed" && used < MAX;
   const nextIsFree = used < FREE;
   const fee = nextIsFree ? 0 : 5;
 
@@ -104,12 +105,12 @@ function OrderDetail() {
           <h1 className="font-display text-4xl">{order.service_name}</h1>
           <p className="text-sm text-muted-foreground font-mono">{order.order_code}</p>
         </div>
-        <span className="rounded-full bg-secondary px-3 py-1 text-xs capitalize">{order.status.replaceAll("_", " ")}</span>
+        <span className={`rounded-full px-3 py-1 text-xs capitalize ${orderStatus === "rejected" ? "bg-red-500/15 text-red-600 dark:text-red-400" : "bg-secondary"}`}>{orderStatus.replaceAll("_", " ")}</span>
       </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-4">
-          {order.status === "rejected" && (
+          {orderStatus === "rejected" && (
             <Card className="border-red-500/30 bg-red-500/10 p-5">
               <div className="inline-flex rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-medium text-red-600 dark:text-red-400">Rejected</div>
               <h2 className="mt-2 break-words font-display text-xl">This task was rejected</h2>
