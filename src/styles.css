@@ -115,6 +115,12 @@
 
 @layer base {
   * { border-color: var(--color-border); }
+  html, body, #root { max-width: 100%; overflow-x: clip; }
   body { background-color: var(--color-background); color: var(--color-foreground); font-family: var(--font-sans); }
   h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.02em; }
+  p, span, a, li, h1, h2, h3, h4, h5, h6, button, input, textarea, select { overflow-wrap: anywhere; }
+}
+
+@utility overflow-wrap-anywhere {
+  overflow-wrap: anywhere;
 }
