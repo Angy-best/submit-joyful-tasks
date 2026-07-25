@@ -14,7 +14,7 @@ import {
 import { formatUsd, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 import { toast } from "sonner";
 import { useMemo, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Pencil } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/services")({
   component: AdminServices,
