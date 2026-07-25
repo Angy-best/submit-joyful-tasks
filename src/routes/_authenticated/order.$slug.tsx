@@ -566,25 +566,53 @@ function FieldInput(props: {
   if (f === "length" && props.model === "per_minute") return null;
 
   if (f === "task_title") {
+    const MIN = 1, MAX = 200;
     return (
       <div>
-        <Label htmlFor="f_title">{label}</Label>
-        <Input id="f_title" value={props.title} onChange={(e) => props.setTitle(e.target.value)} placeholder="Short project title" />
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="f_title">{label}</Label>
+          <span className="text-[11px] text-muted-foreground">
+            {props.title.trim().length < MIN
+              ? `Need ${MIN - props.title.trim().length} more character${MIN - props.title.trim().length === 1 ? "" : "s"}`
+              : `${props.title.length}/${MAX}`}
+          </span>
+        </div>
+        <Input id="f_title" maxLength={MAX} value={props.title} onChange={(e) => props.setTitle(e.target.value)} placeholder="Short project title" />
       </div>
     );
   }
   if (f === "brief_instructions") {
+    const MIN = required ? 1 : 0;
+    const MAX = 5000;
+    const remaining = Math.max(0, MIN - props.brief.trim().length);
     return (
       <div>
-        <Label htmlFor="f_brief">{label}</Label>
-        <Textarea id="f_brief" rows={4} value={props.brief} onChange={(e) => props.setBrief(e.target.value)} placeholder="Talk about your task brief, what you want, tone, audience, goals and reference." />
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="f_brief">{label}</Label>
+          <span className="text-[11px] text-muted-foreground">
+            {remaining > 0
+              ? `Need ${remaining} more character${remaining === 1 ? "" : "s"} to submit`
+              : `${props.brief.length}/${MAX}`}
+          </span>
+        </div>
+        <Textarea id="f_brief" maxLength={MAX} rows={4} value={props.brief} onChange={(e) => props.setBrief(e.target.value)} placeholder="Talk about your task brief, what you want, tone, audience, goals and reference." />
       </div>
     );
   }
   if (f === "input_text") {
+    const MIN = required ? 1 : 0;
+    const MAX = 200000;
+    const remaining = Math.max(0, MIN - props.inputText.trim().length);
     return (
       <div>
-        <Label htmlFor="f_txt">{label}</Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="f_txt">{label}</Label>
+          <span className="text-[11px] text-muted-foreground">
+            {remaining > 0
+              ? `Need ${remaining} more character${remaining === 1 ? "" : "s"} to submit`
+              : `${props.inputText.length.toLocaleString()} characters`}
+          </span>
+        </div>
         <Textarea id="f_txt" rows={8} value={props.inputText} onChange={(e) => props.setInputText(e.target.value)} placeholder="Copy and paste your text here" />
       </div>
     );
