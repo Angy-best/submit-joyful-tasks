@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { adminUpsertService, adminDeleteService, adminDeleteCategory } from "@/lib/admin.functions";
+import { adminUpsertService, adminDeleteService, adminDeleteCategory, adminRenameCategory } from "@/lib/admin.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
