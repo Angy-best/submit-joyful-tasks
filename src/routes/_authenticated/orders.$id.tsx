@@ -187,8 +187,15 @@ function OrderDetail() {
                     {revisionOpen && (
                       <div className="mt-3 space-y-3">
                         <div>
-                          <p className="text-xs uppercase tracking-wide text-muted-foreground mb-1">What needs to change (required)</p>
-                          <Textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Describe what needs to change (min 10 chars)…" />
+                          <div className="flex items-center justify-between gap-2 mb-1">
+                            <p className="text-xs uppercase tracking-wide text-muted-foreground">What needs to change (required)</p>
+                            <span className="text-[11px] text-muted-foreground">
+                              {notes.trim().length < 10
+                                ? `Need ${10 - notes.trim().length} more character${10 - notes.trim().length === 1 ? "" : "s"} to submit`
+                                : `${notes.length} characters`}
+                            </span>
+                          </div>
+                          <Textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Describe what needs to change." />
                         </div>
                         <div>
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:flex sm:flex-wrap sm:justify-between">
