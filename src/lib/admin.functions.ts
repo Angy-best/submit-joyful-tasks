@@ -420,15 +420,15 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
     const { data: order } = await context.supabase.from("orders").select("id, user_id, order_code, service_name, status, completed_files").eq("id", data.orderId).maybeSingle();
     if (!order) throw new Error("Order not found");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // If recipient user is deactivated/deleted, do not deliver.
     const { data: recipient } = await supabaseAdmin.from("profiles").select("status").eq("id", order.user_id).maybeSingle();
     const rStatus = (recipient as any)?.status ?? "active";
     if (rStatus === "deactivated" || rStatus === "deleted") {
       throw new Error(`Cannot submit: user is ${rStatus}`);
     }
-    // Task message stays within the order thread (not the support inbox)
+    // Task chat message stays inside the order thread; no inbox notification for plain chat.
     await supabaseAdmin.from("messages").insert({ order_id: order.id, sender_id: context.userId, is_admin: true, body: data.body });
-    // If admin attached deliverable files, save them on the order and mark completed
+    // If admin attached deliverable files, save them, mark completed,
+    // and notify the user in their inbox that the task was delivered.
     if ((data.files?.length ?? 0) > 0) {
       const existing = Array.isArray((order as any).completed_files) ? (order as any).completed_files : [];
       const merged = [...existing, ...(data.files ?? [])];
@@ -438,6 +438,17 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
       }
       const { error } = await supabaseAdmin.from("orders").update(patch).eq("id", order.id);
       if (error) throw new Error(error.message);
+
+      await supabaseAdmin.from("user_messages").insert({
+        user_id: order.user_id,
+        sender_id: context.userId,
+        subject: `Task delivered: ${order.order_code}`,
+        body: `Your task "${order.service_name}" has been delivered. Open the order to view details and download the files.`,
+        category: "Task Delivered",
+        color: "#16a34a",
+        cta_label: "Open order",
+        cta_href: `/orders/${order.id}`,
+      });
     }
     return { ok: true };
   });
@@ -485,7 +496,7 @@ export const adminSubmitRevision = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rev } = await supabaseAdmin.from("revisions").select("id, order_id, admin_replied_at").eq("id", data.revisionId).maybeSingle();
+    const { data: rev } = await supabaseAdmin.from("revisions").select("id, order_id, admin_replied_at, user_id").eq("id", data.revisionId).maybeSingle();
     if (!rev) throw new Error("Revision not found");
     if ((rev as any).admin_replied_at) throw new Error("Revision already submitted");
     if (!data.message?.trim() && (data.files?.length ?? 0) === 0) throw new Error("Add a message or file");
@@ -498,6 +509,20 @@ export const adminSubmitRevision = createServerFn({ method: "POST" })
     // Return order to completed
     const { error: oErr } = await supabaseAdmin.from("orders").update({ status: "completed" as any, updated_at: new Date().toISOString() }).eq("id", (rev as any).order_id);
     if (oErr) throw new Error(oErr.message);
+    // Notify user that their revision has been delivered.
+    const { data: orderRow } = await supabaseAdmin.from("orders").select("id, order_code, service_name, user_id").eq("id", (rev as any).order_id).maybeSingle();
+    if (orderRow) {
+      await supabaseAdmin.from("user_messages").insert({
+        user_id: (orderRow as any).user_id,
+        sender_id: context.userId,
+        subject: `Revision delivered: ${(orderRow as any).order_code}`,
+        body: `Your revision on "${(orderRow as any).service_name}" has been delivered. Open the order to view details and download the files.`,
+        category: "Revision Delivered",
+        color: "#16a34a",
+        cta_label: "Open order",
+        cta_href: `/orders/${(orderRow as any).id}`,
+      });
+    }
     return { ok: true };
   });
 
@@ -866,6 +891,17 @@ export const adminDeleteCategory = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const adminRenameCategory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ from: z.string().trim().min(1).max(80), to: z.string().trim().min(1).max(80) }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    if (data.from === data.to) return { ok: true, updated: 0 };
+    const { data: rows, error } = await context.supabase
+      .from("services").update({ category: data.to }).eq("category", data.from).select("id");
+    if (error) throw new Error(error.message);
+    return { ok: true, updated: rows?.length ?? 0 };
+  });
 export const getMyAdminRole = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {

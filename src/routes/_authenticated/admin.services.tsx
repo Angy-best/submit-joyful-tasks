@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { adminUpsertService, adminDeleteService, adminDeleteCategory } from "@/lib/admin.functions";
+import { adminUpsertService, adminDeleteService, adminDeleteCategory, adminRenameCategory } from "@/lib/admin.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import {
 import { formatUsd, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 import { toast } from "sonner";
 import { useMemo, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Pencil } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/services")({
   component: AdminServices,
@@ -35,6 +35,7 @@ function AdminServices() {
   const upsert = useServerFn(adminUpsertService);
   const delService = useServerFn(adminDeleteService);
   const delCategory = useServerFn(adminDeleteCategory);
+  const renameCategory = useServerFn(adminRenameCategory);
   const qc = useQueryClient();
   const { data } = useQuery({
     queryKey: ["admin-services"],
@@ -152,6 +153,19 @@ function AdminServices() {
     } catch (e: any) { toast.error(e?.message ?? "Failed"); }
   }
 
+  async function doRenameCategory(from: string) {
+    const to = window.prompt(`Rename category "${from}" to:`, from);
+    if (!to) return;
+    const trimmed = to.trim();
+    if (!trimmed || trimmed === from) return;
+    try {
+      await renameCategory({ data: { from, to: trimmed } });
+      toast.success(`Renamed to "${trimmed}"`);
+      setExtraCategories(prev => prev.map(c => c === from ? trimmed : c));
+      qc.invalidateQueries({ queryKey: ["admin-services"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+
   const editingNew = editingId === "__new__";
 
   return (
@@ -175,8 +189,9 @@ function AdminServices() {
         <section key={cat}>
           <div className="flex items-center justify-between mb-2">
             <h2 className="font-display text-lg">{cat}</h2>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" variant="ghost" onClick={() => startNew(cat)}><Plus className="h-4 w-4 mr-1" />Add to {cat.split(".")[0] || cat}</Button>
+              <Button size="sm" variant="ghost" onClick={() => doRenameCategory(cat)}><Pencil className="h-4 w-4 mr-1" />Rename</Button>
               <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setConfirmDelCat(cat)}>
                 <Trash2 className="h-4 w-4 mr-1" />Delete category
               </Button>

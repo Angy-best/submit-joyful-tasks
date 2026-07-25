@@ -40,6 +40,19 @@ export const markInboxRead = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const deleteInboxMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { id: string }) => i)
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("user_messages")
+      .delete()
+      .eq("user_id", context.userId)
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
 export const signInboxAttachment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: { path: string }) => i)

@@ -5,15 +5,24 @@ import { AppShell } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Clock, ArrowRight, Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 export const Route = createFileRoute("/_authenticated/services")({
   head: () => ({ meta: [{ title: "Order Now · Submit Tasks" }] }),
   component: ServicesPage,
 });
 
+const SERVICES_STATE_KEY = "services:list-state";
+
 function ServicesPage() {
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      const raw = sessionStorage.getItem(SERVICES_STATE_KEY);
+      if (!raw) return "";
+      return (JSON.parse(raw)?.search ?? "") as string;
+    } catch { return ""; }
+  });
   const { data: services } = useQuery({
     queryKey: ["services"],
     queryFn: async () => {
@@ -41,6 +50,40 @@ function ServicesPage() {
     filtered.forEach(s => { const arr = map.get(s.category) ?? []; arr.push(s); map.set(s.category, arr); });
     return Array.from(map.entries());
   }, [services, search]);
+
+  // Persist the last search + scroll position so pressing Back from an order
+  // returns the user to exactly where they were in the list.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let restored = false;
+    try {
+      const raw = sessionStorage.getItem(SERVICES_STATE_KEY);
+      if (raw) {
+        const { scrollY } = JSON.parse(raw) ?? {};
+        if (typeof scrollY === "number") {
+          requestAnimationFrame(() => window.scrollTo(0, scrollY));
+          restored = true;
+        }
+      }
+    } catch { /* ignore */ }
+    void restored;
+    const save = () => {
+      try {
+        sessionStorage.setItem(
+          SERVICES_STATE_KEY,
+          JSON.stringify({ search, scrollY: window.scrollY }),
+        );
+      } catch { /* ignore */ }
+    };
+    window.addEventListener("beforeunload", save);
+    window.addEventListener("pagehide", save);
+    return () => {
+      save();
+      window.removeEventListener("beforeunload", save);
+      window.removeEventListener("pagehide", save);
+    };
+  }, [search, services]);
+
 
   return (
     <AppShell>

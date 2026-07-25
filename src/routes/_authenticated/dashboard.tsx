@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, useProfile } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
@@ -68,34 +69,55 @@ function Dashboard() {
         <MetricCard label="Revision Requests" value={revisions} icon={RefreshCcw} />
       </div>
 
-      <div className="mt-8">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-2xl">Recent orders</h2>
-          <Link to="/orders" className="text-sm text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
-            View all <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-        <Card className="mt-3 divide-y divide-border">
-          {(orders ?? []).slice(0, 5).map((o) => (
-            <Link key={o.id} to="/orders/$id" params={{ id: o.id }} className="flex items-center justify-between p-4 hover:bg-secondary/50">
-              <div>
-                <p className="font-medium">{o.service_name}</p>
-                <p className="text-xs text-muted-foreground font-mono">{o.order_code}</p>
-              </div>
-              <div className="text-right">
-                <p className="text-sm font-medium">{formatUsd(Number(o.price))}</p>
-                <p className="text-xs text-muted-foreground capitalize">{o.status.replaceAll("_", " ")}</p>
-              </div>
-            </Link>
-          ))}
-          {(!orders || orders.length === 0) && (
-            <div className="p-10 text-center text-sm text-muted-foreground">
-              No orders yet. <Link to="/services" className="text-foreground underline">Place your first order</Link>.
-            </div>
-          )}
-        </Card>
-      </div>
+      <RecentOrders orders={orders ?? []} />
     </AppShell>
+  );
+}
+
+function RecentOrders({ orders }: { orders: any[] }) {
+  const [showAll, setShowAll] = useState(false);
+  const visible = showAll ? orders : orders.slice(0, 3);
+  const hiddenCount = Math.max(0, orders.length - 3);
+  return (
+    <div className="mt-8">
+      <div className="flex items-center justify-between">
+        <h2 className="font-display text-2xl">Recent orders</h2>
+        <Link to="/orders" className="text-sm text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
+          View all <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+      <Card className="mt-3 divide-y divide-border">
+        {visible.map((o) => (
+          <Link key={o.id} to="/orders/$id" params={{ id: o.id }} className="flex items-center justify-between p-4 hover:bg-secondary/50">
+            <div className="min-w-0">
+              <p className="font-medium break-words">{o.service_name}</p>
+              <p className="text-xs text-muted-foreground font-mono">{o.order_code}</p>
+            </div>
+            <div className="text-right">
+              <p className="text-sm font-medium">{formatUsd(Number(o.price))}</p>
+              <p className="text-xs text-muted-foreground capitalize">{o.status.replaceAll("_", " ")}</p>
+            </div>
+          </Link>
+        ))}
+        {orders.length === 0 && (
+          <div className="p-10 text-center text-sm text-muted-foreground">
+            No orders yet. <Link to="/services" className="text-foreground underline">Place your first order</Link>.
+          </div>
+        )}
+      </Card>
+      {hiddenCount > 0 && (
+        <div className="mt-3">
+          <Button
+            variant="outline"
+            size="sm"
+            className="border-red-500 text-red-600 hover:bg-red-500/10 hover:text-red-600"
+            onClick={() => setShowAll((v) => !v)}
+          >
+            {showAll ? "Show less" : `See all (${orders.length})`}
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }
 
