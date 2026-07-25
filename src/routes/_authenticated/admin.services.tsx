@@ -35,6 +35,7 @@ function AdminServices() {
   const upsert = useServerFn(adminUpsertService);
   const delService = useServerFn(adminDeleteService);
   const delCategory = useServerFn(adminDeleteCategory);
+  const renameCategory = useServerFn(adminRenameCategory);
   const qc = useQueryClient();
   const { data } = useQuery({
     queryKey: ["admin-services"],
