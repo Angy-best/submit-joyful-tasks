@@ -1132,8 +1132,30 @@ function FilesCard() {
                   />
                 </td>
                 <td className="p-2">
-                  <p className="break-all">{f.name}</p>
-                  <p className="text-xs text-muted-foreground break-all">{f.path}</p>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="break-all min-w-0">{f.name}</p>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0" aria-label="File details">
+                          <MoreVertical className="h-3.5 w-3.5" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="max-w-[320px]">
+                        <DropdownMenuItem
+                          onClick={() => {
+                            navigator.clipboard?.writeText(f.path).then(
+                              () => toast.success("Storage path copied"),
+                              () => toast.info(f.path),
+                            );
+                          }}
+                          className="flex-col items-start gap-1"
+                        >
+                          <span className="text-xs uppercase tracking-wide text-muted-foreground">Storage path (internal)</span>
+                          <span className="text-xs break-all">{f.path}</span>
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
                 </td>
                 <td className="p-2">{humanSize(Number(f.size))}</td>
                 <td className="p-2 text-xs text-muted-foreground">{f.created_at ? new Date(f.created_at).toLocaleString() : "—"}</td>
