@@ -153,6 +153,19 @@ function AdminServices() {
     } catch (e: any) { toast.error(e?.message ?? "Failed"); }
   }
 
+  async function doRenameCategory(from: string) {
+    const to = window.prompt(`Rename category "${from}" to:`, from);
+    if (!to) return;
+    const trimmed = to.trim();
+    if (!trimmed || trimmed === from) return;
+    try {
+      await renameCategory({ data: { from, to: trimmed } });
+      toast.success(`Renamed to "${trimmed}"`);
+      setExtraCategories(prev => prev.map(c => c === from ? trimmed : c));
+      qc.invalidateQueries({ queryKey: ["admin-services"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+
   const editingNew = editingId === "__new__";
 
   return (
