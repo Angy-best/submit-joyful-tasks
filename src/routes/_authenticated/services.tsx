@@ -51,6 +51,40 @@ function ServicesPage() {
     return Array.from(map.entries());
   }, [services, search]);
 
+  // Persist the last search + scroll position so pressing Back from an order
+  // returns the user to exactly where they were in the list.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let restored = false;
+    try {
+      const raw = sessionStorage.getItem(SERVICES_STATE_KEY);
+      if (raw) {
+        const { scrollY } = JSON.parse(raw) ?? {};
+        if (typeof scrollY === "number") {
+          requestAnimationFrame(() => window.scrollTo(0, scrollY));
+          restored = true;
+        }
+      }
+    } catch { /* ignore */ }
+    void restored;
+    const save = () => {
+      try {
+        sessionStorage.setItem(
+          SERVICES_STATE_KEY,
+          JSON.stringify({ search, scrollY: window.scrollY }),
+        );
+      } catch { /* ignore */ }
+    };
+    window.addEventListener("beforeunload", save);
+    window.addEventListener("pagehide", save);
+    return () => {
+      save();
+      window.removeEventListener("beforeunload", save);
+      window.removeEventListener("pagehide", save);
+    };
+  }, [search, services]);
+
+
   return (
     <AppShell>
       <div>
