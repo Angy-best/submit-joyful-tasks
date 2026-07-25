@@ -5,15 +5,24 @@ import { AppShell } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Clock, ArrowRight, Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 export const Route = createFileRoute("/_authenticated/services")({
   head: () => ({ meta: [{ title: "Order Now · Submit Tasks" }] }),
   component: ServicesPage,
 });
 
+const SERVICES_STATE_KEY = "services:list-state";
+
 function ServicesPage() {
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      const raw = sessionStorage.getItem(SERVICES_STATE_KEY);
+      if (!raw) return "";
+      return (JSON.parse(raw)?.search ?? "") as string;
+    } catch { return ""; }
+  });
   const { data: services } = useQuery({
     queryKey: ["services"],
     queryFn: async () => {
