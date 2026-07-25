@@ -891,6 +891,17 @@ export const adminDeleteCategory = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const adminRenameCategory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ from: z.string().trim().min(1).max(80), to: z.string().trim().min(1).max(80) }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    if (data.from === data.to) return { ok: true, updated: 0 };
+    const { data: rows, error } = await context.supabase
+      .from("services").update({ category: data.to }).eq("category", data.from).select("id");
+    if (error) throw new Error(error.message);
+    return { ok: true, updated: rows?.length ?? 0 };
+  });
 export const getMyAdminRole = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
