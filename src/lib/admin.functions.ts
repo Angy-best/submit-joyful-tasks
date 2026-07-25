@@ -420,15 +420,15 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
     const { data: order } = await context.supabase.from("orders").select("id, user_id, order_code, service_name, status, completed_files").eq("id", data.orderId).maybeSingle();
     if (!order) throw new Error("Order not found");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // If recipient user is deactivated/deleted, do not deliver.
     const { data: recipient } = await supabaseAdmin.from("profiles").select("status").eq("id", order.user_id).maybeSingle();
     const rStatus = (recipient as any)?.status ?? "active";
     if (rStatus === "deactivated" || rStatus === "deleted") {
       throw new Error(`Cannot submit: user is ${rStatus}`);
     }
-    // Task message stays within the order thread (not the support inbox)
+    // Task chat message stays inside the order thread; no inbox notification for plain chat.
     await supabaseAdmin.from("messages").insert({ order_id: order.id, sender_id: context.userId, is_admin: true, body: data.body });
-    // If admin attached deliverable files, save them on the order and mark completed
+    // If admin attached deliverable files, save them, mark completed,
+    // and notify the user in their inbox that the task was delivered.
     if ((data.files?.length ?? 0) > 0) {
       const existing = Array.isArray((order as any).completed_files) ? (order as any).completed_files : [];
       const merged = [...existing, ...(data.files ?? [])];
@@ -438,6 +438,17 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
       }
       const { error } = await supabaseAdmin.from("orders").update(patch).eq("id", order.id);
       if (error) throw new Error(error.message);
+
+      await supabaseAdmin.from("user_messages").insert({
+        user_id: order.user_id,
+        sender_id: context.userId,
+        subject: `Task delivered: ${order.order_code}`,
+        body: `Your task "${order.service_name}" has been delivered. Open the order to view details and download the files.`,
+        category: "Task Delivered",
+        color: "#16a34a",
+        cta_label: "Open order",
+        cta_href: `/orders/${order.id}`,
+      });
     }
     return { ok: true };
   });
