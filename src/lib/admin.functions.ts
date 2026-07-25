@@ -496,7 +496,7 @@ export const adminSubmitRevision = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rev } = await supabaseAdmin.from("revisions").select("id, order_id, admin_replied_at").eq("id", data.revisionId).maybeSingle();
+    const { data: rev } = await supabaseAdmin.from("revisions").select("id, order_id, admin_replied_at, user_id").eq("id", data.revisionId).maybeSingle();
     if (!rev) throw new Error("Revision not found");
     if ((rev as any).admin_replied_at) throw new Error("Revision already submitted");
     if (!data.message?.trim() && (data.files?.length ?? 0) === 0) throw new Error("Add a message or file");
@@ -509,6 +509,20 @@ export const adminSubmitRevision = createServerFn({ method: "POST" })
     // Return order to completed
     const { error: oErr } = await supabaseAdmin.from("orders").update({ status: "completed" as any, updated_at: new Date().toISOString() }).eq("id", (rev as any).order_id);
     if (oErr) throw new Error(oErr.message);
+    // Notify user that their revision has been delivered.
+    const { data: orderRow } = await supabaseAdmin.from("orders").select("id, order_code, service_name, user_id").eq("id", (rev as any).order_id).maybeSingle();
+    if (orderRow) {
+      await supabaseAdmin.from("user_messages").insert({
+        user_id: (orderRow as any).user_id,
+        sender_id: context.userId,
+        subject: `Revision delivered: ${(orderRow as any).order_code}`,
+        body: `Your revision on "${(orderRow as any).service_name}" has been delivered. Open the order to view details and download the files.`,
+        category: "Revision Delivered",
+        color: "#16a34a",
+        cta_label: "Open order",
+        cta_href: `/orders/${(orderRow as any).id}`,
+      });
+    }
     return { ok: true };
   });
 
