@@ -189,8 +189,9 @@ function AdminServices() {
         <section key={cat}>
           <div className="flex items-center justify-between mb-2">
             <h2 className="font-display text-lg">{cat}</h2>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" variant="ghost" onClick={() => startNew(cat)}><Plus className="h-4 w-4 mr-1" />Add to {cat.split(".")[0] || cat}</Button>
+              <Button size="sm" variant="ghost" onClick={() => doRenameCategory(cat)}><Pencil className="h-4 w-4 mr-1" />Rename</Button>
               <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setConfirmDelCat(cat)}>
                 <Trash2 className="h-4 w-4 mr-1" />Delete category
               </Button>
