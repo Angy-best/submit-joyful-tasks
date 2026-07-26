@@ -40,6 +40,17 @@ function OrderDetail() {
       return data;
     },
   });
+  const { data: orderMessages } = useQuery({
+    queryKey: ["order-messages", id],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("messages")
+        .select("id, body, is_admin, created_at")
+        .eq("order_id", id)
+        .order("created_at", { ascending: true });
+      return data ?? [];
+    },
+  });
   const { data: revisions } = useQuery({
     queryKey: ["order-revisions", id],
     queryFn: () => listRevisions({ data: { orderId: id } }),
@@ -237,6 +248,23 @@ function OrderDetail() {
               </div>
             )}
           </Card>
+
+          {(orderMessages ?? []).length > 0 && (
+            <Card className="p-5">
+              <h3 className="font-display text-lg">Messages on this task</h3>
+              <p className="text-sm text-muted-foreground">Notes sent by our team along with your task.</p>
+              <ul className="mt-3 space-y-3">
+                {(orderMessages ?? []).map((m: any) => (
+                  <li key={m.id} className="rounded-md border border-border p-3">
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                      {m.is_admin ? "Submit Tasks team" : "You"} · {new Date(m.created_at).toLocaleString()}
+                    </p>
+                    <p className="mt-1 whitespace-pre-line break-words text-sm">{m.body}</p>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
 
           {deliverables.length > 0 && (
             <Card className="p-5">
