@@ -5,13 +5,11 @@ import { AppShell } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useServerFn } from "@tanstack/react-start";
-import { listInbox, markInboxRead, signInboxAttachment, deleteInboxMessage } from "@/lib/messages.functions";
+import { listInbox, markInboxRead, signInboxAttachment } from "@/lib/messages.functions";
 import { useEffect, useState } from "react";
-import { Download, File as FileIcon, ChevronDown, ChevronRight, MoreVertical, Trash2 } from "lucide-react";
+import { Download, File as FileIcon, ChevronDown, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { generateReceiptPdf } from "@/lib/receipt";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/_authenticated/messages")({
   head: () => ({ meta: [{ title: "Messages · Submit Tasks" }] }),
@@ -23,9 +21,7 @@ function MessagesPage() {
   const fetchInbox = useServerFn(listInbox);
   const markRead = useServerFn(markInboxRead);
   const sign = useServerFn(signInboxAttachment);
-  const removeMsg = useServerFn(deleteInboxMessage);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [confirmId, setConfirmId] = useState<string | null>(null);
 
   const { data: inbox } = useQuery({
     queryKey: ["inbox"],
@@ -57,20 +53,6 @@ function MessagesPage() {
     } catch (e: any) { toast.error(e?.message ?? "Failed"); }
   }
 
-  async function confirmDelete() {
-    if (!confirmId) return;
-    try {
-      await removeMsg({ data: { id: confirmId } });
-      toast.success("Message deleted");
-      qc.invalidateQueries({ queryKey: ["inbox"] });
-      qc.invalidateQueries({ queryKey: ["inbox-unread"] });
-    } catch (e: any) {
-      toast.error(e?.message ?? "Could not delete");
-    } finally {
-      setConfirmId(null);
-    }
-  }
-
   const messages = inbox ?? [];
 
   return (
@@ -89,11 +71,10 @@ function MessagesPage() {
           const hasMore = (m.body ?? "").length > 120;
           return (
             <Card key={m.id} className={`overflow-hidden ${!m.read_at ? "border-l-4 border-l-red-600" : ""}`}>
-              <div className="flex items-start">
-                <button
+              <button
                   type="button"
                   onClick={() => setOpenId(isOpen ? null : m.id)}
-                  className="flex min-w-0 flex-1 items-start gap-3 p-4 text-left hover:bg-secondary/40"
+                  className="flex w-full min-w-0 items-start gap-3 p-4 text-left hover:bg-secondary/40"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -118,24 +99,6 @@ function MessagesPage() {
                     ? <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" />
                     : <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" />}
                 </button>
-                <div className="p-2">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button size="icon" variant="ghost" aria-label="Message actions">
-                        <MoreVertical className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        className="text-red-600 focus:text-red-600"
-                        onClick={() => setConfirmId(m.id)}
-                      >
-                        <Trash2 className="mr-2 h-4 w-4" /> Delete
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              </div>
               {isOpen && (
                 <div className="border-t border-border bg-secondary/20 p-4">
                   <p className="text-sm whitespace-pre-wrap break-words">{m.body}</p>
@@ -175,18 +138,6 @@ function MessagesPage() {
         })}
       </div>
 
-      <AlertDialog open={!!confirmId} onOpenChange={(o) => !o && setConfirmId(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete this message?</AlertDialogTitle>
-            <AlertDialogDescription>This cannot be undone.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>No</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmDelete}>Yes, delete</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </AppShell>
   );
 }
