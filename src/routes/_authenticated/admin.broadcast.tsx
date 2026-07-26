@@ -15,6 +15,7 @@ import { adminListAds, adminCreateAd, adminToggleAd, adminDeleteAd } from "@/lib
 import { listServicesForAd } from "@/lib/security.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { Trash2, Power, Upload } from "lucide-react";
+import { AttachmentPicker, type Attachment } from "@/components/AttachmentPicker";
 
 export const Route = createFileRoute("/_authenticated/admin/broadcast")({
   head: () => ({ meta: [{ title: "Messages · Admin" }, { name: "robots", content: "noindex" }] }),
@@ -44,6 +45,7 @@ function MessageBroadcastCard() {
   const [color, setColor] = useState("#3b82f6");
   const [ctaLabel, setCtaLabel] = useState("");
   const [ctaHref, setCtaHref] = useState("");
+  const [files, setFiles] = useState<Attachment[]>([]);
   const [busy, setBusy] = useState(false);
 
   const filtered = (users ?? []).filter((u: any) => {
@@ -71,9 +73,10 @@ function MessageBroadcastCard() {
         subject: subject || undefined, body,
         category: category || undefined, color: color || undefined,
         cta_label: ctaLabel || undefined, cta_href: ctaHref || undefined,
+        files: files.length > 0 ? files : undefined,
       } });
       toast.success(`Sent to ${res.sent} user${res.sent === 1 ? "" : "s"}`);
-      setSubject(""); setBody(""); setCtaLabel(""); setCtaHref(""); setCategory(""); setSelected([]);
+      setSubject(""); setBody(""); setCtaLabel(""); setCtaHref(""); setCategory(""); setSelected([]); setFiles([]);
     } catch (err: any) { toast.error(err?.message ?? "Could not send"); }
     finally { setBusy(false); }
   }
@@ -140,6 +143,13 @@ function MessageBroadcastCard() {
                 { value: "/profile", label: "Profile" },
               ]}
             />
+          </div>
+        </div>
+        <div>
+          <Label>Attachments (optional)</Label>
+          <p className="text-xs text-muted-foreground">Any file added here is delivered with the message and downloadable by the recipient.</p>
+          <div className="mt-2">
+            <AttachmentPicker value={files} onChange={setFiles} folder="broadcast" label="Attachments (optional)" />
           </div>
         </div>
         <div className="flex justify-end"><Button type="submit" disabled={busy}>{busy ? "Sending…" : "Send message"}</Button></div>
