@@ -15,7 +15,9 @@ import {
   listMyTickets,
   getTicketThread,
   replyToTicket,
+  signTicketAttachment,
 } from "@/lib/support.functions";
+import { AttachmentPicker, AttachmentList, type Attachment } from "@/components/AttachmentPicker";
 
 export const Route = createFileRoute("/_authenticated/support")({
   head: () => ({ meta: [{ title: "Support · Submit Tasks" }] }),
@@ -29,6 +31,7 @@ function SupportPage() {
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [openTicket, setOpenTicket] = useState<string | null>(null);
+  const [files, setFiles] = useState<Attachment[]>([]);
 
   const { data: tickets } = useQuery({
     queryKey: ["my-tickets"],
@@ -36,10 +39,10 @@ function SupportPage() {
   });
 
   const createMut = useMutation({
-    mutationFn: async () => await create({ data: { subject, body } }),
+    mutationFn: async () => await create({ data: { subject, body, attachments: files } }),
     onSuccess: () => {
       toast.success("Ticket created, we will be in touch shortly.");
-      setSubject(""); setBody("");
+      setSubject(""); setBody(""); setFiles([]);
       qc.invalidateQueries({ queryKey: ["my-tickets"] });
     },
     onError: (e: any) => toast.error(e?.message ?? "Could not create ticket"),
@@ -69,6 +72,13 @@ function SupportPage() {
               <Label htmlFor="body">Message</Label>
               <Textarea id="body" required minLength={10} maxLength={5000} rows={6}
                 value={body} onChange={(e) => setBody(e.target.value)} placeholder="Describe your question or issue in detail." />
+            </div>
+            <div>
+              <Label>Attachments (optional)</Label>
+              <p className="text-xs text-muted-foreground">Upload any file, image, or document you want us to see.</p>
+              <div className="mt-2">
+                <AttachmentPicker value={files} onChange={setFiles} folder="support" label="Attachments (optional)" compact />
+              </div>
             </div>
             <div className="flex justify-start">
               <Button type="submit" disabled={createMut.isPending}>
@@ -107,7 +117,16 @@ function TicketThread({ ticketId, onClose }: { ticketId: string; onClose: () => 
   const qc = useQueryClient();
   const getFn = useServerFn(getTicketThread);
   const reply = useServerFn(replyToTicket);
+  const signFn = useServerFn(signTicketAttachment);
   const [msg, setMsg] = useState("");
+  const [replyFiles, setReplyFiles] = useState<Attachment[]>([]);
+
+  async function download(path: string) {
+    try {
+      const { url } = await signFn({ data: { ticketId, path } });
+      const a = document.createElement("a"); a.href = url; a.click();
+    } catch (e: any) { toast.error(e?.message ?? "Could not download"); }
+  }
 
   const { data } = useQuery({
     queryKey: ["ticket", ticketId],
@@ -115,9 +134,9 @@ function TicketThread({ ticketId, onClose }: { ticketId: string; onClose: () => 
   });
 
   const replyMut = useMutation({
-    mutationFn: async () => await reply({ data: { ticketId, body: msg } }),
+    mutationFn: async () => await reply({ data: { ticketId, body: msg, attachments: replyFiles } }),
     onSuccess: () => {
-      setMsg("");
+      setMsg(""); setReplyFiles([]);
       qc.invalidateQueries({ queryKey: ["ticket", ticketId] });
       qc.invalidateQueries({ queryKey: ["my-tickets"] });
     },
@@ -136,16 +155,22 @@ function TicketThread({ ticketId, onClose }: { ticketId: string; onClose: () => 
         </div>
         <div className="flex-1 overflow-auto p-4 space-y-3">
           {data && (
-            <Bubble from="you" body={data.ticket.body} at={data.ticket.created_at} />
+            <Bubble from="you" body={data.ticket.body} at={data.ticket.created_at} files={(data.ticket as any).attachments} onDownload={download} />
           )}
           {(data?.replies ?? []).map((r: any) => (
-            <Bubble key={r.id} from={r.from_admin ? "support" : "you"} body={r.body} at={r.created_at} />
+            <Bubble key={r.id} from={r.from_admin ? "support" : "you"} body={r.body} at={r.created_at} files={r.attachments} onDownload={download} />
           ))}
         </div>
         <div className="border-t border-border p-3">
-          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (msg.trim() && !replyMut.isPending) replyMut.mutate(); }}>
-            <Input value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Type your reply…" />
-            <Button type="submit" disabled={!msg.trim() || replyMut.isPending}>Send</Button>
+          <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (msg.trim() && !replyMut.isPending) replyMut.mutate(); }}>
+            <div className="flex gap-2">
+              <AttachmentPicker value={replyFiles} onChange={setReplyFiles} folder={`support/${ticketId}`} compact />
+              <Input value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Type your reply…" />
+              <Button type="submit" disabled={!msg.trim() || replyMut.isPending}>Send</Button>
+            </div>
+            {replyFiles.length > 0 && (
+              <p className="text-xs text-muted-foreground">{replyFiles.length} file{replyFiles.length === 1 ? "" : "s"} attached</p>
+            )}
           </form>
         </div>
       </Card>
@@ -153,12 +178,13 @@ function TicketThread({ ticketId, onClose }: { ticketId: string; onClose: () => 
   );
 }
 
-function Bubble({ from, body, at }: { from: "you" | "support"; body: string; at: string }) {
+function Bubble({ from, body, at, files, onDownload }: { from: "you" | "support"; body: string; at: string; files?: any[]; onDownload?: (p: string) => void }) {
   const mine = from === "you";
   return (
     <div className={mine ? "flex justify-end" : "flex justify-start"}>
       <div className={"max-w-[80%] rounded-lg px-3 py-2 text-sm " + (mine ? "bg-primary text-primary-foreground" : "bg-muted")}>
-        <p className="whitespace-pre-wrap">{body}</p>
+        <p className="whitespace-pre-wrap break-words">{body}</p>
+        {onDownload && <AttachmentList files={files ?? []} onDownload={onDownload} />}
         <p className={"mt-1 text-[10px] " + (mine ? "text-primary-foreground/70" : "text-muted-foreground")}>
           {new Date(at).toLocaleString()} · {mine ? "You" : "Support"}
         </p>
