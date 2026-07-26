@@ -56,7 +56,8 @@ function AdminServices() {
     const seen: string[] = [];
     (data ?? []).forEach((s: any) => { if (s.category && !seen.includes(s.category)) seen.push(s.category); });
     extraCategories.forEach(c => { if (!seen.includes(c)) seen.push(c); });
-    return seen;
+    // Categories always render alphabetically, regardless of when they were added.
+    return seen.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
   }, [data, extraCategories]);
 
   const grouped = useMemo(() => {
