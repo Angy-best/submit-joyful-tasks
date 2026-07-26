@@ -702,6 +702,7 @@ export type Database = {
       }
       support_replies: {
         Row: {
+          attachments: Json
           author_id: string
           body: string
           created_at: string
@@ -710,6 +711,7 @@ export type Database = {
           ticket_id: string
         }
         Insert: {
+          attachments?: Json
           author_id: string
           body: string
           created_at?: string
@@ -718,6 +720,7 @@ export type Database = {
           ticket_id: string
         }
         Update: {
+          attachments?: Json
           author_id?: string
           body?: string
           created_at?: string
@@ -737,6 +740,7 @@ export type Database = {
       }
       support_tickets: {
         Row: {
+          attachments: Json
           body: string
           created_at: string
           id: string
@@ -746,6 +750,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          attachments?: Json
           body: string
           created_at?: string
           id?: string
@@ -755,6 +760,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          attachments?: Json
           body?: string
           created_at?: string
           id?: string

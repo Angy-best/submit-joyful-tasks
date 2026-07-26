@@ -48,7 +48,10 @@ function ServicesPage() {
       : deduped;
     const map = new Map<string, typeof list>();
     filtered.forEach(s => { const arr = map.get(s.category) ?? []; arr.push(s); map.set(s.category, arr); });
-    return Array.from(map.entries());
+    // Categories always render alphabetically, tasks keep their own order.
+    return Array.from(map.entries()).sort((a, b) =>
+      String(a[0]).localeCompare(String(b[0]), undefined, { sensitivity: "base" }),
+    );
   }, [services, search]);
 
   // Persist the last search + scroll position so pressing Back from an order

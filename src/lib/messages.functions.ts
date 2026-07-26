@@ -83,6 +83,7 @@ export const broadcastMessage = createServerFn({ method: "POST" })
     color?: string;
     target: "all" | "specific";
     user_ids?: string[];
+    files?: { name: string; path: string; size?: number; mime?: string }[];
   }) => input)
   .handler(async ({ data, context }) => {
     const { data: isAdmin } = await context.supabase
@@ -115,6 +116,7 @@ export const broadcastMessage = createServerFn({ method: "POST" })
       color: data.color?.trim() || null,
       cta_label: data.cta_label?.trim() || null,
       cta_href: data.cta_href?.trim() || null,
+      admin_files: data.files ?? [],
     }));
     const { error: insErr } = await supabaseAdmin.from("user_messages").insert(payload);
     if (insErr) throw new Error(insErr.message);
