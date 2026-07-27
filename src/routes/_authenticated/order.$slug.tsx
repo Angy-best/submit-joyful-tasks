@@ -462,6 +462,8 @@ function OrderPage() {
               brief={brief} setBrief={setBrief}
               inputText={inputText} setInputText={setInputText}
               length={length} setLength={setLength}
+              extras={extras} setExtras={setExtras}
+
               detectedMinutes={detectedMinutes}
               detectedPages={detectedPages}
               usesUploadedPages={usesUploadedPages}
