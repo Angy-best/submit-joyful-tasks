@@ -356,8 +356,11 @@ function OrderPage() {
     for (const f of required) {
       if (f === "task_title" && !title.trim()) return toast.error("Task title is required");
       if (f === "brief_instructions" && !brief.trim()) return toast.error("Brief instructions are required");
-      if (f === "input_text" && !inputText.trim()) return toast.error("Input text is required");
+      if (f === "input_text" && !richTextToPlain(inputText).trim()) return toast.error("Input text is required");
       if (f === "length" && !(length > 0) && model !== "per_minute") return toast.error("Please enter a length / quantity");
+      if (f === "dimensions_px" && !(Number(extras.dimension_height) > 0 && Number(extras.dimension_width) > 0)) {
+        return toast.error("Please enter both height and width in pixels");
+      }
       if (UPLOAD_FIELDS.has(f) && !attachments.some((a) => a.field === f)) {
         return toast.error(`${FIELD_LABEL[f]} is required`);
       }
@@ -373,15 +376,19 @@ function OrderPage() {
         title, brief, inputText, length, extras, attachments,
         updatedAt: Date.now(), reason: "insufficient_funds",
       });
-      return toast.error("Insufficient wallet balance — saved to Drafts");
+      return toast.error("Insufficient wallet balance, saved to Drafts");
     }
 
     // Prepend extras selections into brief so the writer sees them.
-    const extrasPrefix = extrasSpec
+    const prefixLines = extrasSpec
       .map((e) => extras[e.key] ? `${e.label}: ${extras[e.key]}` : null)
-      .filter(Boolean)
-      .join("\n");
+      .filter(Boolean) as string[];
+    if (Number(extras.dimension_height) > 0 || Number(extras.dimension_width) > 0) {
+      prefixLines.push(`Dimensions: ${extras.dimension_width || "?"} x ${extras.dimension_height || "?"} px (width x height)`);
+    }
+    const extrasPrefix = prefixLines.join("\n");
     const finalBrief = extrasPrefix ? `${extrasPrefix}\n\n${brief}` : brief;
+
 
     setBusy(true);
     try {
