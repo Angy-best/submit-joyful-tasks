@@ -24,6 +24,8 @@ function MessagesPage() {
   const markRead = useServerFn(markInboxRead);
   const sign = useServerFn(signInboxAttachment);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+
 
   const { data: inbox } = useQuery({
     queryKey: ["inbox"],
