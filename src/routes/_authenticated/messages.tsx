@@ -4,10 +4,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useServerFn } from "@tanstack/react-start";
 import { listInbox, markInboxRead, signInboxAttachment } from "@/lib/messages.functions";
 import { useEffect, useState } from "react";
-import { Download, File as FileIcon, ChevronDown, ChevronRight } from "lucide-react";
+import { Download, File as FileIcon, ChevronDown, ChevronRight, Search } from "lucide-react";
+
 import { toast } from "sonner";
 import { generateReceiptPdf } from "@/lib/receipt";
 
