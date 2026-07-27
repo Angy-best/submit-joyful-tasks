@@ -10,7 +10,9 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { formatUsd, formatLongDate, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
-import { ArrowLeft, Download, File as FileIcon, Paperclip, Trash2, RefreshCcw, XCircle } from "lucide-react";
+import { RichTextView, richTextToPlain } from "@/components/RichTextEditor";
+import { ArrowLeft, Download, File as FileIcon, Paperclip, Trash2, RefreshCcw, XCircle, Copy } from "lucide-react";
+
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
