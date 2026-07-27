@@ -264,7 +264,7 @@ function OrderPage() {
     if (model === "per_word") {
       // If length is a required field, it is authoritative for pricing.
       if (lengthRequired) return Math.max(0, Math.round(length || 0));
-      const w = countWords(inputText);
+      const w = countWords(richTextToPlain(inputText));
       if (w > 0) return w;
       return Math.max(0, Math.round(length || 0));
     }
