@@ -108,34 +108,77 @@ export const adminSignStorageFile = createServerFn({ method: "POST" })
     return { url: signed.signedUrl };
   });
 
+// ============= Order pause / caps evaluation =============
+
+const OVERLOAD = "We are at task overload right now. Please try again in a day or two.";
+
+type ScopeEntry = { scope?: string; service_ids?: string[] };
+
+function entryApplies(entry: ScopeEntry, serviceId?: string | null) {
+  if (!entry) return false;
+  if (entry.scope !== "services") return true;
+  const ids = Array.isArray(entry.service_ids) ? entry.service_ids : [];
+  if (ids.length === 0) return false;
+  return !!serviceId && ids.includes(serviceId);
+}
+
+// Normalise both the legacy single-object shape and the new entries array.
+export function pauseEntries(value: any): any[] {
+  if (!value) return [];
+  if (Array.isArray(value.entries)) return value.entries;
+  if (value.until !== undefined || value.message !== undefined) {
+    return [{ scope: "all", service_ids: [], until: value.until ?? null, message: value.message ?? "" }];
+  }
+  return [];
+}
+
+export function capEntries(value: any): any[] {
+  if (!value) return [];
+  if (Array.isArray(value.entries)) return value.entries;
+  const legacy = ["per_day", "per_week", "per_month", "per_year"].some((k) => Number(value[k]) > 0);
+  if (legacy) return [{ scope: "all", service_ids: [], ...value }];
+  return [];
+}
+
 // Helper used by createOrder to decide whether to accept a new order.
-export async function assertOrdersOpen(supabase: any) {
+export async function assertOrdersOpen(supabase: any, serviceId?: string | null) {
   const { data } = await supabase.from("app_settings").select("key,value").in("key", ["orders_pause", "order_caps"]);
   const map: Record<string, any> = {};
   for (const r of data ?? []) map[(r as any).key] = (r as any).value;
 
   const pause = map.orders_pause ?? {};
   if (pause.enabled) {
-    const until = pause.until ? new Date(pause.until).getTime() : 0;
-    if (!pause.until || until > Date.now()) {
-      throw new Error(pause.message || "We are at task overload right now. Please try again in a day or two.");
+    for (const e of pauseEntries(pause)) {
+      if (!entryApplies(e, serviceId)) continue;
+      if (e.enabled === false) continue;
+      const until = e.until ? new Date(e.until).getTime() : 0;
+      if (!e.until || until > Date.now()) throw new Error(e.message || pause.message || OVERLOAD);
     }
   }
 
-  const caps = map.order_caps ?? {};
   const now = new Date();
   const day = new Date(now); day.setHours(0, 0, 0, 0);
   const week = new Date(now); week.setDate(week.getDate() - 6); week.setHours(0, 0, 0, 0);
   const month = new Date(now); month.setDate(1); month.setHours(0, 0, 0, 0);
   const year = new Date(now); year.setMonth(0, 1); year.setHours(0, 0, 0, 0);
 
-  async function countSince(iso: string) {
-    const { count } = await supabase.from("orders").select("id", { count: "exact", head: true }).gte("created_at", iso).neq("status", "rejected");
+  async function countSince(iso: string, ids: string[] | null) {
+    let q = supabase.from("orders").select("id", { count: "exact", head: true }).gte("created_at", iso).neq("status", "rejected");
+    if (ids && ids.length > 0) q = q.in("service_id", ids);
+    const { count } = await q;
     return count ?? 0;
   }
-  const overload = "We are at task overload right now. Please try again in a day or two.";
-  if (Number(caps.per_day) > 0 && await countSince(day.toISOString()) >= Number(caps.per_day)) throw new Error(overload);
-  if (Number(caps.per_week) > 0 && await countSince(week.toISOString()) >= Number(caps.per_week)) throw new Error(overload);
-  if (Number(caps.per_month) > 0 && await countSince(month.toISOString()) >= Number(caps.per_month)) throw new Error(overload);
-  if (Number(caps.per_year) > 0 && await countSince(year.toISOString()) >= Number(caps.per_year)) throw new Error(overload);
+
+  for (const e of capEntries(map.order_caps)) {
+    if (!entryApplies(e, serviceId)) continue;
+    const ids = e.scope === "services" ? (e.service_ids ?? []) : null;
+    const checks: [string, Date][] = [
+      [e.per_day, day], [e.per_week, week], [e.per_month, month], [e.per_year, year],
+    ].map(([v, d]) => [v as any, d as Date]) as any;
+    for (const [limit, since] of checks) {
+      const n = Number(limit);
+      if (n > 0 && (await countSince((since as Date).toISOString(), ids)) >= n) throw new Error(OVERLOAD);
+    }
+  }
 }
+
