@@ -167,7 +167,7 @@ function OrderPage() {
   const [brief, setBrief] = useState("");
   const [inputText, setInputText] = useState("");
   const [length, setLength] = useState<number>(0);
-  const [dims, setDims] = useState<{ h: string; w: string }>({ h: "", w: "" });
+  
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState<FieldKey | null>(null);
   const [busy, setBusy] = useState(false);
