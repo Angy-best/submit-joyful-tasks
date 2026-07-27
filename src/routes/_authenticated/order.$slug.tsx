@@ -48,7 +48,7 @@ export const Route = createFileRoute("/_authenticated/order/$slug")({
 
 // Every field the doc defines as a "standard order field".
 type FieldKey =
-  | "task_title" | "brief_instructions" | "length" | "input_text"
+  | "task_title" | "brief_instructions" | "length" | "input_text" | "dimensions_px"
   | "file_upload" | "audio_upload" | "image_upload"
   | "document_upload" | "video_upload" | "spreadsheet_upload";
 
@@ -57,6 +57,7 @@ const FIELD_LABEL: Record<FieldKey, string> = {
   brief_instructions: "Brief description",
   length: "Length",
   input_text: "Input text",
+  dimensions_px: "Dimensions",
   file_upload: "File upload",
   audio_upload: "Audio upload",
   image_upload: "Image upload",
@@ -64,6 +65,7 @@ const FIELD_LABEL: Record<FieldKey, string> = {
   video_upload: "Video upload",
   spreadsheet_upload: "Spreadsheet upload",
 };
+
 
 // Documents & general files: everything EXCEPT audio and video.
 const DOC_ACCEPT = ".pdf,.doc,.docx,.txt,.rtf,.odt,.ppt,.pptx,.odp,.key,.pages,.xls,.xlsx,.csv,.ods,.numbers,.md,.markdown,.tex,.epub,.zip,.rar,.7z,.json,.xml,.yaml,.yml,image/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/*";
