@@ -36,6 +36,7 @@ import { Route as AuthenticatedAdminOrdersRouteImport } from './routes/_authenti
 import { Route as AuthenticatedAdminNotificationsRouteImport } from './routes/_authenticated/admin.notifications'
 import { Route as AuthenticatedAdminBroadcastRouteImport } from './routes/_authenticated/admin.broadcast'
 import { Route as AuthenticatedAdminAdminsRouteImport } from './routes/_authenticated/admin.admins'
+import { Route as ApiPublicHooksOverdueOrdersRouteImport } from './routes/api/public/hooks/overdue-orders'
 import { Route as AuthenticatedAdminUsersIdRouteImport } from './routes/_authenticated/admin.users_.$id'
 import { Route as AuthenticatedAdminOrdersIdRouteImport } from './routes/_authenticated/admin.orders_.$id'
 
@@ -184,6 +185,12 @@ const AuthenticatedAdminAdminsRoute =
     path: '/admins',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const ApiPublicHooksOverdueOrdersRoute =
+  ApiPublicHooksOverdueOrdersRouteImport.update({
+    id: '/api/public/hooks/overdue-orders',
+    path: '/api/public/hooks/overdue-orders',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AuthenticatedAdminUsersIdRoute =
   AuthenticatedAdminUsersIdRouteImport.update({
     id: '/users_/$id',
@@ -226,6 +233,7 @@ export interface FileRoutesByFullPath {
   '/orders/': typeof AuthenticatedOrdersIndexRoute
   '/admin/orders/$id': typeof AuthenticatedAdminOrdersIdRoute
   '/admin/users/$id': typeof AuthenticatedAdminUsersIdRoute
+  '/api/public/hooks/overdue-orders': typeof ApiPublicHooksOverdueOrdersRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -255,6 +263,7 @@ export interface FileRoutesByTo {
   '/orders': typeof AuthenticatedOrdersIndexRoute
   '/admin/orders/$id': typeof AuthenticatedAdminOrdersIdRoute
   '/admin/users/$id': typeof AuthenticatedAdminUsersIdRoute
+  '/api/public/hooks/overdue-orders': typeof ApiPublicHooksOverdueOrdersRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -287,6 +296,7 @@ export interface FileRoutesById {
   '/_authenticated/orders/': typeof AuthenticatedOrdersIndexRoute
   '/_authenticated/admin/orders_/$id': typeof AuthenticatedAdminOrdersIdRoute
   '/_authenticated/admin/users_/$id': typeof AuthenticatedAdminUsersIdRoute
+  '/api/public/hooks/overdue-orders': typeof ApiPublicHooksOverdueOrdersRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -319,6 +329,7 @@ export interface FileRouteTypes {
     | '/orders/'
     | '/admin/orders/$id'
     | '/admin/users/$id'
+    | '/api/public/hooks/overdue-orders'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -348,6 +359,7 @@ export interface FileRouteTypes {
     | '/orders'
     | '/admin/orders/$id'
     | '/admin/users/$id'
+    | '/api/public/hooks/overdue-orders'
   id:
     | '__root__'
     | '/'
@@ -379,6 +391,7 @@ export interface FileRouteTypes {
     | '/_authenticated/orders/'
     | '/_authenticated/admin/orders_/$id'
     | '/_authenticated/admin/users_/$id'
+    | '/api/public/hooks/overdue-orders'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -387,6 +400,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SuspendedRoute: typeof SuspendedRoute
+  ApiPublicHooksOverdueOrdersRoute: typeof ApiPublicHooksOverdueOrdersRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -580,6 +594,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminAdminsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/api/public/hooks/overdue-orders': {
+      id: '/api/public/hooks/overdue-orders'
+      path: '/api/public/hooks/overdue-orders'
+      fullPath: '/api/public/hooks/overdue-orders'
+      preLoaderRoute: typeof ApiPublicHooksOverdueOrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/admin/users_/$id': {
       id: '/_authenticated/admin/users_/$id'
       path: '/users/$id'
@@ -669,6 +690,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SuspendedRoute: SuspendedRoute,
+  ApiPublicHooksOverdueOrdersRoute: ApiPublicHooksOverdueOrdersRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
