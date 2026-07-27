@@ -543,9 +543,10 @@ export const listOrderRevisions = createServerFn({ method: "POST" })
 
 
 const FIELD_KEYS = [
-  "task_title","brief_instructions","length","input_text",
+  "task_title","brief_instructions","length","input_text","dimensions_px",
   "file_upload","audio_upload","image_upload","document_upload","video_upload","spreadsheet_upload",
 ] as const;
+
 const UpsertServiceInput = z.object({
   id: z.string().uuid().optional(),
   category: z.string().min(1),
