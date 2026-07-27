@@ -11,7 +11,9 @@ import { formatUsd, formatLongDate, PRICING_LABEL, type PricingModel } from "@/l
 import { useServerFn } from "@tanstack/react-start";
 import { requestRevision } from "@/lib/orders.functions";
 import { signOrderDeliverable, listOrderRevisions } from "@/lib/admin.functions";
+import { RichTextView } from "@/components/RichTextEditor";
 import { ArrowLeft, RefreshCcw, Download, File as FileIcon, Paperclip, Trash2 } from "lucide-react";
+
 
 export const Route = createFileRoute("/_authenticated/orders/$id")({
   head: () => ({ meta: [{ title: "Order · Submit Tasks" }] }),
