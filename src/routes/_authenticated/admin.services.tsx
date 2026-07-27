@@ -296,6 +296,8 @@ const ALL_FIELDS: { key: string; label: string }[] = [
   { key: "brief_instructions", label: "Brief description" },
   { key: "input_text", label: "Input text" },
   { key: "length", label: "Length" },
+  { key: "dimensions_px", label: "Dimensions (Height/Width px)" },
+
   { key: "image_upload", label: "Image upload" },
   { key: "file_upload", label: "File upload" },
   { key: "document_upload", label: "Document upload" },

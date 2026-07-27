@@ -10,7 +10,9 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { formatUsd, formatLongDate, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
-import { ArrowLeft, Download, File as FileIcon, Paperclip, Trash2, RefreshCcw, XCircle } from "lucide-react";
+import { RichTextView, richTextToPlain } from "@/components/RichTextEditor";
+import { ArrowLeft, Download, File as FileIcon, Paperclip, Trash2, RefreshCcw, XCircle, Copy } from "lucide-react";
+
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -21,6 +23,42 @@ export const Route = createFileRoute("/_authenticated/admin/orders_/$id")({
 
 
 type AdminFile = { name: string; path: string; size?: number; mime?: string };
+
+function InputTextCard({ html, title, code }: { html: string; title: string; code: string }) {
+  const plain = richTextToPlain(html);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(plain);
+      toast.success("Input text copied");
+    } catch {
+      toast.error("Could not copy");
+    }
+  }
+  function download() {
+    const blob = new Blob([plain], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${code || "order"}-${title.replace(/[^a-z0-9]+/gi, "-").slice(0, 40) || "input"}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+  return (
+    <Card className="p-5">
+      <p className="text-xs uppercase tracking-wide text-muted-foreground">Input text</p>
+      <RichTextView html={html} className="mt-2 max-h-96 overflow-auto rounded-md border border-border bg-secondary/50 p-3 text-sm" />
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <Button variant="outline" size="sm" onClick={download}>
+          <Download className="mr-2 h-4 w-4" /> Download
+        </Button>
+        <Button variant="outline" size="sm" onClick={copy}>
+          <Copy className="mr-2 h-4 w-4" /> Copy
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
 
 function AdminOrderDetail() {
   const { id } = Route.useParams();
@@ -216,6 +254,9 @@ function AdminOrderDetail() {
             <h3 className="break-words font-display text-lg">{o.title}</h3>
             {o.brief && <p className="mt-2 whitespace-pre-line break-words text-sm text-muted-foreground">{o.brief}</p>}
           </Card>
+
+          {o.input_text && <InputTextCard html={o.input_text} title={o.title} code={o.order_code} />}
+
 
           <Card className="p-5">
             <h3 className="font-display text-lg mb-3">Customer attachments</h3>

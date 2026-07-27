@@ -11,7 +11,9 @@ import { formatUsd, formatLongDate, PRICING_LABEL, type PricingModel } from "@/l
 import { useServerFn } from "@tanstack/react-start";
 import { requestRevision } from "@/lib/orders.functions";
 import { signOrderDeliverable, listOrderRevisions } from "@/lib/admin.functions";
+import { RichTextView } from "@/components/RichTextEditor";
 import { ArrowLeft, RefreshCcw, Download, File as FileIcon, Paperclip, Trash2 } from "lucide-react";
+
 
 export const Route = createFileRoute("/_authenticated/orders/$id")({
   head: () => ({ meta: [{ title: "Order · Submit Tasks" }] }),
@@ -244,9 +246,10 @@ function OrderDetail() {
             {order.input_text && (
               <div className="mt-4">
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">Input text</p>
-                <p className="mt-1 whitespace-pre-line text-sm max-h-60 overflow-auto rounded-md border border-border bg-secondary/50 p-3">{order.input_text}</p>
+                <RichTextView html={order.input_text} className="mt-1 max-h-60 overflow-auto rounded-md border border-border bg-secondary/50 p-3 text-sm" />
               </div>
             )}
+
           </Card>
 
           {(orderMessages ?? []).length > 0 && (

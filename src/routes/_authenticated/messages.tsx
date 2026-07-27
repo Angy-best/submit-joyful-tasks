@@ -4,10 +4,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useServerFn } from "@tanstack/react-start";
 import { listInbox, markInboxRead, signInboxAttachment } from "@/lib/messages.functions";
 import { useEffect, useState } from "react";
-import { Download, File as FileIcon, ChevronDown, ChevronRight } from "lucide-react";
+import { Download, File as FileIcon, ChevronDown, ChevronRight, Search } from "lucide-react";
+
 import { toast } from "sonner";
 import { generateReceiptPdf } from "@/lib/receipt";
 
@@ -22,6 +24,8 @@ function MessagesPage() {
   const markRead = useServerFn(markInboxRead);
   const sign = useServerFn(signInboxAttachment);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+
 
   const { data: inbox } = useQuery({
     queryKey: ["inbox"],
@@ -53,17 +57,40 @@ function MessagesPage() {
     } catch (e: any) { toast.error(e?.message ?? "Failed"); }
   }
 
-  const messages = inbox ?? [];
+  const all = inbox ?? [];
+  const q = query.trim().toLowerCase();
+  const messages = q
+    ? all.filter((m: any) => {
+        const files = Array.isArray(m.admin_files) ? m.admin_files.map((f: any) => f?.name).join(" ") : "";
+        const hay = [m.subject, m.body, m.category, m.cta_label, m.cta_href, files, new Date(m.created_at).toLocaleString()]
+          .filter(Boolean).join(" ").toLowerCase();
+        return hay.includes(q);
+      })
+    : all;
 
   return (
     <AppShell>
       <h1 className="font-display text-4xl">Messages</h1>
       <p className="mt-2 text-muted-foreground">Inbox notifications from Submit Tasks.</p>
 
-      <div className="mt-6 space-y-3">
+      <div className="relative mt-5">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search messages, order ID, task title, category"
+          className="pl-9"
+          aria-label="Search messages"
+        />
+      </div>
+
+      <div className="mt-4 space-y-3">
         {messages.length === 0 && (
-          <Card className="p-10 text-center text-sm text-muted-foreground">No messages yet.</Card>
+          <Card className="p-10 text-center text-sm text-muted-foreground">
+            {q ? "No messages match your search." : "No messages yet."}
+          </Card>
         )}
+
 
         {messages.map((m: any) => {
           const isOpen = openId === m.id;

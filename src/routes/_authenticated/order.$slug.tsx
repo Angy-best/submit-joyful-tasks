@@ -17,6 +17,8 @@ import { Clock, Wallet, X, RefreshCw, Eye, ArrowLeft } from "lucide-react";
 import { LANGUAGES } from "@/lib/languages";
 import { COUNTRIES } from "@/lib/countries";
 import { FilePreviewDialog, type PreviewFile } from "@/components/FilePreviewDialog";
+import { RichTextEditor, richTextToPlain } from "@/components/RichTextEditor";
+
 import { saveDraft, deleteDraft, getDraft } from "@/lib/drafts";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -48,7 +50,7 @@ export const Route = createFileRoute("/_authenticated/order/$slug")({
 
 // Every field the doc defines as a "standard order field".
 type FieldKey =
-  | "task_title" | "brief_instructions" | "length" | "input_text"
+  | "task_title" | "brief_instructions" | "length" | "input_text" | "dimensions_px"
   | "file_upload" | "audio_upload" | "image_upload"
   | "document_upload" | "video_upload" | "spreadsheet_upload";
 
@@ -57,6 +59,7 @@ const FIELD_LABEL: Record<FieldKey, string> = {
   brief_instructions: "Brief description",
   length: "Length",
   input_text: "Input text",
+  dimensions_px: "Dimensions",
   file_upload: "File upload",
   audio_upload: "Audio upload",
   image_upload: "Image upload",
@@ -64,6 +67,7 @@ const FIELD_LABEL: Record<FieldKey, string> = {
   video_upload: "Video upload",
   spreadsheet_upload: "Spreadsheet upload",
 };
+
 
 // Documents & general files: everything EXCEPT audio and video.
 const DOC_ACCEPT = ".pdf,.doc,.docx,.txt,.rtf,.odt,.ppt,.pptx,.odp,.key,.pages,.xls,.xlsx,.csv,.ods,.numbers,.md,.markdown,.tex,.epub,.zip,.rar,.7z,.json,.xml,.yaml,.yml,image/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/*";
@@ -165,11 +169,13 @@ function OrderPage() {
   const [brief, setBrief] = useState("");
   const [inputText, setInputText] = useState("");
   const [length, setLength] = useState<number>(0);
+  
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState<FieldKey | null>(null);
   const [busy, setBusy] = useState(false);
   const [extras, setExtras] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<PreviewFile | null>(null);
+
   const [couponInput, setCouponInput] = useState("");
   const [applied, setApplied] = useState<{ code: string; discount: number } | null>(null);
   const [couponBusy, setCouponBusy] = useState(false);
@@ -260,7 +266,7 @@ function OrderPage() {
     if (model === "per_word") {
       // If length is a required field, it is authoritative for pricing.
       if (lengthRequired) return Math.max(0, Math.round(length || 0));
-      const w = countWords(inputText);
+      const w = countWords(richTextToPlain(inputText));
       if (w > 0) return w;
       return Math.max(0, Math.round(length || 0));
     }
@@ -350,8 +356,11 @@ function OrderPage() {
     for (const f of required) {
       if (f === "task_title" && !title.trim()) return toast.error("Task title is required");
       if (f === "brief_instructions" && !brief.trim()) return toast.error("Brief instructions are required");
-      if (f === "input_text" && !inputText.trim()) return toast.error("Input text is required");
+      if (f === "input_text" && !richTextToPlain(inputText).trim()) return toast.error("Input text is required");
       if (f === "length" && !(length > 0) && model !== "per_minute") return toast.error("Please enter a length / quantity");
+      if (f === "dimensions_px" && !(Number(extras.dimension_height) > 0 && Number(extras.dimension_width) > 0)) {
+        return toast.error("Please enter both height and width in pixels");
+      }
       if (UPLOAD_FIELDS.has(f) && !attachments.some((a) => a.field === f)) {
         return toast.error(`${FIELD_LABEL[f]} is required`);
       }
@@ -367,15 +376,19 @@ function OrderPage() {
         title, brief, inputText, length, extras, attachments,
         updatedAt: Date.now(), reason: "insufficient_funds",
       });
-      return toast.error("Insufficient wallet balance — saved to Drafts");
+      return toast.error("Insufficient wallet balance, saved to Drafts");
     }
 
     // Prepend extras selections into brief so the writer sees them.
-    const extrasPrefix = extrasSpec
+    const prefixLines = extrasSpec
       .map((e) => extras[e.key] ? `${e.label}: ${extras[e.key]}` : null)
-      .filter(Boolean)
-      .join("\n");
+      .filter(Boolean) as string[];
+    if (Number(extras.dimension_height) > 0 || Number(extras.dimension_width) > 0) {
+      prefixLines.push(`Dimensions: ${extras.dimension_width || "?"} x ${extras.dimension_height || "?"} px (width x height)`);
+    }
+    const extrasPrefix = prefixLines.join("\n");
     const finalBrief = extrasPrefix ? `${extrasPrefix}\n\n${brief}` : brief;
+
 
     setBusy(true);
     try {
@@ -449,6 +462,8 @@ function OrderPage() {
               brief={brief} setBrief={setBrief}
               inputText={inputText} setInputText={setInputText}
               length={length} setLength={setLength}
+              extras={extras} setExtras={setExtras}
+
               detectedMinutes={detectedMinutes}
               detectedPages={detectedPages}
               usesUploadedPages={usesUploadedPages}
@@ -531,12 +546,23 @@ function OrderPage() {
   );
 }
 
+function Remaining({ text, min }: { text: string; min: number }) {
+  const left = Math.max(0, min - text.trim().length);
+  if (left <= 0) return null;
+  return (
+    <span className="text-[11px] text-muted-foreground">
+      {left} more character{left === 1 ? "" : "s"} to go
+    </span>
+  );
+}
+
 function FieldInput(props: {
   field: FieldKey; slug: string; required: boolean; model: PricingModel;
   title: string; setTitle: (v: string) => void;
   brief: string; setBrief: (v: string) => void;
   inputText: string; setInputText: (v: string) => void;
   length: number; setLength: (v: number) => void;
+  extras: Record<string, string>; setExtras: (fn: any) => void;
   detectedMinutes: number;
   detectedPages: number;
   usesUploadedPages: boolean;
@@ -566,54 +592,42 @@ function FieldInput(props: {
   if (f === "length" && props.model === "per_minute") return null;
 
   if (f === "task_title") {
-    const MIN = 1, MAX = 200;
+    const MAX = 200;
     return (
       <div>
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor="f_title">{label}</Label>
-          <span className="text-[11px] text-muted-foreground">
-            {props.title.trim().length < MIN
-              ? `Need ${MIN - props.title.trim().length} more character${MIN - props.title.trim().length === 1 ? "" : "s"}`
-              : `${props.title.length}/${MAX}`}
-          </span>
+          <Remaining text={props.title} min={required ? 1 : 0} />
         </div>
         <Input id="f_title" maxLength={MAX} value={props.title} onChange={(e) => props.setTitle(e.target.value)} placeholder="Short project title" />
       </div>
     );
   }
   if (f === "brief_instructions") {
-    const MIN = required ? 1 : 0;
     const MAX = 5000;
-    const remaining = Math.max(0, MIN - props.brief.trim().length);
     return (
       <div>
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor="f_brief">{label}</Label>
-          <span className="text-[11px] text-muted-foreground">
-            {remaining > 0
-              ? `Need ${remaining} more character${remaining === 1 ? "" : "s"} to submit`
-              : `${props.brief.length}/${MAX}`}
-          </span>
+          <Remaining text={props.brief} min={required ? 1 : 0} />
         </div>
         <Textarea id="f_brief" maxLength={MAX} rows={4} value={props.brief} onChange={(e) => props.setBrief(e.target.value)} placeholder="Talk about your task brief, what you want, tone, audience, goals and reference." />
       </div>
     );
   }
   if (f === "input_text") {
-    const MIN = required ? 1 : 0;
-    const MAX = 200000;
-    const remaining = Math.max(0, MIN - props.inputText.trim().length);
     return (
       <div>
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor="f_txt">{label}</Label>
-          <span className="text-[11px] text-muted-foreground">
-            {remaining > 0
-              ? `Need ${remaining} more character${remaining === 1 ? "" : "s"} to submit`
-              : `${props.inputText.length.toLocaleString()} characters`}
-          </span>
+          <Remaining text={richTextToPlain(props.inputText)} min={required ? 1 : 0} />
         </div>
-        <Textarea id="f_txt" rows={8} value={props.inputText} onChange={(e) => props.setInputText(e.target.value)} placeholder="Copy and paste your text here" />
+        <RichTextEditor
+          id="f_txt"
+          value={props.inputText}
+          onChange={props.setInputText}
+          placeholder="Copy and paste your text here"
+        />
       </div>
     );
   }
@@ -625,6 +639,25 @@ function FieldInput(props: {
       </div>
     );
   }
+  if (f === "dimensions_px") {
+    const set = (k: string, v: string) => props.setExtras((x: any) => ({ ...x, [k]: v }));
+    return (
+      <div>
+        <Label>{label}</Label>
+        <div className="mt-1 grid gap-3 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="f_dim_h" className="text-xs text-muted-foreground">Height (px)</Label>
+            <Input id="f_dim_h" type="number" min={1} value={props.extras.dimension_height ?? ""} onChange={(e) => set("dimension_height", e.target.value)} placeholder="1080" />
+          </div>
+          <div>
+            <Label htmlFor="f_dim_w" className="text-xs text-muted-foreground">Width (px)</Label>
+            <Input id="f_dim_w" type="number" min={1} value={props.extras.dimension_width ?? ""} onChange={(e) => set("dimension_width", e.target.value)} placeholder="1080" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // Upload fields
   const mine = props.attachments.map((a, i) => ({ a, i })).filter(({ a }) => a.field === f);
   const showDuration = props.model === "per_minute" && (f === "audio_upload" || f === "video_upload");
