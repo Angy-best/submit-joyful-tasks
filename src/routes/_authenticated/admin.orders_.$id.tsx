@@ -219,6 +219,9 @@ function AdminOrderDetail() {
             {o.brief && <p className="mt-2 whitespace-pre-line break-words text-sm text-muted-foreground">{o.brief}</p>}
           </Card>
 
+          {o.input_text && <InputTextCard html={o.input_text} title={o.title} code={o.order_code} />}
+
+
           <Card className="p-5">
             <h3 className="font-display text-lg mb-3">Customer attachments</h3>
             {attachments.length === 0 && <p className="text-sm text-muted-foreground">None.</p>}
