@@ -52,7 +52,6 @@ export const createOrder = createServerFn({ method: "POST" })
     const { assertActiveUser } = await import("@/lib/admin.functions");
     await assertActiveUser(supabase, userId);
     const { assertOrdersOpen } = await import("@/lib/settings.functions");
-    await assertOrdersOpen(supabase);
 
     const { data: service, error: sErr } = await supabase
       .from("services")
@@ -61,6 +60,9 @@ export const createOrder = createServerFn({ method: "POST" })
       .eq("active", true)
       .maybeSingle();
     if (sErr || !service) throw new Error("Service unavailable");
+
+    await assertOrdersOpen(supabase, service.id);
+
 
 
     const subtotal = computePrice(service.pricing_model as any, Number(service.unit_price), data.quantity);
