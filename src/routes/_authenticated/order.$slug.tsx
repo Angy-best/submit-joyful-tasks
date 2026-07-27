@@ -17,6 +17,8 @@ import { Clock, Wallet, X, RefreshCw, Eye, ArrowLeft } from "lucide-react";
 import { LANGUAGES } from "@/lib/languages";
 import { COUNTRIES } from "@/lib/countries";
 import { FilePreviewDialog, type PreviewFile } from "@/components/FilePreviewDialog";
+import { RichTextEditor, richTextToPlain } from "@/components/RichTextEditor";
+
 import { saveDraft, deleteDraft, getDraft } from "@/lib/drafts";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
