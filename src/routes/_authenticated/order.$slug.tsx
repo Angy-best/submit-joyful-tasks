@@ -546,12 +546,23 @@ function OrderPage() {
   );
 }
 
+function Remaining({ text, min }: { text: string; min: number }) {
+  const left = Math.max(0, min - text.trim().length);
+  if (left <= 0) return null;
+  return (
+    <span className="text-[11px] text-muted-foreground">
+      {left} more character{left === 1 ? "" : "s"} to go
+    </span>
+  );
+}
+
 function FieldInput(props: {
   field: FieldKey; slug: string; required: boolean; model: PricingModel;
   title: string; setTitle: (v: string) => void;
   brief: string; setBrief: (v: string) => void;
   inputText: string; setInputText: (v: string) => void;
   length: number; setLength: (v: number) => void;
+  extras: Record<string, string>; setExtras: (fn: any) => void;
   detectedMinutes: number;
   detectedPages: number;
   usesUploadedPages: boolean;
@@ -581,54 +592,42 @@ function FieldInput(props: {
   if (f === "length" && props.model === "per_minute") return null;
 
   if (f === "task_title") {
-    const MIN = 1, MAX = 200;
+    const MAX = 200;
     return (
       <div>
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor="f_title">{label}</Label>
-          <span className="text-[11px] text-muted-foreground">
-            {props.title.trim().length < MIN
-              ? `Need ${MIN - props.title.trim().length} more character${MIN - props.title.trim().length === 1 ? "" : "s"}`
-              : `${props.title.length}/${MAX}`}
-          </span>
+          <Remaining text={props.title} min={required ? 1 : 0} />
         </div>
         <Input id="f_title" maxLength={MAX} value={props.title} onChange={(e) => props.setTitle(e.target.value)} placeholder="Short project title" />
       </div>
     );
   }
   if (f === "brief_instructions") {
-    const MIN = required ? 1 : 0;
     const MAX = 5000;
-    const remaining = Math.max(0, MIN - props.brief.trim().length);
     return (
       <div>
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor="f_brief">{label}</Label>
-          <span className="text-[11px] text-muted-foreground">
-            {remaining > 0
-              ? `Need ${remaining} more character${remaining === 1 ? "" : "s"} to submit`
-              : `${props.brief.length}/${MAX}`}
-          </span>
+          <Remaining text={props.brief} min={required ? 1 : 0} />
         </div>
         <Textarea id="f_brief" maxLength={MAX} rows={4} value={props.brief} onChange={(e) => props.setBrief(e.target.value)} placeholder="Talk about your task brief, what you want, tone, audience, goals and reference." />
       </div>
     );
   }
   if (f === "input_text") {
-    const MIN = required ? 1 : 0;
-    const MAX = 200000;
-    const remaining = Math.max(0, MIN - props.inputText.trim().length);
     return (
       <div>
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor="f_txt">{label}</Label>
-          <span className="text-[11px] text-muted-foreground">
-            {remaining > 0
-              ? `Need ${remaining} more character${remaining === 1 ? "" : "s"} to submit`
-              : `${props.inputText.length.toLocaleString()} characters`}
-          </span>
+          <Remaining text={richTextToPlain(props.inputText)} min={required ? 1 : 0} />
         </div>
-        <Textarea id="f_txt" rows={8} value={props.inputText} onChange={(e) => props.setInputText(e.target.value)} placeholder="Copy and paste your text here" />
+        <RichTextEditor
+          id="f_txt"
+          value={props.inputText}
+          onChange={props.setInputText}
+          placeholder="Copy and paste your text here"
+        />
       </div>
     );
   }
@@ -640,6 +639,25 @@ function FieldInput(props: {
       </div>
     );
   }
+  if (f === "dimensions_px") {
+    const set = (k: string, v: string) => props.setExtras((x: any) => ({ ...x, [k]: v }));
+    return (
+      <div>
+        <Label>{label}</Label>
+        <div className="mt-1 grid gap-3 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="f_dim_h" className="text-xs text-muted-foreground">Height (px)</Label>
+            <Input id="f_dim_h" type="number" min={1} value={props.extras.dimension_height ?? ""} onChange={(e) => set("dimension_height", e.target.value)} placeholder="1080" />
+          </div>
+          <div>
+            <Label htmlFor="f_dim_w" className="text-xs text-muted-foreground">Width (px)</Label>
+            <Input id="f_dim_w" type="number" min={1} value={props.extras.dimension_width ?? ""} onChange={(e) => set("dimension_width", e.target.value)} placeholder="1080" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // Upload fields
   const mine = props.attachments.map((a, i) => ({ a, i })).filter(({ a }) => a.field === f);
   const showDuration = props.model === "per_minute" && (f === "audio_upload" || f === "video_upload");
