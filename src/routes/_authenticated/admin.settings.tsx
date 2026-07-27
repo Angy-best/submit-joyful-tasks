@@ -766,26 +766,128 @@ function DirtyFooter({ dirty, onSave }: { dirty: boolean; onSave: () => void }) 
   );
 }
 
+// ============ Shared helpers for scoped restrictions ============
+
+function useServiceOptions() {
+  const { data } = useQuery({
+    queryKey: ["settings-services"],
+    queryFn: async () => {
+      const { data } = await supabase.from("services").select("id,name,category").eq("active", true).order("category");
+      return data ?? [];
+    },
+  });
+  return useMemo(
+    () => (data ?? []).map((s: any) => ({ value: s.id, label: `${s.name}`, keywords: s.category ?? "" })),
+    [data],
+  );
+}
+
+function ScopePicker({ entry, onChange, options }: any) {
+  const scope = entry.scope === "services" ? "services" : "all";
+  return (
+    <div className="grid gap-3 md:grid-cols-2">
+      <div>
+        <Label>Applies to</Label>
+        <select
+          value={scope}
+          onChange={(e) => onChange({ ...entry, scope: e.target.value, service_ids: e.target.value === "all" ? [] : entry.service_ids ?? [] })}
+          className="h-9 w-full rounded-md border border-border bg-background px-2 text-sm"
+        >
+          <option value="all">All services</option>
+          <option value="services">Select services</option>
+        </select>
+      </div>
+      {scope === "services" && (
+        <div className="min-w-0">
+          <Label>Services</Label>
+          <MultiSelectDropdown
+            label="services"
+            options={options}
+            values={entry.service_ids ?? []}
+            onChange={(next: string[]) => onChange({ ...entry, service_ids: next })}
+            allLabel="Select services"
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function entrySummary(entry: any, options: any[]) {
+  if (entry.scope !== "services") return "All services";
+  const ids: string[] = entry.service_ids ?? [];
+  if (ids.length === 0) return "No service selected";
+  const names = ids.map((id) => options.find((o) => o.value === id)?.label ?? "Service");
+  return names.length <= 2 ? names.join(", ") : `${names.slice(0, 2).join(", ")} +${names.length - 2} more`;
+}
+
+function CollapsibleSection({ title, description, right, children, defaultOpen = false }: any) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <Card className="p-5">
+      <div className="flex items-start justify-between gap-3">
+        <button type="button" onClick={() => setOpen(!open)} className="flex min-w-0 flex-1 items-start gap-2 text-left">
+          <ChevronDown className={cn("mt-1 h-4 w-4 shrink-0 transition-transform", !open && "-rotate-90")} />
+          <span className="min-w-0">
+            <span className="block font-display text-xl">{title}</span>
+            <span className="block text-sm text-muted-foreground">{description}</span>
+          </span>
+        </button>
+        {right}
+      </div>
+      {open && <div className="mt-4 space-y-4">{children}</div>}
+    </Card>
+  );
+}
+
+function normalisePause(value: any): any[] {
+  if (!value) return [];
+  if (Array.isArray(value.entries)) return value.entries;
+  if (value.until !== undefined || value.message !== undefined) {
+    return [{ scope: "all", service_ids: [], until: value.until ?? null, message: value.message ?? "" }];
+  }
+  return [];
+}
+
+function normaliseCaps(value: any): any[] {
+  if (!value) return [];
+  if (Array.isArray(value.entries)) return value.entries;
+  const legacy = ["per_day", "per_week", "per_month", "per_year"].some((k) => Number(value[k]) > 0);
+  if (legacy) return [{ scope: "all", service_ids: [], ...value }];
+  return [];
+}
+
 function PauseCard({ settings, save, qc }: any) {
-  const cur = settings?.orders_pause ?? { enabled: false, until: null, message: "" };
+  const options = useServiceOptions();
+  const cur = settings?.orders_pause ?? {};
   const [enabled, setEnabled] = useState(!!cur.enabled);
-  const [until, setUntil] = useState<string>(cur.until ? new Date(cur.until).toISOString().slice(0, 10) : "");
-  const [message, setMessage] = useState<string>(cur.message || "");
+  const [entries, setEntries] = useState<any[]>(normalisePause(cur));
+  const [openIdx, setOpenIdx] = useState<number | null>(0);
+
   useEffect(() => {
-    setEnabled(!!cur.enabled);
-    setUntil(cur.until ? new Date(cur.until).toISOString().slice(0, 10) : "");
-    setMessage(cur.message || "");
+    const c = settings?.orders_pause ?? {};
+    setEnabled(!!c.enabled);
+    setEntries(normalisePause(c));
   }, [settings]); // eslint-disable-line
 
-  const curUntil = cur.until ? new Date(cur.until).toISOString().slice(0, 10) : "";
-  const dirty = enabled !== !!cur.enabled || until !== curUntil || message !== (cur.message || "");
+  const dirty =
+    enabled !== !!cur.enabled ||
+    JSON.stringify(entries) !== JSON.stringify(normalisePause(cur));
+
+  function update(i: number, next: any) {
+    setEntries((cur) => cur.map((e, idx) => (idx === i ? next : e)));
+  }
 
   async function submit() {
     try {
       await save({ data: { key: "orders_pause", value: {
         enabled,
-        until: until ? new Date(until + "T23:59:59").toISOString() : null,
-        message: message || "We are at task overload right now. Please try again in a day or two.",
+        entries: entries.map((e) => ({
+          scope: e.scope === "services" ? "services" : "all",
+          service_ids: e.scope === "services" ? (e.service_ids ?? []) : [],
+          until: e.until ? new Date(String(e.until).slice(0, 10) + "T23:59:59").toISOString() : null,
+          message: e.message || "We are at task overload right now. Please try again in a day or two.",
+        })),
       } } });
       toast.success("Pause settings saved");
       qc.invalidateQueries({ queryKey: ["app-settings"] });
@@ -793,61 +895,92 @@ function PauseCard({ settings, save, qc }: any) {
   }
 
   return (
-    <Card className="p-5 space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="font-display text-xl">Pause new orders</h2>
-          <p className="text-sm text-muted-foreground">Show a "task overload" message so users can't place new orders. Click Save to apply changes.</p>
-        </div>
-        <Switch checked={enabled} onCheckedChange={setEnabled} />
+    <CollapsibleSection
+      defaultOpen
+      title="Pause new orders"
+      description='Show a "task overload" message so users cannot place new orders.'
+      right={<Switch checked={enabled} onCheckedChange={setEnabled} />}
+    >
+      {entries.length === 0 && (
+        <p className="text-sm text-muted-foreground">No pause rule yet. Add one to choose which services are paused.</p>
+      )}
+      <div className="space-y-3">
+        {entries.map((e, i) => {
+          const open = openIdx === i;
+          return (
+            <div key={i} className="rounded-md border border-border">
+              <div className="flex items-center justify-between gap-2 p-3">
+                <button type="button" onClick={() => setOpenIdx(open ? null : i)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+                  <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", !open && "-rotate-90")} />
+                  <span className="min-w-0">
+                    <span className="block break-words text-sm font-medium">{entrySummary(e, options)}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {e.until ? `Reopens ${String(e.until).slice(0, 10)}` : "Paused indefinitely"}
+                    </span>
+                  </span>
+                </button>
+                <Button size="icon" variant="ghost" className="text-destructive" aria-label="Remove rule"
+                  onClick={() => setEntries((c) => c.filter((_, idx) => idx !== i))}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+              {open && (
+                <div className="space-y-3 border-t border-border p-3">
+                  <ScopePicker entry={e} onChange={(n: any) => update(i, n)} options={options} />
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <div>
+                      <Label>Reopen date (optional)</Label>
+                      <Input type="date" value={e.until ? String(e.until).slice(0, 10) : ""} onChange={(ev) => update(i, { ...e, until: ev.target.value || null })} />
+                      <p className="mt-1 text-xs text-muted-foreground">Leave empty to pause indefinitely.</p>
+                    </div>
+                    <div>
+                      <Label>Message shown to users</Label>
+                      <Textarea rows={2} value={e.message ?? ""} onChange={(ev) => update(i, { ...e, message: ev.target.value })} />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
-      <div className="grid gap-3 md:grid-cols-2">
-        <div>
-          <Label>Reopen date (optional)</Label>
-          <Input type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
-          <p className="mt-1 text-xs text-muted-foreground">Leave empty to pause indefinitely.</p>
-        </div>
-        <div>
-          <Label>Message shown to users</Label>
-          <Textarea rows={2} value={message} onChange={(e) => setMessage(e.target.value)} />
-        </div>
-      </div>
+      <Button size="sm" variant="outline" onClick={() => { setEntries((c) => [...c, { scope: "all", service_ids: [], until: null, message: "" }]); setOpenIdx(entries.length); }}>
+        <Plus className="mr-1 h-4 w-4" /> Add restriction
+      </Button>
       <DirtyFooter dirty={dirty} onSave={submit} />
-    </Card>
+    </CollapsibleSection>
   );
 }
 
 // ============ Order caps ============
 
-function OrderCapsCard({ settings, save, qc }: any) {
-  const cur = settings?.order_caps ?? { per_day: 0, per_week: 0, per_month: 0, per_year: 0 };
-  const toField = (v: any) => (v == null || Number(v) === 0 ? "" : String(v));
-  const [caps, setCaps] = useState<Record<string, string>>({
-    per_day: toField(cur.per_day),
-    per_week: toField(cur.per_week),
-    per_month: toField(cur.per_month),
-    per_year: toField(cur.per_year),
-  });
-  useEffect(() => {
-    const c = settings?.order_caps ?? cur;
-    setCaps({
-      per_day: toField(c.per_day),
-      per_week: toField(c.per_week),
-      per_month: toField(c.per_month),
-      per_year: toField(c.per_year),
-    });
-  }, [settings]); // eslint-disable-line
+const CAP_KEYS = ["per_day", "per_week", "per_month", "per_year"] as const;
 
-  const dirty = (["per_day", "per_week", "per_month", "per_year"] as const)
-    .some((k) => (Number(caps[k]) || 0) !== Number(cur[k] ?? 0));
+function OrderCapsCard({ settings, save, qc }: any) {
+  const options = useServiceOptions();
+  const cur = settings?.order_caps ?? {};
+  const [entries, setEntries] = useState<any[]>(normaliseCaps(cur));
+  const [openIdx, setOpenIdx] = useState<number | null>(0);
+
+  useEffect(() => { setEntries(normaliseCaps(settings?.order_caps ?? {})); }, [settings]); // eslint-disable-line
+
+  const dirty = JSON.stringify(entries) !== JSON.stringify(normaliseCaps(cur));
+
+  function update(i: number, next: any) {
+    setEntries((cur) => cur.map((e, idx) => (idx === i ? next : e)));
+  }
 
   async function submit() {
     try {
       await save({ data: { key: "order_caps", value: {
-        per_day: Number(caps.per_day) || 0,
-        per_week: Number(caps.per_week) || 0,
-        per_month: Number(caps.per_month) || 0,
-        per_year: Number(caps.per_year) || 0,
+        entries: entries.map((e) => ({
+          scope: e.scope === "services" ? "services" : "all",
+          service_ids: e.scope === "services" ? (e.service_ids ?? []) : [],
+          per_day: Number(e.per_day) || 0,
+          per_week: Number(e.per_week) || 0,
+          per_month: Number(e.per_month) || 0,
+          per_year: Number(e.per_year) || 0,
+        })),
       } } });
       toast.success("Order caps saved");
       qc.invalidateQueries({ queryKey: ["app-settings"] });
@@ -855,29 +988,64 @@ function OrderCapsCard({ settings, save, qc }: any) {
   }
 
   return (
-    <Card className="p-5 space-y-4">
-      <div>
-        <h2 className="font-display text-xl">Order caps</h2>
-        <p className="text-sm text-muted-foreground">Leave blank to disable a cap. Click Save to apply changes.</p>
+    <CollapsibleSection
+      title="Order caps"
+      description="Limit how many orders can be placed, for all services or only selected ones."
+    >
+      {entries.length === 0 && (
+        <p className="text-sm text-muted-foreground">No cap yet. Add one to limit orders per day, week, month or year.</p>
+      )}
+      <div className="space-y-3">
+        {entries.map((e, i) => {
+          const open = openIdx === i;
+          const set = CAP_KEYS.filter((k) => Number(e[k]) > 0).map((k) => `${e[k]}/${k.replace("per_", "")}`).join(", ");
+          return (
+            <div key={i} className="rounded-md border border-border">
+              <div className="flex items-center justify-between gap-2 p-3">
+                <button type="button" onClick={() => setOpenIdx(open ? null : i)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+                  <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", !open && "-rotate-90")} />
+                  <span className="min-w-0">
+                    <span className="block break-words text-sm font-medium">{entrySummary(e, options)}</span>
+                    <span className="block text-xs text-muted-foreground">{set || "No cap set"}</span>
+                  </span>
+                </button>
+                <Button size="icon" variant="ghost" className="text-destructive" aria-label="Remove cap"
+                  onClick={() => setEntries((c) => c.filter((_, idx) => idx !== i))}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+              {open && (
+                <div className="space-y-3 border-t border-border p-3">
+                  <ScopePicker entry={e} onChange={(n: any) => update(i, n)} options={options} />
+                  <div className="grid gap-3 md:grid-cols-4">
+                    {CAP_KEYS.map((k) => (
+                      <div key={k}>
+                        <Label className="capitalize">{k.replace("per_", "Per ")}</Label>
+                        <Input
+                          type="number"
+                          min={0}
+                          placeholder=""
+                          value={e[k] == null || Number(e[k]) === 0 ? "" : String(e[k])}
+                          onChange={(ev) => update(i, { ...e, [k]: ev.target.value })}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground">Leave a box blank to disable that cap.</p>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
-      <div className="grid gap-3 md:grid-cols-4">
-        {(["per_day", "per_week", "per_month", "per_year"] as const).map((k) => (
-          <div key={k}>
-            <Label className="capitalize">{k.replace("per_", "Per ")}</Label>
-            <Input
-              type="number"
-              min={0}
-              placeholder=""
-              value={caps[k]}
-              onChange={(e) => setCaps({ ...caps, [k]: e.target.value })}
-            />
-          </div>
-        ))}
-      </div>
+      <Button size="sm" variant="outline" onClick={() => { setEntries((c) => [...c, { scope: "all", service_ids: [], per_day: "", per_week: "", per_month: "", per_year: "" }]); setOpenIdx(entries.length); }}>
+        <Plus className="mr-1 h-4 w-4" /> Add cap
+      </Button>
       <DirtyFooter dirty={dirty} onSave={submit} />
-    </Card>
+    </CollapsibleSection>
   );
 }
+
 
 // ============ Upload size limits ============
 
