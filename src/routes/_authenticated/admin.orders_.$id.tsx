@@ -10,7 +10,8 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { formatUsd, formatLongDate, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
-import { RichTextView, richTextToPlain } from "@/components/RichTextEditor";
+import { RichTextView, RichTextEditor, richTextToPlain, sanitizeRichText } from "@/components/RichTextEditor";
+import { generateDeliverablePdf } from "@/lib/deliverable";
 import { ArrowLeft, Download, File as FileIcon, Paperclip, Trash2, RefreshCcw, XCircle, Copy } from "lucide-react";
 
 import { useEffect, useRef, useState } from "react";
@@ -88,6 +89,7 @@ function AdminOrderDetail() {
 
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
+  const [bodyFile, setBodyFile] = useState("");
   const [category, setCategory] = useState("");
   const [color, setColor] = useState("#3b82f6");
   const [adminFiles, setAdminFiles] = useState<AdminFile[]>([]);
@@ -143,12 +145,13 @@ function AdminOrderDetail() {
 
   async function submitMsg(e: React.FormEvent) {
     e.preventDefault();
-    if (!body.trim() && adminFiles.length === 0) { toast.error("Add a message or attach a file"); return; }
+    const hasBodyFile = richTextToPlain(bodyFile).trim().length > 0;
+    if (!body.trim() && adminFiles.length === 0 && !hasBodyFile) { toast.error("Add a message, a body file, or attach a file"); return; }
     setSending(true);
     try {
-      await send({ data: { orderId: id, subject: subject || undefined, body: body || "(submitted)", category: category || undefined, color: color || undefined, files: adminFiles } });
-      toast.success(adminFiles.length > 0 ? "Task submitted" : "Message sent");
-      setSubject(""); setBody(""); setCategory(""); setAdminFiles([]);
+      await send({ data: { orderId: id, subject: subject || undefined, body: body || "(submitted)", bodyFile: hasBodyFile ? sanitizeRichText(bodyFile) : undefined, category: category || undefined, color: color || undefined, files: adminFiles } });
+      toast.success(adminFiles.length > 0 || hasBodyFile ? "Task submitted" : "Message sent");
+      setSubject(""); setBody(""); setBodyFile(""); setCategory(""); setAdminFiles([]);
       qc.invalidateQueries({ queryKey: ["admin-order", id] });
     } catch (err: any) { toast.error(err?.message ?? "Failed"); }
     finally { setSending(false); }
