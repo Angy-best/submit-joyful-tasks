@@ -101,10 +101,10 @@ function MessagesPage() {
           const preview = (m.body ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
           const hasMore = (m.body ?? "").length > 120;
           return (
-            <Card key={m.id} className={`overflow-hidden ${!m.read_at ? "border-l-4 border-l-red-600" : ""}`}>
+            <Card key={m.id} className={`overflow-hidden ${!m.read_at ? "border-l-4 border-l-red-600 bg-red-500/10" : ""}`}>
               <button
                   type="button"
-                  onClick={() => setOpenId(isOpen ? null : m.id)}
+                  onClick={() => openMessage(m, isOpen)}
                   className="flex w-full min-w-0 items-start gap-3 p-4 text-left hover:bg-secondary/40"
                 >
                   <div className="min-w-0 flex-1">
