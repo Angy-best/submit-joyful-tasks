@@ -32,13 +32,17 @@ function MessagesPage() {
     queryFn: () => fetchInbox(),
   });
 
-  useEffect(() => {
-    if (inbox && inbox.some((m: any) => !m.read_at)) {
-      markRead({ data: {} }).then(() => {
+  // Messages stay visibly unread (red shade) until the user taps them open.
+  function openMessage(m: any, isOpen: boolean) {
+    setOpenId(isOpen ? null : m.id);
+    if (!isOpen && !m.read_at) {
+      markRead({ data: { ids: [m.id] } }).then(() => {
+        qc.invalidateQueries({ queryKey: ["inbox"] });
         qc.invalidateQueries({ queryKey: ["inbox-unread"] });
       });
     }
-  }, [inbox, markRead, qc]);
+  }
+
 
   async function download(path: string) {
     try {
