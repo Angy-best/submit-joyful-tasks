@@ -269,6 +269,19 @@ function OrderDetail() {
             </Card>
           )}
 
+          {(order as any).delivery_body && (
+            <Card className="p-5">
+              <h3 className="font-display text-lg">Delivered work</h3>
+              <p className="text-sm text-muted-foreground">Your finished work, ready to download as a formatted file.</p>
+              <RichTextView html={(order as any).delivery_body} className="mt-3 max-h-96 overflow-auto rounded-md border border-red-500/40 bg-secondary/40 p-3 text-sm" />
+              <div className="mt-3 flex justify-end">
+                <Button size="sm" onClick={() => generateDeliverablePdf(order as any)}>
+                  <Download className="mr-1 h-4 w-4" /> Download file
+                </Button>
+              </div>
+            </Card>
+          )}
+
           {deliverables.length > 0 && (
             <Card className="p-5">
               <h3 className="font-display text-lg">Delivered files</h3>
