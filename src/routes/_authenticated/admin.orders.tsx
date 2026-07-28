@@ -21,12 +21,21 @@ export const Route = createFileRoute("/_authenticated/admin/orders")({
   component: AdminOrders,
 });
 
-type Filter = "all" | "completed" | "cancelled" | "rejected" | "revision_requested" | "overdue_tomorrow" | "extended" | "custom";
+type Filter = "ordered" | "all" | "completed" | "cancelled" | "rejected" | "revision_requested" | "overdue_tomorrow" | "extended" | "custom";
+
+// Work that is still on our plate: ordered, being worked on, waiting, or in revision.
+const OPEN_WORK = new Set([
+  "ordered",
+  "in_progress",
+  "waiting_for_client",
+  "revision_requested",
+  "revision_in_progress",
+]);
 
 function AdminOrders() {
   const list = useServerFn(adminListOrders);
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>("ordered");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [receipt, setReceipt] = useState<any | null>(null);
@@ -39,6 +48,7 @@ function AdminOrders() {
 
     return (data ?? []).filter((o: any) => {
       if (q && !o.order_code.toLowerCase().includes(q.toLowerCase()) && !o.service_name.toLowerCase().includes(q.toLowerCase())) return false;
+      if (filter === "ordered") return OPEN_WORK.has(String(o.status));
       if (filter === "completed") return o.status === "completed";
       if (filter === "cancelled") return o.status === "cancelled";
       if (filter === "rejected") return o.status === "rejected";
@@ -88,6 +98,7 @@ function AdminOrders() {
   }
 
   const FILTERS: { key: Filter; label: string }[] = [
+    { key: "ordered", label: "Ordered" },
     { key: "all", label: "All orders" },
     { key: "completed", label: "Completed" },
     { key: "cancelled", label: "Cancelled" },

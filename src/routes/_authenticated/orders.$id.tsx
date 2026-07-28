@@ -12,6 +12,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { requestRevision } from "@/lib/orders.functions";
 import { signOrderDeliverable, listOrderRevisions } from "@/lib/admin.functions";
 import { RichTextView } from "@/components/RichTextEditor";
+import { generateDeliverablePdf } from "@/lib/deliverable";
 import { ArrowLeft, RefreshCcw, Download, File as FileIcon, Paperclip, Trash2 } from "lucide-react";
 
 
@@ -266,6 +267,19 @@ function OrderDetail() {
                   </li>
                 ))}
               </ul>
+            </Card>
+          )}
+
+          {(order as any).delivery_body && (
+            <Card className="p-5">
+              <h3 className="font-display text-lg">Delivered work</h3>
+              <p className="text-sm text-muted-foreground">Your finished work, ready to download as a formatted file.</p>
+              <RichTextView html={(order as any).delivery_body} className="mt-3 max-h-96 overflow-auto rounded-md border border-red-500/40 bg-secondary/40 p-3 text-sm" />
+              <div className="mt-3 flex justify-end">
+                <Button size="sm" onClick={() => generateDeliverablePdf(order as any)}>
+                  <Download className="mr-1 h-4 w-4" /> Download file
+                </Button>
+              </div>
             </Card>
           )}
 

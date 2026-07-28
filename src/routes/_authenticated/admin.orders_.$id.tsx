@@ -10,7 +10,8 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { formatUsd, formatLongDate, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
-import { RichTextView, richTextToPlain } from "@/components/RichTextEditor";
+import { RichTextView, RichTextEditor, richTextToPlain, sanitizeRichText } from "@/components/RichTextEditor";
+import { generateDeliverablePdf } from "@/lib/deliverable";
 import { ArrowLeft, Download, File as FileIcon, Paperclip, Trash2, RefreshCcw, XCircle, Copy } from "lucide-react";
 
 import { useEffect, useRef, useState } from "react";
@@ -88,6 +89,7 @@ function AdminOrderDetail() {
 
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
+  const [bodyFile, setBodyFile] = useState("");
   const [category, setCategory] = useState("");
   const [color, setColor] = useState("#3b82f6");
   const [adminFiles, setAdminFiles] = useState<AdminFile[]>([]);
@@ -143,12 +145,13 @@ function AdminOrderDetail() {
 
   async function submitMsg(e: React.FormEvent) {
     e.preventDefault();
-    if (!body.trim() && adminFiles.length === 0) { toast.error("Add a message or attach a file"); return; }
+    const hasBodyFile = richTextToPlain(bodyFile).trim().length > 0;
+    if (!body.trim() && adminFiles.length === 0 && !hasBodyFile) { toast.error("Add a message, a body file, or attach a file"); return; }
     setSending(true);
     try {
-      await send({ data: { orderId: id, subject: subject || undefined, body: body || "(submitted)", category: category || undefined, color: color || undefined, files: adminFiles } });
-      toast.success(adminFiles.length > 0 ? "Task submitted" : "Message sent");
-      setSubject(""); setBody(""); setCategory(""); setAdminFiles([]);
+      await send({ data: { orderId: id, subject: subject || undefined, body: body || "(submitted)", bodyFile: hasBodyFile ? sanitizeRichText(bodyFile) : undefined, category: category || undefined, color: color || undefined, files: adminFiles } });
+      toast.success(adminFiles.length > 0 || hasBodyFile ? "Task submitted" : "Message sent");
+      setSubject(""); setBody(""); setBodyFile(""); setCategory(""); setAdminFiles([]);
       qc.invalidateQueries({ queryKey: ["admin-order", id] });
     } catch (err: any) { toast.error(err?.message ?? "Failed"); }
     finally { setSending(false); }
@@ -398,8 +401,19 @@ function AdminOrderDetail() {
             <Card className="p-5">
               <h3 className="font-display text-lg">Submitted deliverables</h3>
               <p className="text-sm text-muted-foreground">This task has been submitted and marked completed.</p>
+              {(o as any).delivery_body && (
+                <div className="mt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground">Body file delivered</p>
+                    <Button size="sm" variant="outline" onClick={() => generateDeliverablePdf({ ...(o as any), delivery_body: (o as any).delivery_body }, p ? `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() : undefined)}>
+                      <Download className="h-4 w-4 mr-1" /> Download file
+                    </Button>
+                  </div>
+                  <RichTextView html={(o as any).delivery_body} className="mt-2 max-h-96 overflow-auto rounded-md border border-red-500/40 bg-secondary/40 p-3 text-sm" />
+                </div>
+              )}
               {completedFiles.length === 0 ? (
-                <p className="mt-3 text-sm text-muted-foreground">No files were attached to the submission.</p>
+                !(o as any).delivery_body && <p className="mt-3 text-sm text-muted-foreground">No files were attached to the submission.</p>
               ) : (
                 <ul className="mt-3 space-y-2">
                   {completedFiles.map((f, i) => (
@@ -435,12 +449,20 @@ function AdminOrderDetail() {
           ) : (
           <Card className="p-5">
             <h3 className="font-display text-lg">Submit Task</h3>
-              <p className="text-sm text-muted-foreground">Attach the deliverable files and add a note. This stays within the task.</p>
+              <p className="text-sm text-muted-foreground">Deliver the work with attached files, or paste and format it in the body file below. Either one completes the task.</p>
             <form onSubmit={submitMsg} className="mt-4 space-y-3">
               <div>
                 <Label>Message</Label>
-                <Textarea rows={5} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Notes for the customer (optional if files are attached)…" />
+                <Textarea rows={5} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Notes for the customer (optional if files or a body file are added)…" />
               </div>
+
+              <div>
+                <Label>Body file</Label>
+                <p className="mb-1 text-xs text-muted-foreground">Paste the finished work here and format it. The customer downloads it as a branded Submit Tasks file.</p>
+                <RichTextEditor value={bodyFile} onChange={setBodyFile} placeholder="Paste the delivered work here…" minHeight={220} />
+              </div>
+
+
 
               <div>
                 <div className="flex items-center justify-between">

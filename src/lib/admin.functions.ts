@@ -410,6 +410,7 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
       orderId: z.string().uuid(),
       subject: z.string().max(200).optional(),
       body: z.string().min(1),
+      bodyFile: z.string().max(200000).optional(),
       category: z.string().max(60).optional(),
       color: z.string().max(20).optional(),
       files: z.array(z.object({ name: z.string(), path: z.string(), size: z.number().optional(), mime: z.string().optional() })).optional(),
@@ -427,12 +428,15 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
     }
     // Task chat message stays inside the order thread; no inbox notification for plain chat.
     await supabaseAdmin.from("messages").insert({ order_id: order.id, sender_id: context.userId, is_admin: true, body: data.body });
-    // If admin attached deliverable files, save them, mark completed,
-    // and notify the user in their inbox that the task was delivered.
-    if ((data.files?.length ?? 0) > 0) {
+
+    const bodyFile = (data.bodyFile ?? "").trim();
+    const hasFiles = (data.files?.length ?? 0) > 0;
+    // Either attached deliverable files OR a written body file completes the task.
+    if (hasFiles || bodyFile) {
       const existing = Array.isArray((order as any).completed_files) ? (order as any).completed_files : [];
       const merged = [...existing, ...(data.files ?? [])];
       const patch: any = { completed_files: merged };
+      if (bodyFile) patch.delivery_body = bodyFile;
       if ((order.status as string) !== "completed" && (order.status as string) !== "rejected") {
         patch.status = "completed";
       }
@@ -443,7 +447,7 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
         user_id: order.user_id,
         sender_id: context.userId,
         subject: `Task delivered: ${order.order_code}`,
-        body: `Your task "${order.service_name}" has been delivered. Open the order to view details and download the files.`,
+        body: `Your task "${order.service_name}" has been delivered. Open the order to view the details and download your work.`,
         category: "Task Delivered",
         color: "#16a34a",
         cta_label: "Open order",
@@ -452,6 +456,7 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
     }
     return { ok: true };
   });
+
 
 export const signOrderDeliverable = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

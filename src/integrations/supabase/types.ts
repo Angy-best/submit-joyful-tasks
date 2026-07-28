@@ -289,6 +289,7 @@ export type Database = {
           coupon_code: string | null
           coupon_id: string | null
           created_at: string
+          delivery_body: string | null
           delivery_days: number
           discount_amount: number
           expected_delivery: string
@@ -324,6 +325,7 @@ export type Database = {
           coupon_code?: string | null
           coupon_id?: string | null
           created_at?: string
+          delivery_body?: string | null
           delivery_days: number
           discount_amount?: number
           expected_delivery: string
@@ -359,6 +361,7 @@ export type Database = {
           coupon_code?: string | null
           coupon_id?: string | null
           created_at?: string
+          delivery_body?: string | null
           delivery_days?: number
           discount_amount?: number
           expected_delivery?: string

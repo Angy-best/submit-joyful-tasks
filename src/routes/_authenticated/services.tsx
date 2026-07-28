@@ -5,7 +5,8 @@ import { AppShell } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Clock, ArrowRight, Search } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { formatUsd, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 
 export const Route = createFileRoute("/_authenticated/services")({
   head: () => ({ meta: [{ title: "Order Now · Submit Tasks" }] }),
@@ -54,22 +55,31 @@ function ServicesPage() {
     );
   }, [services, search]);
 
-  // Persist the last search + scroll position so pressing Back from an order
+  // Persist the last search + scroll position so pressing Back from a task
   // returns the user to exactly where they were in the list.
+  const restoredRef = useRef(false);
   useEffect(() => {
     if (typeof window === "undefined") return;
-    let restored = false;
+    if (restoredRef.current) return;
+    if (!services || services.length === 0) return;
+    restoredRef.current = true;
     try {
       const raw = sessionStorage.getItem(SERVICES_STATE_KEY);
-      if (raw) {
-        const { scrollY } = JSON.parse(raw) ?? {};
-        if (typeof scrollY === "number") {
-          requestAnimationFrame(() => window.scrollTo(0, scrollY));
-          restored = true;
-        }
+      const scrollY = raw ? JSON.parse(raw)?.scrollY : null;
+      if (typeof scrollY === "number" && scrollY > 0) {
+        // The list renders progressively, so retry until the page is tall enough.
+        let tries = 0;
+        const tick = () => {
+          window.scrollTo(0, scrollY);
+          if (Math.abs(window.scrollY - scrollY) > 4 && tries++ < 20) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
       }
     } catch { /* ignore */ }
-    void restored;
+  }, [services]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
     const save = () => {
       try {
         sessionStorage.setItem(
@@ -78,14 +88,17 @@ function ServicesPage() {
         );
       } catch { /* ignore */ }
     };
+    window.addEventListener("scroll", save, { passive: true });
     window.addEventListener("beforeunload", save);
     window.addEventListener("pagehide", save);
     return () => {
       save();
+      window.removeEventListener("scroll", save);
       window.removeEventListener("beforeunload", save);
       window.removeEventListener("pagehide", save);
     };
-  }, [search, services]);
+  }, [search]);
+
 
 
   return (
@@ -118,9 +131,14 @@ function ServicesPage() {
                   <Card className="h-full p-5 transition-all hover:border-accent hover:shadow-md">
                     <p className="font-medium">{s.name}</p>
                     <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{s.description}</p>
-                    <div className="mt-4 flex items-center justify-end text-sm">
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
+                      <span className="font-medium">
+                        {formatUsd(Number(s.unit_price))}
+                        <span className="ml-1 text-xs font-normal text-muted-foreground">{PRICING_LABEL[s.pricing_model as PricingModel]}</span>
+                      </span>
                       <span className="inline-flex items-center gap-1 text-muted-foreground text-xs"><Clock className="h-3 w-3" />{s.delivery_days} day delivery</span>
                     </div>
+
                     <div className="mt-3 inline-flex items-center gap-1 text-xs text-muted-foreground">Order now <ArrowRight className="h-3 w-3" /></div>
                   </Card>
                 </Link>

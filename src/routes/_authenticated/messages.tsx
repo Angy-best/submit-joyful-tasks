@@ -32,13 +32,17 @@ function MessagesPage() {
     queryFn: () => fetchInbox(),
   });
 
-  useEffect(() => {
-    if (inbox && inbox.some((m: any) => !m.read_at)) {
-      markRead({ data: {} }).then(() => {
+  // Messages stay visibly unread (red shade) until the user taps them open.
+  function openMessage(m: any, isOpen: boolean) {
+    setOpenId(isOpen ? null : m.id);
+    if (!isOpen && !m.read_at) {
+      markRead({ data: { ids: [m.id] } }).then(() => {
+        qc.invalidateQueries({ queryKey: ["inbox"] });
         qc.invalidateQueries({ queryKey: ["inbox-unread"] });
       });
     }
-  }, [inbox, markRead, qc]);
+  }
+
 
   async function download(path: string) {
     try {
@@ -97,10 +101,10 @@ function MessagesPage() {
           const preview = (m.body ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
           const hasMore = (m.body ?? "").length > 120;
           return (
-            <Card key={m.id} className={`overflow-hidden ${!m.read_at ? "border-l-4 border-l-red-600" : ""}`}>
+            <Card key={m.id} className={`overflow-hidden ${!m.read_at ? "border-l-4 border-l-red-600 bg-red-500/10" : ""}`}>
               <button
                   type="button"
-                  onClick={() => setOpenId(isOpen ? null : m.id)}
+                  onClick={() => openMessage(m, isOpen)}
                   className="flex w-full min-w-0 items-start gap-3 p-4 text-left hover:bg-secondary/40"
                 >
                   <div className="min-w-0 flex-1">
