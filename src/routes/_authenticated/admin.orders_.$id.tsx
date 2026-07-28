@@ -449,12 +449,20 @@ function AdminOrderDetail() {
           ) : (
           <Card className="p-5">
             <h3 className="font-display text-lg">Submit Task</h3>
-              <p className="text-sm text-muted-foreground">Attach the deliverable files and add a note. This stays within the task.</p>
+              <p className="text-sm text-muted-foreground">Deliver the work with attached files, or paste and format it in the body file below. Either one completes the task.</p>
             <form onSubmit={submitMsg} className="mt-4 space-y-3">
               <div>
                 <Label>Message</Label>
-                <Textarea rows={5} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Notes for the customer (optional if files are attached)…" />
+                <Textarea rows={5} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Notes for the customer (optional if files or a body file are added)…" />
               </div>
+
+              <div>
+                <Label>Body file</Label>
+                <p className="mb-1 text-xs text-muted-foreground">Paste the finished work here and format it. The customer downloads it as a branded Submit Tasks file.</p>
+                <RichTextEditor value={bodyFile} onChange={setBodyFile} placeholder="Paste the delivered work here…" minHeight={220} />
+              </div>
+
+
 
               <div>
                 <div className="flex items-center justify-between">
