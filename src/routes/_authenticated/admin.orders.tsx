@@ -21,7 +21,16 @@ export const Route = createFileRoute("/_authenticated/admin/orders")({
   component: AdminOrders,
 });
 
-type Filter = "all" | "completed" | "cancelled" | "rejected" | "revision_requested" | "overdue_tomorrow" | "extended" | "custom";
+type Filter = "ordered" | "all" | "completed" | "cancelled" | "rejected" | "revision_requested" | "overdue_tomorrow" | "extended" | "custom";
+
+// Work that is still on our plate: ordered, being worked on, waiting, or in revision.
+const OPEN_WORK = new Set([
+  "ordered",
+  "in_progress",
+  "waiting_for_client",
+  "revision_requested",
+  "revision_in_progress",
+]);
 
 function AdminOrders() {
   const list = useServerFn(adminListOrders);
