@@ -401,8 +401,19 @@ function AdminOrderDetail() {
             <Card className="p-5">
               <h3 className="font-display text-lg">Submitted deliverables</h3>
               <p className="text-sm text-muted-foreground">This task has been submitted and marked completed.</p>
+              {(o as any).delivery_body && (
+                <div className="mt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground">Body file delivered</p>
+                    <Button size="sm" variant="outline" onClick={() => generateDeliverablePdf({ ...(o as any), delivery_body: (o as any).delivery_body }, p ? `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() : undefined)}>
+                      <Download className="h-4 w-4 mr-1" /> Download file
+                    </Button>
+                  </div>
+                  <RichTextView html={(o as any).delivery_body} className="mt-2 max-h-96 overflow-auto rounded-md border border-red-500/40 bg-secondary/40 p-3 text-sm" />
+                </div>
+              )}
               {completedFiles.length === 0 ? (
-                <p className="mt-3 text-sm text-muted-foreground">No files were attached to the submission.</p>
+                !(o as any).delivery_body && <p className="mt-3 text-sm text-muted-foreground">No files were attached to the submission.</p>
               ) : (
                 <ul className="mt-3 space-y-2">
                   {completedFiles.map((f, i) => (
