@@ -48,6 +48,7 @@ function AdminOrders() {
 
     return (data ?? []).filter((o: any) => {
       if (q && !o.order_code.toLowerCase().includes(q.toLowerCase()) && !o.service_name.toLowerCase().includes(q.toLowerCase())) return false;
+      if (filter === "ordered") return OPEN_WORK.has(String(o.status));
       if (filter === "completed") return o.status === "completed";
       if (filter === "cancelled") return o.status === "cancelled";
       if (filter === "rejected") return o.status === "rejected";
