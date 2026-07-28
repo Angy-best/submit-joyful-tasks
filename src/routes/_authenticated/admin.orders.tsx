@@ -35,7 +35,7 @@ const OPEN_WORK = new Set([
 function AdminOrders() {
   const list = useServerFn(adminListOrders);
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>("ordered");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [receipt, setReceipt] = useState<any | null>(null);
