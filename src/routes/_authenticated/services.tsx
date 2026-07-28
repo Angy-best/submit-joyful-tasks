@@ -54,22 +54,31 @@ function ServicesPage() {
     );
   }, [services, search]);
 
-  // Persist the last search + scroll position so pressing Back from an order
+  // Persist the last search + scroll position so pressing Back from a task
   // returns the user to exactly where they were in the list.
+  const restoredRef = useRef(false);
   useEffect(() => {
     if (typeof window === "undefined") return;
-    let restored = false;
+    if (restoredRef.current) return;
+    if (!services || services.length === 0) return;
+    restoredRef.current = true;
     try {
       const raw = sessionStorage.getItem(SERVICES_STATE_KEY);
-      if (raw) {
-        const { scrollY } = JSON.parse(raw) ?? {};
-        if (typeof scrollY === "number") {
-          requestAnimationFrame(() => window.scrollTo(0, scrollY));
-          restored = true;
-        }
+      const scrollY = raw ? JSON.parse(raw)?.scrollY : null;
+      if (typeof scrollY === "number" && scrollY > 0) {
+        // The list renders progressively, so retry until the page is tall enough.
+        let tries = 0;
+        const tick = () => {
+          window.scrollTo(0, scrollY);
+          if (Math.abs(window.scrollY - scrollY) > 4 && tries++ < 20) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
       }
     } catch { /* ignore */ }
-    void restored;
+  }, [services]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
     const save = () => {
       try {
         sessionStorage.setItem(
@@ -78,14 +87,17 @@ function ServicesPage() {
         );
       } catch { /* ignore */ }
     };
+    window.addEventListener("scroll", save, { passive: true });
     window.addEventListener("beforeunload", save);
     window.addEventListener("pagehide", save);
     return () => {
       save();
+      window.removeEventListener("scroll", save);
       window.removeEventListener("beforeunload", save);
       window.removeEventListener("pagehide", save);
     };
-  }, [search, services]);
+  }, [search]);
+
 
 
   return (
