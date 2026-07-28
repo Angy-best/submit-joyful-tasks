@@ -258,21 +258,27 @@ function OrderPage() {
   }, [attachments, usesUploadedPages]);
 
   const lengthRequired = required.includes("length" as FieldKey);
+  const hasLengthField = allFields.includes("length" as FieldKey);
   const quantity = useMemo(() => {
     if (!service) return 0;
     if (model === "per_project") return 1;
-    if (model === "per_minute") return detectedMinutes;
+    if (model === "per_minute") return detectedMinutes > 0 ? detectedMinutes : (hasLengthField ? Math.max(0, Math.round(length || 0)) : 1);
     if (usesUploadedPages) return detectedPages;
     if (model === "per_word") {
       // If length is a required field, it is authoritative for pricing.
       if (lengthRequired) return Math.max(0, Math.round(length || 0));
       const w = countWords(richTextToPlain(inputText));
       if (w > 0) return w;
+      if (!hasLengthField) return 1;
       return Math.max(0, Math.round(length || 0));
     }
-    // per_page / per_slide / per_email / per_design — customer supplies via Length field.
+    // per_page / per_slide / per_email / per_design: the customer supplies the amount
+    // through the Length field. When the task has no Length field configured, the
+    // unit price is charged once as a flat fee.
+    if (!hasLengthField) return 1;
     return Math.max(0, Math.round(length || 0));
-  }, [service, model, inputText, length, detectedMinutes, detectedPages, usesUploadedPages, lengthRequired]);
+  }, [service, model, inputText, length, detectedMinutes, detectedPages, usesUploadedPages, lengthRequired, hasLengthField]);
+
 
 
   const subtotal = service ? computePrice(model, Number(service.unit_price), quantity) : 0;
