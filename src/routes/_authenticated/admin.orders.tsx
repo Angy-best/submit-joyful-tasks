@@ -98,6 +98,7 @@ function AdminOrders() {
   }
 
   const FILTERS: { key: Filter; label: string }[] = [
+    { key: "ordered", label: "Ordered" },
     { key: "all", label: "All orders" },
     { key: "completed", label: "Completed" },
     { key: "cancelled", label: "Cancelled" },
