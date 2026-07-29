@@ -402,16 +402,28 @@ function AdminOrderDetail() {
               <h3 className="font-display text-lg">Submitted deliverables</h3>
               <p className="text-sm text-muted-foreground">This task has been submitted and marked completed.</p>
               {(o as any).delivery_body && (
-                <div className="mt-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs uppercase tracking-wide text-muted-foreground">Body file delivered</p>
-                    <Button size="sm" variant="outline" onClick={() => generateDeliverablePdf({ ...(o as any), delivery_body: (o as any).delivery_body }, p ? `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() : undefined)}>
-                      <Download className="h-4 w-4 mr-1" /> Download file
-                    </Button>
+                <div className="mt-4 grid grid-cols-1 gap-3 rounded-md border border-border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <div className="min-w-0">
+                      <p className="overflow-wrap-anywhere text-sm font-medium">{(o as any).title || (o as any).service_name}</p>
+                      <p className="text-xs text-muted-foreground">Submit Tasks · PDF</p>
+                    </div>
                   </div>
-                  <RichTextView html={(o as any).delivery_body} className="mt-2 max-h-96 overflow-auto rounded-md border border-red-500/40 bg-secondary/40 p-3 text-sm" />
+                  <Button
+                    size="sm"
+                    className="justify-self-start bg-red-600 text-white hover:bg-red-700 sm:justify-self-end"
+                    onClick={() => {
+                      try {
+                        generateDeliverablePdf({ ...(o as any), delivery_body: (o as any).delivery_body }, p ? `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() : undefined);
+                      } catch (e: any) { toast.error(e?.message ?? "Could not build the file"); }
+                    }}
+                  >
+                    <Download className="h-4 w-4 mr-1" /> Download file
+                  </Button>
                 </div>
               )}
+
               {completedFiles.length === 0 ? (
                 !(o as any).delivery_body && <p className="mt-3 text-sm text-muted-foreground">No files were attached to the submission.</p>
               ) : (
