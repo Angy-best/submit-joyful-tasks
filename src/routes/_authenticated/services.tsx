@@ -6,7 +6,6 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Clock, ArrowRight, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { formatUsd, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 
 export const Route = createFileRoute("/_authenticated/services")({
   head: () => ({ meta: [{ title: "Order Now · Submit Tasks" }] }),
@@ -132,11 +131,8 @@ function ServicesPage() {
                     <p className="font-medium">{s.name}</p>
                     <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{s.description}</p>
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
-                      <span className="font-medium">
-                        {formatUsd(Number(s.unit_price))}
-                        <span className="ml-1 text-xs font-normal text-muted-foreground">{PRICING_LABEL[s.pricing_model as PricingModel]}</span>
-                      </span>
                       <span className="inline-flex items-center gap-1 text-muted-foreground text-xs"><Clock className="h-3 w-3" />{s.delivery_days} day delivery</span>
+
                     </div>
 
                     <div className="mt-3 inline-flex items-center gap-1 text-xs text-muted-foreground">Order now <ArrowRight className="h-3 w-3" /></div>

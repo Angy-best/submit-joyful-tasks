@@ -96,17 +96,17 @@ export function generateDeliverablePdf(order: DeliverableOrder, customerName?: s
   };
 
   // Header
-  drawLogo(doc, right - 32, y - 8, 32);
+  drawLogo(doc, left, y - 4, 44);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(22);
+  doc.setFontSize(30);
   doc.setTextColor(20);
-  doc.text("Submit Tasks", left, y);
-  y += 20;
+  doc.text("Submit Tasks", left + 58, y + 24);
+  y += 44;
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(11);
+  doc.setFontSize(12);
   doc.setTextColor(110);
-  doc.text("Delivered work", left, y);
-  y += 24;
+  doc.text(order.title || order.service_name, left, y);
+  y += 26;
 
   // Task details in a red lined box
   const details: [string, string][] = [
@@ -217,5 +217,15 @@ export function generateDeliverablePdf(order: DeliverableOrder, customerName?: s
   doc.setTextColor(20);
   doc.text(rightsLines, left + bodyPad, y + bodyPad + 11);
 
-  doc.save(`submit-tasks-${order.order_code}.pdf`);
+  const safeTitle = (order.title || order.service_name || "deliverable").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 60).toLowerCase();
+  const filename = `${safeTitle || "deliverable"}-${order.order_code}.pdf`;
+  const blob = doc.output("blob");
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
 }

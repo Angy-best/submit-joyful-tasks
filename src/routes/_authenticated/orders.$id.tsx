@@ -274,14 +274,28 @@ function OrderDetail() {
             <Card className="p-5">
               <h3 className="font-display text-lg">Delivered work</h3>
               <p className="text-sm text-muted-foreground">Your finished work, ready to download as a formatted file.</p>
-              <RichTextView html={(order as any).delivery_body} className="mt-3 max-h-96 overflow-auto rounded-md border border-red-500/40 bg-secondary/40 p-3 text-sm" />
-              <div className="mt-3 flex justify-end">
-                <Button size="sm" onClick={() => generateDeliverablePdf(order as any)}>
+              <div className="mt-3 grid grid-cols-1 gap-3 rounded-md border border-border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                <div className="flex min-w-0 items-start gap-3">
+                  <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <div className="min-w-0">
+                    <p className="overflow-wrap-anywhere text-sm font-medium">{(order as any).title || (order as any).service_name}</p>
+                    <p className="text-xs text-muted-foreground">Submit Tasks · PDF</p>
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  className="justify-self-start bg-red-600 text-white hover:bg-red-700 sm:justify-self-end"
+                  onClick={() => {
+                    try { generateDeliverablePdf(order as any); }
+                    catch (e: any) { toast.error(e?.message ?? "Could not build the file"); }
+                  }}
+                >
                   <Download className="mr-1 h-4 w-4" /> Download file
                 </Button>
               </div>
             </Card>
           )}
+
 
           {deliverables.length > 0 && (
             <Card className="p-5">

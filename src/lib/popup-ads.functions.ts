@@ -41,21 +41,20 @@ export const listMyActiveAds = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
     const { data: ads } = await supabase.from("popup_ads").select("*").eq("active", true).order("created_at", { ascending: false });
-    const { data: responses } = await supabase.from("popup_ad_responses").select("ad_id, dismissed").eq("user_id", userId);
-    const dismissedIds = new Set((responses ?? []).filter((r: any) => r.dismissed).map((r: any) => r.ad_id));
 
-    // Audience filter: check if user has any orders
+    // Audience filter: check if user has any orders. Active ads show on every visit,
+    // a previous dismissal does not hide them.
     const { count } = await (supabase as any).from("orders").select("id", { count: "exact", head: true }).eq("user_id", userId);
     const hasOrdered = (count ?? 0) > 0;
 
     return (ads ?? []).filter((a: any) => {
-      if (dismissedIds.has(a.id)) return false;
       const aud = a.audience ?? "all";
       if (aud === "ordered" && !hasOrdered) return false;
       if (aud === "non_ordered" && hasOrdered) return false;
       return true;
     });
   });
+
 
 export const respondToAd = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

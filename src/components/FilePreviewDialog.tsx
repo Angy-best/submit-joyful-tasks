@@ -31,13 +31,11 @@ export function FilePreviewDialog({ file, onClose }: { file: PreviewFile | null;
             {k.isPdf && <iframe src={file.url} title={file.name} className="h-[70vh] w-full rounded border border-border" />}
             {k.isText && <iframe src={file.url} title={file.name} className="h-[70vh] w-full rounded border border-border bg-white" />}
             {!k.isImage && !k.isAudio && !k.isVideo && !k.isPdf && !k.isText && (
-              <div className="space-y-3">
-                <iframe src={file.url} title={file.name} className="h-[60vh] w-full rounded border border-border" />
-                <p className="text-xs text-muted-foreground">
-                  If the preview doesn't render,{" "}
-                  <a href={file.url} target="_blank" rel="noreferrer" className="underline text-primary">open in a new tab</a>.
-                </p>
+              <div className="rounded border border-border bg-secondary/40 p-6 text-center">
+                <p className="text-sm font-medium">Preview is not available for this file type</p>
+                <p className="mt-1 text-xs text-muted-foreground">Use the download button to open it on your device.</p>
               </div>
+
             )}
           </div>
         )}
