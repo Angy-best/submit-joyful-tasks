@@ -6,7 +6,6 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Clock, ArrowRight, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { formatUsd, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 
 export const Route = createFileRoute("/_authenticated/services")({
   head: () => ({ meta: [{ title: "Order Now · Submit Tasks" }] }),
