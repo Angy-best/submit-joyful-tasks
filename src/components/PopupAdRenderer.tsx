@@ -17,9 +17,14 @@ export function PopupAdRenderer() {
   const respond = useServerFn(respondToAd);
   const signMedia = useServerFn(signPopupMedia);
   const qc = useQueryClient();
-  const { data: ads } = useQuery({ queryKey: ["popup-ads"], queryFn: () => list() });
+  const { data: ads } = useQuery({ queryKey: ["popup-ads"], queryFn: () => list(), staleTime: Infinity, refetchOnWindowFocus: false });
 
-  const [openIndex, setOpenIndex] = useState(0);
+  // Ads show on every visit to the app. Within one browsing session we only skip
+  // the ones already closed in that same session.
+  const [closedIds, setClosedIds] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try { return JSON.parse(window.sessionStorage.getItem("popup-ads-closed") ?? "[]"); } catch { return []; }
+  });
   const [step, setStep] = useState(1);
   const [rating, setRating] = useState<number | null>(null);
   const [recommend, setRecommend] = useState<string>("");
@@ -28,7 +33,8 @@ export function PopupAdRenderer() {
   const [feedback, setFeedback] = useState<string>("");
   const [mediaUrl, setMediaUrl] = useState<string | null>(null);
 
-  const ad = useMemo(() => (ads && ads.length > openIndex ? ads[openIndex] : null), [ads, openIndex]);
+  const ad = useMemo(() => (ads ?? []).find((a: any) => !closedIds.includes(a.id)) ?? null, [ads, closedIds]);
+
 
   const [readyToShow, setReadyToShow] = useState(false);
   useEffect(() => {
