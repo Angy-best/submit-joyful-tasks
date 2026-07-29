@@ -75,8 +75,14 @@ export function PopupAdRenderer() {
       });
       if (withResponse) toast.success("Thanks for your feedback!");
     } catch (e: any) { toast.error(e?.message ?? "Failed"); return; }
-    setOpenIndex((i) => i + 1);
-    qc.invalidateQueries({ queryKey: ["popup-ads"] });
+    const id = ad.id as string;
+    setClosedIds((prev) => {
+      const next = prev.includes(id) ? prev : [...prev, id];
+      try { window.sessionStorage.setItem("popup-ads-closed", JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+    void qc;
+
   }
 
   const isReview = ad.category === "review";
