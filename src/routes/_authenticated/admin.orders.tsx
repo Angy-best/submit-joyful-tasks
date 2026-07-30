@@ -167,8 +167,8 @@ function AdminOrders() {
           </DialogHeader>
           {receipt && (
             <div className="space-y-2 text-sm">
-              <Row k="Customer" v={receipt.profile ? `${receipt.profile.first_name ?? ""} ${receipt.profile.last_name ?? ""}`.trim() || "—" : "—"} />
-              <Row k="Email" v={receipt.profile?.email ?? "—"} />
+              <Row k="Customer" v={receipt.profile ? `${receipt.profile.first_name ?? ""} ${receipt.profile.last_name ?? ""}`.trim() || "Not set" : "Not set"} />
+              <Row k="Email" v={receipt.profile?.email ?? "Not set"} />
               <Row k="Service" v={receipt.order.service_name} />
               <Row k="Title" v={receipt.order.title} />
               <Row k="Pricing" v={`${formatUsd(Number(receipt.order.unit_price))} ${PRICING_LABEL[receipt.order.pricing_model as PricingModel] ?? ""}`} />
