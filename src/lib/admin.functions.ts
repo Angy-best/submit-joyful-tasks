@@ -188,7 +188,7 @@ export const adminListOrders = createServerFn({ method: "GET" })
     await assertAdmin(context.supabase, context.userId);
     const { data, error } = await context.supabase
       .from("orders")
-      .select("id, order_code, service_name, user_id, price, status, expected_delivery, created_at")
+      .select("id, order_code, service_name, user_id, price, status, expected_delivery, created_at, extended_at")
       .order("created_at", { ascending: false })
       .limit(500);
     if (error) throw new Error(error.message);
