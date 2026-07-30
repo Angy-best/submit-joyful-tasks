@@ -248,9 +248,9 @@ function AdminOrderDetail() {
             <p className="text-xs uppercase tracking-wide text-muted-foreground">Customer</p>
             {p ? (
               <Link to="/admin/users/$id" params={{ id: p.id }} className="break-words font-medium hover:underline">
-                {p.first_name} {p.last_name}<span className="text-xs text-muted-foreground"> · {(p as any).email ?? "—"} · {p.user_code}</span>
+                {p.first_name} {p.last_name}<span className="text-xs text-muted-foreground"> · {(p as any).email ?? "Not set"} · {p.user_code}</span>
               </Link>
-            ) : <p className="text-sm text-muted-foreground">—</p>}
+            ) : <p className="text-sm text-muted-foreground">Not set</p>}
           </Card>
 
           <Card className="p-5">
@@ -471,7 +471,7 @@ function AdminOrderDetail() {
               <div>
                 <Label>Body file</Label>
                 <p className="mb-1 text-xs text-muted-foreground">Paste the finished work here and format it. The customer downloads it as a branded Submit Tasks file.</p>
-                <RichTextEditor value={bodyFile} onChange={setBodyFile} placeholder="Paste the delivered work here…" minHeight={220} />
+                <RichTextEditor value={bodyFile} onChange={setBodyFile} placeholder="Paste the delivered work here…" minHeight={220} autoSaveKey={`admin-delivery-${id}`} />
               </div>
 
 

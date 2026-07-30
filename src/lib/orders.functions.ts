@@ -139,7 +139,7 @@ export const createOrder = createServerFn({ method: "POST" })
         coupon_id: couponId,
         coupon_code: couponCode,
         delivery_days: service.delivery_days,
-        expected_delivery: expected.toISOString().slice(0, 10),
+        expected_delivery: expected.toISOString(),
         title: data.title,
         brief: data.brief,
         input_text: data.inputText,
@@ -185,7 +185,7 @@ export const createOrder = createServerFn({ method: "POST" })
         `Title: ${data.title}\n` +
         `Quantity: ${Number(data.quantity).toLocaleString()}\n` +
         `Total paid: $${price.toFixed(2)}\n` +
-        `Expected delivery: ${expected.toISOString().slice(0, 10)}\n\n` +
+        `Expected delivery: ${expected.toLocaleString()}\n\n` +
         `Tap "Download receipt" below to save a PDF copy.`,
       category: "Receipt",
       color: "#16a34a",
@@ -200,7 +200,7 @@ export const createOrder = createServerFn({ method: "POST" })
        <p><strong>Customer:</strong> ${userId}</p>
        <p><strong>Title:</strong> ${data.title}</p>
        <p><strong>Total:</strong> $${price.toFixed(2)}</p>
-       <p><strong>Delivery:</strong> ${expected.toISOString().slice(0, 10)}</p>
+       <p><strong>Delivery:</strong> ${expected.toLocaleString()}</p>
        <hr/><p>${(data.brief || "").replace(/\n/g, "<br/>")}</p>`,
     );
 
@@ -339,8 +339,15 @@ export const extendOrderDelivery = createServerFn({ method: "POST" })
     const { data: order } = await supabase.from("orders").select("*").eq("id", data.orderId).eq("user_id", userId).maybeSingle();
     if (!order) throw new Error("Order not found");
     if (["completed","rejected","cancelled"].includes(order.status as string)) throw new Error("Order is closed");
-    const next = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const { error } = await supabase.from("orders").update({ expected_delivery: next, extended_at: new Date().toISOString() } as any).eq("id", order.id);
+    if (new Date(order.expected_delivery).getTime() > Date.now()) throw new Error("This order is not overdue yet");
+    const extendedAt = new Date().toISOString();
+    const next = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
+    const { error } = await supabase.from("orders").update({
+      expected_delivery: next,
+      extended_at: extendedAt,
+      overdue_notified_at: null,
+      updated_at: extendedAt,
+    } as any).eq("id", order.id);
     if (error) throw new Error(error.message);
     return { ok: true, expected_delivery: next };
   });

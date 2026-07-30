@@ -93,7 +93,8 @@ function OrdersList() {
     },
   });
 
-  // Trigger overdue notification for any order that is late & still open
+  // The database scheduler creates this while the user is signed out. This is
+  // only a client-side fallback if the list is open at the exact due moment.
   useEffect(() => {
     (orders ?? []).forEach((o: any) => {
       if (!["completed","rejected","cancelled","archived"].includes(o.status) &&

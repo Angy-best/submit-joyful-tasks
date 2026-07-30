@@ -297,6 +297,7 @@ export type Database = {
           id: string
           input_text: string | null
           order_code: string
+          overdue_notified_at: string | null
           price: number
           pricing_model: Database["public"]["Enums"]["pricing_model"]
           quantity: number
@@ -333,6 +334,7 @@ export type Database = {
           id?: string
           input_text?: string | null
           order_code: string
+          overdue_notified_at?: string | null
           price: number
           pricing_model: Database["public"]["Enums"]["pricing_model"]
           quantity: number
@@ -369,6 +371,7 @@ export type Database = {
           id?: string
           input_text?: string | null
           order_code?: string
+          overdue_notified_at?: string | null
           price?: number
           pricing_model?: Database["public"]["Enums"]["pricing_model"]
           quantity?: number
@@ -998,6 +1001,7 @@ export type Database = {
         Returns: boolean
       }
       hash_admin_password: { Args: { _password: string }; Returns: string }
+      notify_due_orders: { Args: never; Returns: number }
       reclaim_wallet_credit: {
         Args: { _code_id: string; _reason: string }
         Returns: number

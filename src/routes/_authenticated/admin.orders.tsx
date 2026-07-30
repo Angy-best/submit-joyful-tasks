@@ -137,6 +137,9 @@ function AdminOrders() {
               <Link to="/admin/orders/$id" params={{ id: o.id }} className="font-medium hover:underline">{o.title || o.service_name}</Link>
               <p className="text-xs text-muted-foreground font-mono">{o.service_name} · {o.order_code} · {new Date(o.created_at).toLocaleDateString()}</p>
               <StatusTag status={o.status} />
+              {!!o.extended_at && o.status !== "completed" && o.status !== "rejected" && o.status !== "cancelled" && (
+                <span className="ml-1 mt-1 inline-block rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-medium text-red-600 dark:text-red-400">Extended</span>
+              )}
             </div>
             <div className="flex items-center gap-2">
               {o.price != null && <span className="text-sm font-medium">{formatUsd(Number(o.price))}</span>}
@@ -164,8 +167,8 @@ function AdminOrders() {
           </DialogHeader>
           {receipt && (
             <div className="space-y-2 text-sm">
-              <Row k="Customer" v={receipt.profile ? `${receipt.profile.first_name ?? ""} ${receipt.profile.last_name ?? ""}`.trim() || "—" : "—"} />
-              <Row k="Email" v={receipt.profile?.email ?? "—"} />
+              <Row k="Customer" v={receipt.profile ? `${receipt.profile.first_name ?? ""} ${receipt.profile.last_name ?? ""}`.trim() || "Not set" : "Not set"} />
+              <Row k="Email" v={receipt.profile?.email ?? "Not set"} />
               <Row k="Service" v={receipt.order.service_name} />
               <Row k="Title" v={receipt.order.title} />
               <Row k="Pricing" v={`${formatUsd(Number(receipt.order.unit_price))} ${PRICING_LABEL[receipt.order.pricing_model as PricingModel] ?? ""}`} />
