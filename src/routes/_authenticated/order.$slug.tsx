@@ -633,6 +633,7 @@ function FieldInput(props: {
           value={props.inputText}
           onChange={props.setInputText}
           placeholder="Copy and paste your text here"
+          autoSaveKey="customer-order-input"
         />
       </div>
     );
