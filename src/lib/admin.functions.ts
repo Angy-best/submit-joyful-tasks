@@ -859,7 +859,7 @@ export const adminListNotifications = createServerFn({ method: "GET" })
       try { const { data } = await qb; return data ?? []; } catch { return []; }
     }
     const [orders, tickets, msgs, replies] = await Promise.all([
-      safe(context.supabase.from("orders").select("id,order_code,service_name,title,status,created_at,user_id,updated_at").order("created_at", { ascending: false }).limit(100)),
+      safe(context.supabase.from("orders").select("id,order_code,service_name,title,status,created_at,user_id,updated_at,extended_at").order("created_at", { ascending: false }).limit(100)),
       safe(context.supabase.from("support_tickets").select("id,subject,body,status,created_at,updated_at,user_id").order("updated_at", { ascending: false }).limit(100)),
       safe(context.supabase.from("messages").select("id,order_id,body,created_at,sender_id,is_admin").eq("is_admin", false).order("created_at", { ascending: false }).limit(100)),
       safe(context.supabase.from("support_replies").select("id,ticket_id,body,created_at,author_id,from_admin").eq("from_admin", false).order("created_at", { ascending: false }).limit(100)),
@@ -869,6 +869,7 @@ export const adminListNotifications = createServerFn({ method: "GET" })
       const heading = o.title || o.service_name;
       notifications.push({ key: `order-new-${o.id}`, kind: "new_order", title: `New order · ${o.order_code}`, body: heading, at: o.created_at, href: `/admin/orders/${o.id}`, status: o.status });
       if (o.status === "revision_requested") notifications.push({ key: `order-rev-${o.id}-${o.updated_at}`, kind: "revision", title: `Revision requested · ${o.order_code}`, body: heading, at: o.updated_at, href: `/admin/orders/${o.id}`, status: o.status });
+      if (o.extended_at) notifications.push({ key: `order-extended-${o.id}-${o.extended_at}`, kind: "extended", title: `Order extended: ${o.order_code}`, body: heading, at: o.extended_at, href: `/admin/orders/${o.id}`, status: "extended" });
     }
     for (const t of tickets) notifications.push({ key: `ticket-${t.id}`, kind: "support", title: `Support: ${t.subject}`, body: t.body?.slice(0, 140) ?? "", at: t.updated_at ?? t.created_at, href: `/admin/support` });
     for (const r of replies) notifications.push({ key: `reply-${r.id}`, kind: "bug_report", title: "Ticket reply from user", body: r.body?.slice(0, 140) ?? "", at: r.created_at, href: `/admin/support` });

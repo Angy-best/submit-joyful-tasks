@@ -471,7 +471,7 @@ function AdminOrderDetail() {
               <div>
                 <Label>Body file</Label>
                 <p className="mb-1 text-xs text-muted-foreground">Paste the finished work here and format it. The customer downloads it as a branded Submit Tasks file.</p>
-                <RichTextEditor value={bodyFile} onChange={setBodyFile} placeholder="Paste the delivered work here…" minHeight={220} />
+                <RichTextEditor value={bodyFile} onChange={setBodyFile} placeholder="Paste the delivered work here…" minHeight={220} autoSaveKey={`admin-delivery-${id}`} />
               </div>
 
 

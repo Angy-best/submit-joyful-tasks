@@ -138,7 +138,7 @@ function AdminOrders() {
               <p className="text-xs text-muted-foreground font-mono">{o.service_name} · {o.order_code} · {new Date(o.created_at).toLocaleDateString()}</p>
               <StatusTag status={o.status} />
               {!!o.extended_at && o.status !== "completed" && o.status !== "rejected" && o.status !== "cancelled" && (
-                <span className="ml-1 mt-1 inline-block rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">Extended</span>
+                <span className="ml-1 mt-1 inline-block rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-medium text-red-600 dark:text-red-400">Extended</span>
               )}
             </div>
             <div className="flex items-center gap-2">
