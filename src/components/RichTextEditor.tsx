@@ -1,10 +1,16 @@
 import { useEffect, useRef } from "react";
-import { Bold, Italic, Underline, List, ListOrdered, Eraser } from "lucide-react";
+import {
+  AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Clipboard, Copy, Eraser,
+  Highlighter, Italic, Link, List, ListOrdered, Redo2, Replace, Scissors,
+  Strikethrough, Subscript, Superscript, Underline, Undo2,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 // Very small allow-list sanitizer. Input text is authored by the customer and
 // rendered back to the customer and to admins, so we strip anything scriptable.
 const ALLOWED_TAGS = new Set([
-  "P", "BR", "DIV", "SPAN", "B", "STRONG", "I", "EM", "U", "UL", "OL", "LI", "A",
+  "P", "BR", "DIV", "SPAN", "B", "STRONG", "I", "EM", "U", "S", "STRIKE", "SUB", "SUP",
+  "UL", "OL", "LI", "A", "H1", "H2", "H3", "BLOCKQUOTE",
 ]);
 
 export function sanitizeRichText(html: string): string {
@@ -23,7 +29,8 @@ export function sanitizeRichText(html: string): string {
       for (const attr of Array.from(child.attributes)) {
         const name = attr.name.toLowerCase();
         const keepHref = child.tagName === "A" && name === "href" && /^(https?:|mailto:)/i.test(attr.value);
-        if (!keepHref) child.removeAttribute(attr.name);
+        const keepStyle = name === "style" && /^(?:\s*(?:color|background-color|text-align)\s*:\s*(?:#[0-9a-f]{3,8}|rgb\([\d\s,.%]+\)|[a-z]+|left|right|center|justify)\s*;?\s*)+$/i.test(attr.value);
+        if (!keepHref && !keepStyle) child.removeAttribute(attr.name);
       }
       if (child.tagName === "A") {
         child.setAttribute("target", "_blank");
@@ -56,68 +63,159 @@ export function RichTextView({ html, className }: { html: string; className?: st
   );
 }
 
-type Cmd = { icon: any; cmd: string; label: string };
+type Cmd = { icon: any; cmd: string; label: string; value?: string };
 const COMMANDS: Cmd[] = [
   { icon: Bold, cmd: "bold", label: "Bold" },
   { icon: Italic, cmd: "italic", label: "Italic" },
   { icon: Underline, cmd: "underline", label: "Underline" },
+  { icon: Strikethrough, cmd: "strikeThrough", label: "Strikethrough" },
+  { icon: Superscript, cmd: "superscript", label: "Superscript" },
+  { icon: Subscript, cmd: "subscript", label: "Subscript" },
   { icon: List, cmd: "insertUnorderedList", label: "Bullet list" },
   { icon: ListOrdered, cmd: "insertOrderedList", label: "Numbered list" },
+  { icon: AlignLeft, cmd: "justifyLeft", label: "Align left" },
+  { icon: AlignCenter, cmd: "justifyCenter", label: "Align center" },
+  { icon: AlignRight, cmd: "justifyRight", label: "Align right" },
+  { icon: AlignJustify, cmd: "justifyFull", label: "Justify" },
+  { icon: Undo2, cmd: "undo", label: "Undo" },
+  { icon: Redo2, cmd: "redo", label: "Redo" },
+  { icon: Copy, cmd: "copy", label: "Copy" },
+  { icon: Scissors, cmd: "cut", label: "Cut" },
+  { icon: Clipboard, cmd: "paste", label: "Paste" },
   { icon: Eraser, cmd: "removeFormat", label: "Clear formatting" },
 ];
 
 export function RichTextEditor({
-  value, onChange, placeholder, minHeight = 180, id,
+  value, onChange, placeholder, minHeight = 180, id, autoSaveKey,
 }: {
   value: string;
   onChange: (html: string) => void;
   placeholder?: string;
   minHeight?: number;
   id?: string;
+  autoSaveKey?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (el.innerHTML !== (value ?? "")) el.innerHTML = value ?? "";
-  }, [value]);
+    let next = value ?? "";
+    if (!next && autoSaveKey) {
+      try { next = localStorage.getItem(`rich-text-draft:${autoSaveKey}`) ?? ""; } catch {}
+      if (next) onChange(next);
+    }
+    if (el.innerHTML !== next) el.innerHTML = next;
+  }, [autoSaveKey, onChange, value]);
 
-  function exec(cmd: string) {
+  function emit() {
+    const clean = sanitizeRichText(ref.current?.innerHTML ?? "");
+    onChange(clean);
+    if (autoSaveKey) {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(() => {
+        try { localStorage.setItem(`rich-text-draft:${autoSaveKey}`, clean); } catch {}
+      }, 300);
+    }
+  }
+
+  function exec(cmd: string, value?: string) {
     ref.current?.focus();
-    document.execCommand(cmd, false);
-    onChange(sanitizeRichText(ref.current?.innerHTML ?? ""));
+    document.execCommand(cmd, false, value);
+    emit();
+  }
+
+  function addLink() {
+    const url = window.prompt("Enter the full link URL");
+    if (!url) return;
+    const safe = /^(https?:|mailto:)/i.test(url) ? url : `https://${url}`;
+    exec("createLink", safe);
+  }
+
+  function findReplace() {
+    const find = window.prompt("Find text");
+    if (!find || !ref.current) return;
+    const replacement = window.prompt("Replace with") ?? "";
+    ref.current.innerHTML = ref.current.innerHTML.split(find).join(replacement);
+    emit();
+  }
+
+  function linkify() {
+    const root = ref.current;
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes: Text[] = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode as Text;
+      if (node.parentElement?.tagName !== "A" && /https?:\/\/\S+/i.test(node.data)) nodes.push(node);
+    }
+    for (const node of nodes) {
+      const frag = document.createDocumentFragment();
+      for (const part of node.data.split(/(https?:\/\/[^\s<]+)/gi)) {
+        if (/^https?:\/\//i.test(part)) {
+          const a = document.createElement("a"); a.href = part; a.textContent = part; a.target = "_blank"; a.rel = "noopener noreferrer"; frag.append(a);
+        } else frag.append(document.createTextNode(part));
+      }
+      node.replaceWith(frag);
+    }
+    emit();
   }
 
   return (
     <div className="rounded-md border border-input bg-background">
       <div className="flex flex-wrap items-center gap-1 border-b border-border p-1">
         {COMMANDS.map(({ icon: Icon, cmd, label }) => (
-          <button
+          <Button
             key={cmd}
             type="button"
+            variant="ghost"
+            size="icon"
             title={label}
             aria-label={label}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => exec(cmd)}
-            className="rounded p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
+            onClick={() => exec(cmd, value)}
+            className="h-8 w-8 text-muted-foreground"
           >
             <Icon className="h-4 w-4" />
-          </button>
+          </Button>
         ))}
+        <Button type="button" variant="ghost" size="icon" title="Hyperlink" aria-label="Hyperlink" onMouseDown={(e) => e.preventDefault()} onClick={addLink} className="h-8 w-8 text-muted-foreground"><Link className="h-4 w-4" /></Button>
+        <Button type="button" variant="ghost" size="icon" title="Find and replace" aria-label="Find and replace" onClick={findReplace} className="h-8 w-8 text-muted-foreground"><Replace className="h-4 w-4" /></Button>
+        <label className="relative flex h-8 w-8 cursor-pointer items-center justify-center text-muted-foreground" title="Text color">
+          <span className="sr-only">Text color</span><Bold className="h-4 w-4" />
+          <input type="color" aria-label="Text color" className="absolute inset-0 cursor-pointer opacity-0" onChange={(e) => exec("foreColor", e.target.value)} />
+        </label>
+        <label className="relative flex h-8 w-8 cursor-pointer items-center justify-center text-muted-foreground" title="Highlight text">
+          <span className="sr-only">Highlight text</span><Highlighter className="h-4 w-4" />
+          <input type="color" aria-label="Highlight text" className="absolute inset-0 cursor-pointer opacity-0" onChange={(e) => exec("hiliteColor", e.target.value)} />
+        </label>
       </div>
       <div
         id={id}
         ref={ref}
         contentEditable
         suppressContentEditableWarning
+        spellCheck
+        autoCorrect="on"
+        autoCapitalize="sentences"
         data-placeholder={placeholder}
-        onInput={() => onChange(sanitizeRichText(ref.current?.innerHTML ?? ""))}
-        onBlur={() => onChange(sanitizeRichText(ref.current?.innerHTML ?? ""))}
+        onInput={emit}
+        onBlur={linkify}
+        onKeyDown={(e) => {
+          if (e.key !== " ") return;
+          const selection = window.getSelection();
+          const text = selection?.anchorNode?.textContent ?? "";
+          if (/^[-*]$/.test(text.trim())) { e.preventDefault(); document.execCommand("insertUnorderedList"); emit(); }
+          else if (/^1\.$/.test(text.trim())) { e.preventDefault(); document.execCommand("insertOrderedList"); emit(); }
+          else if (/^#{1,3}$/.test(text.trim())) { e.preventDefault(); exec("formatBlock", `h${text.trim().length}`); }
+        }}
         onPaste={(e) => {
           e.preventDefault();
+          const html = e.clipboardData.getData("text/html");
           const text = e.clipboardData.getData("text/plain");
-          document.execCommand("insertText", false, text);
+          document.execCommand("insertHTML", false, html ? sanitizeRichText(html) : text.replace(/\n/g, "<br>"));
+          emit();
         }}
         style={{ minHeight }}
         className="rich-text w-full overflow-auto break-words px-3 py-2 text-sm outline-none [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 empty:before:text-muted-foreground empty:before:content-[attr(data-placeholder)]"
