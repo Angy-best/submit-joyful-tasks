@@ -265,7 +265,7 @@ function OrdersList() {
                   {overdue && (
                     <div className="mt-4 rounded-md border border-orange-500/40 bg-orange-500/10 p-3 text-sm">
                       <p className="font-medium text-orange-600 dark:text-orange-400">We apologise for the delayed submission.</p>
-                      <p className="text-muted-foreground mt-1">This task will be ready within 48 hours if you choose to wait and extend. You can also cancel it and receive a full refund to your wallet.</p>
+                      <p className="text-muted-foreground mt-1">This task will be ready in 48 hours if you choose to wait and extend. You can also cancel it and receive a full refund to your wallet.</p>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <Button size="sm" onClick={() => setAction({ id: o.id, kind: "wait" })}>Wait 48 hours</Button>
                         <Button size="sm" variant="destructive" onClick={() => setAction({ id: o.id, kind: "cancel" })}>Cancel & refund</Button>
