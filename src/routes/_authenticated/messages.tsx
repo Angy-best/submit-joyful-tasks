@@ -8,7 +8,8 @@ import { Input } from "@/components/ui/input";
 import { useServerFn } from "@tanstack/react-start";
 import { listInbox, markInboxRead, signInboxAttachment } from "@/lib/messages.functions";
 import { useEffect, useState } from "react";
-import { Download, File as FileIcon, ChevronDown, ChevronRight, Search } from "lucide-react";
+import { Download, File as FileIcon, ChevronDown, ChevronRight, Search, ListFilter } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 import { toast } from "sonner";
 import { generateReceiptPdf } from "@/lib/receipt";
@@ -25,6 +26,7 @@ function MessagesPage() {
   const sign = useServerFn(signInboxAttachment);
   const [openId, setOpenId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<"all" | "submitted" | "revision" | "receipt" | "delayed" | "others">("all");
 
 
   const { data: inbox } = useQuery({
@@ -63,7 +65,7 @@ function MessagesPage() {
 
   const all = inbox ?? [];
   const q = query.trim().toLowerCase();
-  const messages = q
+  const searched = q
     ? all.filter((m: any) => {
         const files = Array.isArray(m.admin_files) ? m.admin_files.map((f: any) => f?.name).join(" ") : "";
         const hay = [m.subject, m.body, m.category, m.cta_label, m.cta_href, files, new Date(m.created_at).toLocaleString()]
@@ -71,27 +73,52 @@ function MessagesPage() {
         return hay.includes(q);
       })
     : all;
+  const knownCategory = (category: unknown) => {
+    const value = String(category ?? "").toLowerCase();
+    if (["task delivered", "task submitted", "submission"].includes(value)) return "submitted";
+    if (value === "revision delivered") return "revision";
+    if (value === "receipt") return "receipt";
+    if (value === "delayed submission") return "delayed";
+    return "others";
+  };
+  const messages = filter === "all" ? searched : searched.filter((m: any) => knownCategory(m.category) === filter);
+  const filterLabels = { all: "All", submitted: "Task submitted", revision: "Revision Delivered", receipt: "Receipt", delayed: "Delayed Submission", others: "Others" } as const;
 
   return (
     <AppShell>
       <h1 className="font-display text-4xl">Messages</h1>
       <p className="mt-2 text-muted-foreground">Inbox notifications from Submit Tasks.</p>
 
-      <div className="relative mt-5">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search messages, order ID, task title, category"
-          className="pl-9"
-          aria-label="Search messages"
-        />
+      <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="relative min-w-0">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search messages, order ID, task title, category"
+            className="pl-9"
+            aria-label="Search messages"
+          />
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" className="min-w-0 justify-start sm:justify-center">
+              <ListFilter className="mr-2 h-4 w-4 shrink-0" />
+              <span className="truncate">{filterLabels[filter]}</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {(Object.entries(filterLabels) as Array<[keyof typeof filterLabels, string]>).map(([key, label]) => (
+              <DropdownMenuItem key={key} onClick={() => setFilter(key)}>{label}</DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       <div className="mt-4 space-y-3">
         {messages.length === 0 && (
           <Card className="p-10 text-center text-sm text-muted-foreground">
-            {q ? "No messages match your search." : "No messages yet."}
+            {q || filter !== "all" ? "No messages match your search or filter." : "No messages yet."}
           </Card>
         )}
 

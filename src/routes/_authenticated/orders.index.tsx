@@ -84,6 +84,10 @@ function OrdersList() {
     setTab((cur) => (cur === "drafts" && drafts.length === 0 ? "all" : cur));
   }, [drafts.length]);
 
+  useEffect(() => {
+    if (window.location.hash.startsWith("#order-")) setTab("all");
+  }, []);
+
 
   const { data: orders } = useQuery({
     queryKey: ["orders-list"],
@@ -109,7 +113,13 @@ function OrdersList() {
     if (!q) return true;
     const hay = `${o.title ?? ""} ${o.brief ?? ""} ${o.service_name ?? ""} ${o.order_code ?? ""}`.toLowerCase();
     return hay.includes(q);
-  });
+  }).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (!hash.startsWith("#order-") || filtered.length === 0) return;
+    window.setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+  }, [filtered.length]);
 
   async function confirmAction() {
     if (!action) return;
@@ -215,7 +225,7 @@ function OrdersList() {
             new Date(o.expected_delivery).getTime() < Date.now();
 
           return (
-            <Card key={o.id} className="p-5 md:p-6">
+            <Card id={`order-${o.id}`} key={o.id} className="scroll-mt-20 p-5 md:p-6">
               <div className="flex items-start gap-4">
                 <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
                   <FileText className="h-6 w-6" />
@@ -255,7 +265,7 @@ function OrdersList() {
                   {overdue && (
                     <div className="mt-4 rounded-md border border-orange-500/40 bg-orange-500/10 p-3 text-sm">
                       <p className="font-medium text-orange-600 dark:text-orange-400">We apologise for the delayed submission.</p>
-                      <p className="text-muted-foreground mt-1">Please choose to wait up to 48 more hours for delivery, or cancel and receive a full refund to your wallet.</p>
+                      <p className="text-muted-foreground mt-1">This task will be ready within 48 hours if you choose to wait and extend. You can also cancel it and receive a full refund to your wallet.</p>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <Button size="sm" onClick={() => setAction({ id: o.id, kind: "wait" })}>Wait 48 hours</Button>
                         <Button size="sm" variant="destructive" onClick={() => setAction({ id: o.id, kind: "cancel" })}>Cancel & refund</Button>

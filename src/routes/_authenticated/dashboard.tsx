@@ -6,7 +6,7 @@ import { AppShell, useProfile } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { formatUsd } from "@/lib/pricing";
-import { ArrowRight, Plus, ShoppingBag, Clock, CheckCircle2, RefreshCcw } from "lucide-react";
+import { ArrowRight, Plus, ShoppingBag, Clock, CheckCircle2, RefreshCcw, Ban, XCircle } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard · Submit Tasks" }] }),
@@ -27,6 +27,8 @@ function Dashboard() {
   const inProgress = orders?.filter(o => o.status === "in_progress" || o.status === "ordered").length ?? 0;
   const completed = orders?.filter(o => o.status === "completed" || o.status === "archived").length ?? 0;
   const revisions = orders?.filter(o => o.status === "revision_requested" || o.status === "revision_in_progress").length ?? 0;
+  const rejected = orders?.filter(o => o.status === "rejected").length ?? 0;
+  const cancelled = orders?.filter(o => o.status === "cancelled").length ?? 0;
 
   return (
     <AppShell>
@@ -62,11 +64,13 @@ function Dashboard() {
         </Card>
       </div>
 
-      <div className="mt-6 grid gap-4 md:grid-cols-4">
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <MetricCard label="Total Orders" value={total} icon={ShoppingBag} />
         <MetricCard label="In Progress" value={inProgress} icon={Clock} />
         <MetricCard label="Completed" value={completed} icon={CheckCircle2} />
         <MetricCard label="Revision Requests" value={revisions} icon={RefreshCcw} />
+        <MetricCard label="Rejected" value={rejected} icon={Ban} />
+        <MetricCard label="Cancelled" value={cancelled} icon={XCircle} />
       </div>
 
       <RecentOrders orders={orders ?? []} />

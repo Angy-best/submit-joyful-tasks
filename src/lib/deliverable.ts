@@ -219,16 +219,16 @@ export function generateDeliverablePdf(order: DeliverableOrder, customerName?: s
 
   const safeTitle = (order.title || order.service_name || "deliverable").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 60).toLowerCase();
   const filename = `${safeTitle || "deliverable"}-${order.order_code}.pdf`;
-  try {
-    doc.save(filename);
-  } catch {
-    const dataUrl = doc.output("datauristring", { filename });
-    const a = document.createElement("a");
-    a.href = dataUrl;
-    a.download = filename;
-    a.style.display = "none";
-    document.body.appendChild(a);
-    a.click();
+  const blob = doc.output("blob");
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  window.setTimeout(() => {
     a.remove();
-  }
+    URL.revokeObjectURL(url);
+  }, 1_000);
 }
