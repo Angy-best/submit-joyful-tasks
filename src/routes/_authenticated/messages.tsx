@@ -83,6 +83,11 @@ function MessagesPage() {
   };
   const messages = filter === "all" ? searched : searched.filter((m: any) => knownCategory(m.category) === filter);
   const filterLabels = { all: "All", submitted: "Task submitted", revision: "Revision Delivered", receipt: "Receipt", delayed: "Delayed Submission", others: "Others" } as const;
+  const messageHref = (message: any) => {
+    if (message.category !== "Delayed Submission") return message.cta_href;
+    const orderId = String(message.cta_href ?? "").match(/^\/orders\/([^/?#]+)/)?.[1];
+    return orderId ? `/orders#order-${orderId}` : message.cta_href;
+  };
 
   return (
     <AppShell>
@@ -185,7 +190,7 @@ function MessagesPage() {
                   {m.cta_label && m.cta_href && m.category !== "Receipt" && (
                     <div className="mt-3 flex justify-end">
                       <Button asChild size="sm">
-                        <Link to={m.cta_href}>{m.cta_label}</Link>
+                        <Link to={messageHref(m)}>{m.category === "Delayed Submission" ? "Take action" : m.cta_label}</Link>
                       </Button>
                     </div>
                   )}
