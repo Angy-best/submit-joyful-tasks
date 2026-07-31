@@ -27,7 +27,7 @@ function Dashboard() {
   const inProgress = orders?.filter(o => o.status === "in_progress" || o.status === "ordered" || o.status === "waiting_for_client").length ?? 0;
   const completed = orders?.filter(o => o.status === "completed" || o.status === "archived").length ?? 0;
   const revisions = orders?.filter(o => o.status === "revision_requested" || o.status === "revision_in_progress").length ?? 0;
-  const rejected = orders?.filter(o => o.status === "rejected").length ?? 0;
+  const rejected = orders?.filter(o => String(o.status) === "rejected").length ?? 0;
   const cancelled = orders?.filter(o => o.status === "cancelled").length ?? 0;
 
   return (
