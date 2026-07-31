@@ -67,7 +67,7 @@ function AdminOrders() {
         if (to && t > new Date(to + "T23:59:59").getTime()) return false;
       }
       return true;
-    });
+    }).sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }, [data, q, filter, from, to]);
 
   const orderColumns: ExportColumn<any>[] = [

@@ -395,8 +395,8 @@ export const notifyOverdueIfNeeded = createServerFn({ method: "POST" })
       body: `We're sorry, your order "${order.service_name}" is running past its expected delivery. Please choose to wait up to 48 more hours for delivery, or cancel and get a full refund to your wallet.`,
       category: "Delayed Submission",
       color: "#f97316",
-      cta_label: "Open order",
-      cta_href: `/orders/${order.id}`,
+      cta_label: "Take action",
+      cta_href: `/orders#order-${order.id}`,
     });
     return { ok: true };
   });
