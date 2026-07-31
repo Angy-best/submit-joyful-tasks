@@ -6,6 +6,7 @@ import { AppShell, useProfile } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { formatUsd } from "@/lib/pricing";
+import { ArrowRight, Plus, ShoppingBag, Clock, CheckCircle2, RefreshCcw, XCircle } from "lucide-react";
 import { ArrowRight, Plus, ShoppingBag, Clock, CheckCircle2, RefreshCcw, Ban, XCircle } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -27,7 +28,7 @@ function Dashboard() {
   const inProgress = orders?.filter(o => o.status === "in_progress" || o.status === "ordered").length ?? 0;
   const completed = orders?.filter(o => o.status === "completed" || o.status === "archived").length ?? 0;
   const revisions = orders?.filter(o => o.status === "revision_requested" || o.status === "revision_in_progress").length ?? 0;
-  const rejected = orders?.filter(o => o.status === "rejected").length ?? 0;
+  const rejected = orders?.filter(o => String(o.status) === "rejected").length ?? 0;
   const cancelled = orders?.filter(o => o.status === "cancelled").length ?? 0;
 
   return (
