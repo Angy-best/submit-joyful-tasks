@@ -34,6 +34,7 @@ function OrderDetail() {
   const [revFiles, setRevFiles] = useState<Attach[]>([]);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [downloadingDelivery, setDownloadingDelivery] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const { data: order } = useQuery({
@@ -283,14 +284,23 @@ function OrderDetail() {
                   </div>
                 </div>
                 <Button
+                  type="button"
                   size="sm"
                   className="justify-self-start bg-red-600 text-white hover:bg-red-700 sm:justify-self-end"
-                  onClick={() => {
-                    try { generateDeliverablePdf(order as any); }
-                    catch (e: any) { toast.error(e?.message ?? "Could not build the file"); }
+                  disabled={downloadingDelivery}
+                  onClick={async () => {
+                    setDownloadingDelivery(true);
+                    try {
+                      await generateDeliverablePdf(order as any);
+                      toast.success("Download started");
+                    } catch (e: any) {
+                      toast.error(e?.message ?? "Could not download the file");
+                    } finally {
+                      setDownloadingDelivery(false);
+                    }
                   }}
                 >
-                  <Download className="mr-1 h-4 w-4" /> Download file
+                  <Download className="mr-1 h-4 w-4" /> {downloadingDelivery ? "Preparing file..." : "Download file"}
                 </Button>
               </div>
             </Card>
