@@ -17,7 +17,7 @@ export type DeliverableOrder = {
 };
 
 const RIGHTS_TEXT =
-  "You may copy, edit, distribute, and use the delivered work for any personal or commercial purpose. Upon completion and delivery, all rights, ownership, and intellectual property belong exclusively to you. Submit Tasks does not retain any ownership or rights to the final deliverable.";
+  "All content, files, and materials uploaded or submitted remain the intellectual property of their respective owners. Submit Tasks does not claim ownership of, reproduce, or distribute user content except as necessary to provide the requested services.";
 
 const RED: [number, number, number] = [229, 57, 53];
 
@@ -83,7 +83,7 @@ export function htmlToBlocks(html: string): Block[] {
   return blocks;
 }
 
-export function generateDeliverablePdf(order: DeliverableOrder, customerName?: string) {
+export function createDeliverablePdf(order: DeliverableOrder, customerName?: string) {
   const doc = new jsPDF({ unit: "pt", format: "letter" });
   const left = 48;
   const right = 564;
@@ -206,29 +206,25 @@ export function generateDeliverablePdf(order: DeliverableOrder, customerName?: s
     }
   }
 
-  // Rights box, same font and size as the body, bold.
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(11);
+  // Ownership notice uses smaller, softer text than the delivered content.
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
   const rightsLines = doc.splitTextToSize(RIGHTS_TEXT, width - bodyPad * 2);
-  const rightsH = rightsLines.length * lineH + bodyPad * 2;
+  const rightsLineH = 13;
+  const rightsH = rightsLines.length * rightsLineH + bodyPad * 2;
   newPageIfNeeded(rightsH);
   doc.setDrawColor(...RED);
+  doc.setLineWidth(1);
   doc.roundedRect(left, y, width, rightsH, 6, 6);
-  doc.setTextColor(20);
-  doc.text(rightsLines, left + bodyPad, y + bodyPad + 11);
+  doc.setTextColor(105);
+  doc.text(rightsLines, left + bodyPad, y + bodyPad + 9, { lineHeightFactor: rightsLineH / 9 });
 
+  return doc;
+}
+
+export function generateDeliverablePdf(order: DeliverableOrder, customerName?: string) {
   const safeTitle = (order.title || order.service_name || "deliverable").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 60).toLowerCase();
   const filename = `${safeTitle || "deliverable"}-${order.order_code}.pdf`;
-  const blob = doc.output("blob");
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.style.display = "none";
-  document.body.appendChild(a);
-  a.click();
-  window.setTimeout(() => {
-    a.remove();
-    URL.revokeObjectURL(url);
-  }, 1_000);
+  const doc = createDeliverablePdf(order, customerName);
+  doc.save(filename, { returnPromise: false });
 }
