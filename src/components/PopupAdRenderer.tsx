@@ -86,9 +86,20 @@ export function PopupAdRenderer() {
   }
 
   const isReview = ad.category === "review";
-  const sc = (ad as any).survey_config as { recommend_question?: string; satisfaction_question?: string } | null | undefined;
+  const sc = (ad as any).survey_config as {
+    recommend_question?: string;
+    satisfaction_question?: string;
+    recommend_options?: string[];
+    satisfaction_options?: string[];
+  } | null | undefined;
   const recommendQ = sc?.recommend_question ?? "How likely are you to recommend Submit Tasks to others?";
   const satisfactionQ = sc?.satisfaction_question ?? "How satisfied are you with your overall experience?";
+  const recommendOptions = (sc?.recommend_options ?? []).filter(Boolean).length
+    ? (sc!.recommend_options as string[]).filter(Boolean)
+    : RECOMMEND_OPTIONS;
+  const satisfactionOptions = (sc?.satisfaction_options ?? []).filter(Boolean).length
+    ? (sc!.satisfaction_options as string[]).filter(Boolean)
+    : SATISFACTION_OPTIONS;
 
   return (
     <div role="dialog" aria-modal="true" className={cn("fixed inset-0 z-[80] flex justify-center bg-black/40 backdrop-blur-sm px-4", wrapperPos)}>
@@ -129,7 +140,7 @@ export function PopupAdRenderer() {
               <div>
                 <p className="text-sm font-medium mb-2">{recommendQ}</p>
                 <div className="flex flex-wrap gap-1">
-                  {[...RECOMMEND_OPTIONS, "Other"].map((r) => (
+                  {[...recommendOptions, "Other"].map((r) => (
                     <button key={r} type="button" onClick={() => setRecommend(r)}
                       className={cn("rounded-full border px-3 py-1 text-xs", recommend === r ? "border-primary bg-primary text-primary-foreground" : "border-border")}>
                       {r}
@@ -155,7 +166,7 @@ export function PopupAdRenderer() {
               <div>
                 <p className="text-sm font-medium mb-2">{satisfactionQ}</p>
                 <div className="flex flex-wrap gap-1">
-                  {SATISFACTION_OPTIONS.map((r) => (
+                  {satisfactionOptions.map((r) => (
                     <button key={r} type="button" onClick={() => setSatisfaction(r)}
                       className={cn("rounded-full border px-3 py-1 text-xs", satisfaction === r ? "border-primary bg-primary text-primary-foreground" : "border-border")}>
                       {r}

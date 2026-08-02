@@ -20,6 +20,8 @@ const AdInput = z.object({
     .object({
       recommend_question: z.string().max(300).optional(),
       satisfaction_question: z.string().max(300).optional(),
+      recommend_options: z.array(z.string().min(1).max(80)).max(12).optional(),
+      satisfaction_options: z.array(z.string().min(1).max(80)).max(12).optional(),
     })
     .nullable()
     .optional(),

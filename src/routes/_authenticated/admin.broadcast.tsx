@@ -14,7 +14,7 @@ import { broadcastMessage, listUsersForBroadcast } from "@/lib/messages.function
 import { adminListAds, adminCreateAd, adminToggleAd, adminDeleteAd } from "@/lib/popup-ads.functions";
 import { listServicesForAd } from "@/lib/security.functions";
 import { supabase } from "@/integrations/supabase/client";
-import { Trash2, Power, Upload } from "lucide-react";
+import { Trash2, Power, Upload, X } from "lucide-react";
 import { AttachmentPicker, type Attachment } from "@/components/AttachmentPicker";
 
 export const Route = createFileRoute("/_authenticated/admin/broadcast")({
@@ -127,7 +127,7 @@ function MessageBroadcastCard() {
         </div>
         <div><Label>Title</Label><Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Announcement" /></div>
         <div><Label>Message body</Label><Textarea rows={5} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write your message here" /></div>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid min-w-0 gap-4 md:grid-cols-2 [&>*]:min-w-0">
           <div><Label>Button label (optional)</Label><Input value={ctaLabel} onChange={(e) => setCtaLabel(e.target.value)} placeholder="e.g. Make your first order" /></div>
           <div><Label>Button link (optional)</Label>
             <SearchableSelect
@@ -181,6 +181,8 @@ function PopupAdsCard() {
   const [customUrl, setCustomUrl] = useState("");
   const [recommendQ, setRecommendQ] = useState("How likely are you to recommend Submit Tasks to others?");
   const [satisfactionQ, setSatisfactionQ] = useState("How satisfied are you with your overall experience?");
+  const [recommendOpts, setRecommendOpts] = useState<string[]>(["Very Unlikely", "Unlikely", "Neutral", "Likely", "Very Likely"]);
+  const [satisfactionOpts, setSatisfactionOpts] = useState<string[]>(["Very Dissatisfied", "Dissatisfied", "Neutral", "Satisfied", "Very Satisfied"]);
   const [mediaPath, setMediaPath] = useState<string>("");
   const [mediaType, setMediaType] = useState<"image" | "video" | "">("");
   const [uploading, setUploading] = useState(false);
@@ -231,7 +233,14 @@ function PopupAdsCard() {
         link_service_id: svc,
         media_path: mediaPath || null,
         media_type: (mediaType || null) as any,
-        survey_config: category === "review" ? { recommend_question: recommendQ, satisfaction_question: satisfactionQ } : null,
+        survey_config: category === "review"
+          ? {
+              recommend_question: recommendQ,
+              satisfaction_question: satisfactionQ,
+              recommend_options: recommendOpts.map((o) => o.trim()).filter(Boolean),
+              satisfaction_options: satisfactionOpts.map((o) => o.trim()).filter(Boolean),
+            }
+          : null,
       } });
       toast.success("Pop-up advert created");
       setTitle(""); setBody(""); setCtaLabel(""); setCtaHref(""); setCustomUrl(""); setLinkServiceId("");
@@ -246,7 +255,7 @@ function PopupAdsCard() {
     <Card className="p-6">
       <h2 className="font-display text-2xl">Pop-up advert</h2>
       <p className="mt-1 text-sm text-muted-foreground">Show a modal to users. Each user can dismiss with X and won't see it again.</p>
-      <form className="mt-6 grid gap-4" onSubmit={submit}>
+      <form className="mt-6 grid min-w-0 gap-4" onSubmit={submit}>
         <div>
           <Label>{category === "review" ? "Prompt for star rating" : "Message body *"}</Label>
           <Textarea rows={category === "review" ? 2 : 4} value={body} onChange={(e) => setBody(e.target.value)}
@@ -254,10 +263,10 @@ function PopupAdsCard() {
         </div>
         <div><Label>Title (optional)</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Optional title" /></div>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid min-w-0 gap-4 md:grid-cols-2 [&>*]:min-w-0">
           <div>
             <Label>Category</Label>
-            <select className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={category} onChange={(e) => setCategory(e.target.value as any)}>
+            <select className="w-full min-w-0 max-w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={category} onChange={(e) => setCategory(e.target.value as any)}>
               <option value="promo">Promote a task</option>
               <option value="external">Buy / purchase (external)</option>
               <option value="review">Review / feedback</option>
@@ -265,7 +274,7 @@ function PopupAdsCard() {
           </div>
           <div>
             <Label>Audience</Label>
-            <select className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={audience} onChange={(e) => setAudience(e.target.value as any)}>
+            <select className="w-full min-w-0 max-w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={audience} onChange={(e) => setAudience(e.target.value as any)}>
               <option value="all">All users</option>
               <option value="ordered">Users who have ordered</option>
               <option value="non_ordered">Users who haven't ordered</option>
@@ -273,16 +282,16 @@ function PopupAdsCard() {
           </div>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid min-w-0 gap-4 md:grid-cols-2 [&>*]:min-w-0">
           <div>
             <Label>Position</Label>
-            <select className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={position} onChange={(e) => setPosition(e.target.value as any)}>
+            <select className="w-full min-w-0 max-w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={position} onChange={(e) => setPosition(e.target.value as any)}>
               <option value="center">Center</option><option value="top">Top</option><option value="bottom">Bottom</option>
             </select>
           </div>
           <div>
             <Label>When to show</Label>
-            <select className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={trigger_when} onChange={(e) => setTrigger(e.target.value as any)}>
+            <select className="w-full min-w-0 max-w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={trigger_when} onChange={(e) => setTrigger(e.target.value as any)}>
               <option value="immediate">Immediately</option>
               <option value="after_10s">10 seconds after entering Submit Tasks</option>
               <option value="after_5min">5 minutes after entering Submit Tasks</option>
@@ -314,7 +323,7 @@ function PopupAdsCard() {
         )}
 
         {category === "external" && (
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid min-w-0 gap-4 md:grid-cols-2 [&>*]:min-w-0">
             <div><Label>CTA label</Label><Input value={cta_label} onChange={(e) => setCtaLabel(e.target.value)} placeholder="Buy now" /></div>
             <div><Label>CTA link (external URL)</Label><Input value={cta_href} onChange={(e) => setCtaHref(e.target.value)} placeholder="https://…" /></div>
           </div>
@@ -323,15 +332,15 @@ function PopupAdsCard() {
         {category === "review" && (
           <div className="grid gap-3 rounded-lg border border-border p-3">
             <p className="text-sm font-medium">Survey questions</p>
-            <div>
+            <div className="min-w-0">
               <Label>Recommend question</Label>
               <Input value={recommendQ} onChange={(e) => setRecommendQ(e.target.value)} />
-              <p className="text-xs text-muted-foreground mt-1">Users pick from: Very Unlikely, Unlikely, Neutral, Likely, Very Likely.</p>
+              <OptionsEditor label="Answer options" options={recommendOpts} onChange={setRecommendOpts} />
             </div>
-            <div>
+            <div className="min-w-0">
               <Label>Satisfaction question</Label>
               <Input value={satisfactionQ} onChange={(e) => setSatisfactionQ(e.target.value)} />
-              <p className="text-xs text-muted-foreground mt-1">Users pick from: Very Dissatisfied, Dissatisfied, Neutral, Satisfied, Very Satisfied.</p>
+              <OptionsEditor label="Answer options" options={satisfactionOpts} onChange={setSatisfactionOpts} />
             </div>
             <p className="text-xs text-muted-foreground">Feedback is delivered as a support ticket in the Support tab.</p>
           </div>
@@ -397,3 +406,41 @@ function PopupAdsCard() {
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _keepLinkImportForTypecheck = Link;
+
+function OptionsEditor({
+  label,
+  options,
+  onChange,
+}: {
+  label: string;
+  options: string[];
+  onChange: (next: string[]) => void;
+}) {
+  return (
+    <div className="mt-2 min-w-0 space-y-2">
+      <Label className="text-xs text-muted-foreground">{label}</Label>
+      {options.map((opt, i) => (
+        <div key={i} className="flex min-w-0 items-center gap-2">
+          <Input
+            className="min-w-0 flex-1"
+            value={opt}
+            onChange={(e) => onChange(options.map((o, j) => (j === i ? e.target.value : o)))}
+            placeholder={`Option ${i + 1}`}
+          />
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label="Remove option"
+            onClick={() => onChange(options.filter((_, j) => j !== i))}
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      ))}
+      <Button type="button" size="sm" variant="outline" onClick={() => onChange([...options, ""])}>
+        Add option
+      </Button>
+    </div>
+  );
+}
