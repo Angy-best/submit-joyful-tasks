@@ -127,7 +127,7 @@ function MessageBroadcastCard() {
         </div>
         <div><Label>Title</Label><Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Announcement" /></div>
         <div><Label>Message body</Label><Textarea rows={5} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write your message here" /></div>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid min-w-0 gap-4 md:grid-cols-2 [&>*]:min-w-0">
           <div><Label>Button label (optional)</Label><Input value={ctaLabel} onChange={(e) => setCtaLabel(e.target.value)} placeholder="e.g. Make your first order" /></div>
           <div><Label>Button link (optional)</Label>
             <SearchableSelect
@@ -255,7 +255,7 @@ function PopupAdsCard() {
     <Card className="p-6">
       <h2 className="font-display text-2xl">Pop-up advert</h2>
       <p className="mt-1 text-sm text-muted-foreground">Show a modal to users. Each user can dismiss with X and won't see it again.</p>
-      <form className="mt-6 grid gap-4" onSubmit={submit}>
+      <form className="mt-6 grid min-w-0 gap-4" onSubmit={submit}>
         <div>
           <Label>{category === "review" ? "Prompt for star rating" : "Message body *"}</Label>
           <Textarea rows={category === "review" ? 2 : 4} value={body} onChange={(e) => setBody(e.target.value)}
@@ -263,10 +263,10 @@ function PopupAdsCard() {
         </div>
         <div><Label>Title (optional)</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Optional title" /></div>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid min-w-0 gap-4 md:grid-cols-2 [&>*]:min-w-0">
           <div>
             <Label>Category</Label>
-            <select className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={category} onChange={(e) => setCategory(e.target.value as any)}>
+            <select className="w-full min-w-0 max-w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={category} onChange={(e) => setCategory(e.target.value as any)}>
               <option value="promo">Promote a task</option>
               <option value="external">Buy / purchase (external)</option>
               <option value="review">Review / feedback</option>
@@ -274,7 +274,7 @@ function PopupAdsCard() {
           </div>
           <div>
             <Label>Audience</Label>
-            <select className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={audience} onChange={(e) => setAudience(e.target.value as any)}>
+            <select className="w-full min-w-0 max-w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={audience} onChange={(e) => setAudience(e.target.value as any)}>
               <option value="all">All users</option>
               <option value="ordered">Users who have ordered</option>
               <option value="non_ordered">Users who haven't ordered</option>
@@ -282,16 +282,16 @@ function PopupAdsCard() {
           </div>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid min-w-0 gap-4 md:grid-cols-2 [&>*]:min-w-0">
           <div>
             <Label>Position</Label>
-            <select className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={position} onChange={(e) => setPosition(e.target.value as any)}>
+            <select className="w-full min-w-0 max-w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={position} onChange={(e) => setPosition(e.target.value as any)}>
               <option value="center">Center</option><option value="top">Top</option><option value="bottom">Bottom</option>
             </select>
           </div>
           <div>
             <Label>When to show</Label>
-            <select className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={trigger_when} onChange={(e) => setTrigger(e.target.value as any)}>
+            <select className="w-full min-w-0 max-w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={trigger_when} onChange={(e) => setTrigger(e.target.value as any)}>
               <option value="immediate">Immediately</option>
               <option value="after_10s">10 seconds after entering Submit Tasks</option>
               <option value="after_5min">5 minutes after entering Submit Tasks</option>
@@ -323,7 +323,7 @@ function PopupAdsCard() {
         )}
 
         {category === "external" && (
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid min-w-0 gap-4 md:grid-cols-2 [&>*]:min-w-0">
             <div><Label>CTA label</Label><Input value={cta_label} onChange={(e) => setCtaLabel(e.target.value)} placeholder="Buy now" /></div>
             <div><Label>CTA link (external URL)</Label><Input value={cta_href} onChange={(e) => setCtaHref(e.target.value)} placeholder="https://…" /></div>
           </div>

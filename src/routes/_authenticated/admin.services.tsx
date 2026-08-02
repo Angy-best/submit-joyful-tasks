@@ -254,19 +254,19 @@ function AdminServices() {
 
 function EditForm({ form, setForm, categories, onSave, onCancel, onDelete }: any) {
   return (
-    <div className="grid gap-2 md:grid-cols-6">
-      <div className="md:col-span-2"><Label>Name</Label><Input value={form.name ?? ""} onChange={(e) => setForm({...form, name: e.target.value})} /></div>
-      <div className="md:col-span-2">
+    <div className="grid min-w-0 gap-2 md:grid-cols-6">
+      <div className="min-w-0 md:col-span-2"><Label>Name</Label><Input value={form.name ?? ""} onChange={(e) => setForm({...form, name: e.target.value})} /></div>
+      <div className="min-w-0 md:col-span-2">
         <Label>Category</Label>
         <select value={form.category ?? ""} onChange={(e) => setForm({...form, category: e.target.value})}
-          className="w-full rounded-md border border-border bg-background px-2 py-2 text-sm h-9">
+          className="w-full min-w-0 max-w-full rounded-md border border-border bg-background px-2 py-2 text-sm h-9">
           <option value="" disabled>Select category…</option>
           {categories.map((c: string) => <option key={c} value={c}>{c}</option>)}
         </select>
       </div>
       <div><Label>Model</Label>
         <select value={form.pricing_model ?? "per_project"} onChange={(e) => setForm({...form, pricing_model: e.target.value})}
-          className="w-full rounded-md border border-border bg-background px-2 py-2 text-sm h-9">
+          className="w-full min-w-0 max-w-full rounded-md border border-border bg-background px-2 py-2 text-sm h-9">
           {MODELS.map(m => <option key={m} value={m}>{m}</option>)}
         </select>
       </div>
@@ -340,9 +340,9 @@ function FieldsManager({ form, setForm }: any) {
     <div className="rounded-md border border-border p-3 space-y-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <Label className="text-sm">Order form fields</Label>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <select
-            className="rounded-md border border-border bg-background px-2 py-1 text-sm h-8"
+            className="min-w-0 max-w-full rounded-md border border-border bg-background px-2 py-1 text-sm h-8"
             defaultValue=""
             onChange={(e) => { addField(e.target.value, "required"); e.target.value = ""; }}
           >
@@ -350,7 +350,7 @@ function FieldsManager({ form, setForm }: any) {
             {available.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
           </select>
           <select
-            className="rounded-md border border-border bg-background px-2 py-1 text-sm h-8"
+            className="min-w-0 max-w-full rounded-md border border-border bg-background px-2 py-1 text-sm h-8"
             defaultValue=""
             onChange={(e) => { addField(e.target.value, "optional"); e.target.value = ""; }}
           >
@@ -362,7 +362,7 @@ function FieldsManager({ form, setForm }: any) {
       {used.size === 0 && <p className="text-xs text-muted-foreground">No fields yet. Add fields to appear on the order page.</p>}
       <div className="flex flex-wrap gap-2">
         {[...required.map(k => ({ k, kind: "required" as const })), ...optional.map(k => ({ k, kind: "optional" as const }))].map(({ k, kind }) => (
-          <div key={k} className={`flex items-center gap-1 rounded-full border px-2 py-1 text-xs ${kind === "required" ? "border-primary/40 bg-primary/5" : "border-border bg-secondary/40"}`}>
+          <div key={k} className={`flex items-center gap-1 max-w-full flex-wrap break-words rounded-full border px-2 py-1 text-xs ${kind === "required" ? "border-primary/40 bg-primary/5" : "border-border bg-secondary/40"}`}>
             <span className="font-medium">{labelFor(k)}</span>
             <button type="button" onClick={() => toggleKind(k)} className="ml-1 rounded px-1 hover:bg-background" title="Toggle required/optional">
               {kind === "required" ? "Required" : "Optional"}
