@@ -140,7 +140,7 @@ export function PopupAdRenderer() {
               <div>
                 <p className="text-sm font-medium mb-2">{recommendQ}</p>
                 <div className="flex flex-wrap gap-1">
-                  {[...RECOMMEND_OPTIONS, "Other"].map((r) => (
+                  {[...recommendOptions, "Other"].map((r) => (
                     <button key={r} type="button" onClick={() => setRecommend(r)}
                       className={cn("rounded-full border px-3 py-1 text-xs", recommend === r ? "border-primary bg-primary text-primary-foreground" : "border-border")}>
                       {r}
@@ -166,7 +166,7 @@ export function PopupAdRenderer() {
               <div>
                 <p className="text-sm font-medium mb-2">{satisfactionQ}</p>
                 <div className="flex flex-wrap gap-1">
-                  {SATISFACTION_OPTIONS.map((r) => (
+                  {satisfactionOptions.map((r) => (
                     <button key={r} type="button" onClick={() => setSatisfaction(r)}
                       className={cn("rounded-full border px-3 py-1 text-xs", satisfaction === r ? "border-primary bg-primary text-primary-foreground" : "border-border")}>
                       {r}
