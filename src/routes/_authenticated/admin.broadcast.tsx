@@ -406,3 +406,41 @@ function PopupAdsCard() {
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _keepLinkImportForTypecheck = Link;
+
+function OptionsEditor({
+  label,
+  options,
+  onChange,
+}: {
+  label: string;
+  options: string[];
+  onChange: (next: string[]) => void;
+}) {
+  return (
+    <div className="mt-2 min-w-0 space-y-2">
+      <Label className="text-xs text-muted-foreground">{label}</Label>
+      {options.map((opt, i) => (
+        <div key={i} className="flex min-w-0 items-center gap-2">
+          <Input
+            className="min-w-0 flex-1"
+            value={opt}
+            onChange={(e) => onChange(options.map((o, j) => (j === i ? e.target.value : o)))}
+            placeholder={`Option ${i + 1}`}
+          />
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label="Remove option"
+            onClick={() => onChange(options.filter((_, j) => j !== i))}
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      ))}
+      <Button type="button" size="sm" variant="outline" onClick={() => onChange([...options, ""])}>
+        Add option
+      </Button>
+    </div>
+  );
+}
