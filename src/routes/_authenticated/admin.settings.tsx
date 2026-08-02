@@ -534,7 +534,7 @@ function WalletCreditCodesCard() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="font-display text-xl">Wallet credit codes</h2>
-          <p className="text-sm text-muted-foreground">Issue one-time wallet credits with an expiry. Only one user can redeem a code. When a code expires or is deactivated, active orders are cancelled and the credited amount is deducted from the redeemer's wallet.</p>
+          <p className="text-sm text-muted-foreground">Issue one-time wallet credits with an expiry. Only one user can redeem a code. A code can be deactivated any time before it expires. On deactivation the credit is taken back, and an order is only cancelled if that credit was needed to pay for it.</p>
         </div>
         {!open && <Button size="sm" onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-1" />New code</Button>}
       </div>
@@ -615,7 +615,7 @@ function WalletCreditCodesCard() {
             <AlertDialogTitle>{confirm?.kind === "revoke" ? "Deactivate this code?" : "Delete this code?"}</AlertDialogTitle>
             <AlertDialogDescription>
               {confirm?.kind === "revoke"
-                ? `Code ${confirm?.codeText} will be deactivated immediately. If it has been redeemed, any active orders from that user will be cancelled and the credited amount will be deducted from their wallet. This can't be undone.`
+                ? `Code ${confirm?.codeText} will be deactivated immediately. If it has been redeemed, the credited amount is taken back from that user's wallet, and orders are cancelled only if the credit was needed to fund them. This can't be undone.`
                 : `Code ${confirm?.codeText} will be permanently removed from history.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
