@@ -325,15 +325,15 @@ function PopupAdsCard() {
         {category === "review" && (
           <div className="grid gap-3 rounded-lg border border-border p-3">
             <p className="text-sm font-medium">Survey questions</p>
-            <div>
+            <div className="min-w-0">
               <Label>Recommend question</Label>
               <Input value={recommendQ} onChange={(e) => setRecommendQ(e.target.value)} />
-              <p className="text-xs text-muted-foreground mt-1">Users pick from: Very Unlikely, Unlikely, Neutral, Likely, Very Likely.</p>
+              <OptionsEditor label="Answer options" options={recommendOpts} onChange={setRecommendOpts} />
             </div>
-            <div>
+            <div className="min-w-0">
               <Label>Satisfaction question</Label>
               <Input value={satisfactionQ} onChange={(e) => setSatisfactionQ(e.target.value)} />
-              <p className="text-xs text-muted-foreground mt-1">Users pick from: Very Dissatisfied, Dissatisfied, Neutral, Satisfied, Very Satisfied.</p>
+              <OptionsEditor label="Answer options" options={satisfactionOpts} onChange={setSatisfactionOpts} />
             </div>
             <p className="text-xs text-muted-foreground">Feedback is delivered as a support ticket in the Support tab.</p>
           </div>
