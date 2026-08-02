@@ -181,6 +181,8 @@ function PopupAdsCard() {
   const [customUrl, setCustomUrl] = useState("");
   const [recommendQ, setRecommendQ] = useState("How likely are you to recommend Submit Tasks to others?");
   const [satisfactionQ, setSatisfactionQ] = useState("How satisfied are you with your overall experience?");
+  const [recommendOpts, setRecommendOpts] = useState<string[]>(["Very Unlikely", "Unlikely", "Neutral", "Likely", "Very Likely"]);
+  const [satisfactionOpts, setSatisfactionOpts] = useState<string[]>(["Very Dissatisfied", "Dissatisfied", "Neutral", "Satisfied", "Very Satisfied"]);
   const [mediaPath, setMediaPath] = useState<string>("");
   const [mediaType, setMediaType] = useState<"image" | "video" | "">("");
   const [uploading, setUploading] = useState(false);
