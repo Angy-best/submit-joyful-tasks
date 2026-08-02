@@ -14,7 +14,7 @@ import { broadcastMessage, listUsersForBroadcast } from "@/lib/messages.function
 import { adminListAds, adminCreateAd, adminToggleAd, adminDeleteAd } from "@/lib/popup-ads.functions";
 import { listServicesForAd } from "@/lib/security.functions";
 import { supabase } from "@/integrations/supabase/client";
-import { Trash2, Power, Upload } from "lucide-react";
+import { Trash2, Power, Upload, X } from "lucide-react";
 import { AttachmentPicker, type Attachment } from "@/components/AttachmentPicker";
 
 export const Route = createFileRoute("/_authenticated/admin/broadcast")({
