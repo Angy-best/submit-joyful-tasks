@@ -74,11 +74,11 @@ function MessagesPage() {
       })
     : all;
   const knownCategory = (category: unknown) => {
-    const value = String(category ?? "").toLowerCase();
-    if (["task delivered", "task submitted", "submission"].includes(value)) return "submitted";
-    if (value === "revision delivered") return "revision";
-    if (value === "receipt") return "receipt";
-    if (value === "delayed submission") return "delayed";
+    const value = String(category ?? "").trim().toLowerCase();
+    if (value.includes("revision")) return "revision";
+    if (value.includes("receipt")) return "receipt";
+    if (value.includes("delayed")) return "delayed";
+    if (["task delivered", "task submitted", "submission", "delivered"].includes(value) || value.includes("submit")) return "submitted";
     return "others";
   };
   const messages = filter === "all" ? searched : searched.filter((m: any) => knownCategory(m.category) === filter);
