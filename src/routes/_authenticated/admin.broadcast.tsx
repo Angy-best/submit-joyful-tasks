@@ -233,7 +233,14 @@ function PopupAdsCard() {
         link_service_id: svc,
         media_path: mediaPath || null,
         media_type: (mediaType || null) as any,
-        survey_config: category === "review" ? { recommend_question: recommendQ, satisfaction_question: satisfactionQ } : null,
+        survey_config: category === "review"
+          ? {
+              recommend_question: recommendQ,
+              satisfaction_question: satisfactionQ,
+              recommend_options: recommendOpts.map((o) => o.trim()).filter(Boolean),
+              satisfaction_options: satisfactionOpts.map((o) => o.trim()).filter(Boolean),
+            }
+          : null,
       } });
       toast.success("Pop-up advert created");
       setTitle(""); setBody(""); setCtaLabel(""); setCtaHref(""); setCustomUrl(""); setLinkServiceId("");
