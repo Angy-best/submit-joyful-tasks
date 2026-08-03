@@ -13,7 +13,7 @@ import { requestRevision } from "@/lib/orders.functions";
 import { signOrderDeliverable, listOrderRevisions } from "@/lib/admin.functions";
 import { RichTextView } from "@/components/RichTextEditor";
 import { generateDeliverablePdf } from "@/lib/deliverable";
-import { ArrowLeft, RefreshCcw, Download, File as FileIcon, Paperclip, Trash2 } from "lucide-react";
+import { ArrowLeft, RefreshCcw, Download, File as FileIcon, Paperclip, Trash2, AlertTriangle } from "lucide-react";
 
 
 export const Route = createFileRoute("/_authenticated/orders/$id")({
