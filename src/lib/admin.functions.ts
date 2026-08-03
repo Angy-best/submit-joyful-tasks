@@ -363,15 +363,17 @@ export const adminRejectOrder = createServerFn({ method: "POST" })
       .limit(1)
       .maybeSingle();
     if (!existingMessage) {
+      const fullReason = data.reason.trim();
+      const shortReason = fullReason.length > 90 ? `${fullReason.slice(0, 90).trimEnd()}......` : fullReason;
       await supabaseAdmin.from("user_messages").insert({
         user_id: order.user_id,
         sender_id: context.userId,
         subject: `Rejected Order: ${order.order_code}`,
-        body: `Your order "${order.service_name}" was rejected.\n\nReason: ${data.reason.trim()}\n\nYou have been refunded $${price.toFixed(2)} to your wallet.`,
+        body: `Your order "${order.service_name}" was rejected.\n\nReason: ${shortReason}\n\nOpen the order to read the full reason. You have been refunded $${price.toFixed(2)} to your wallet.`,
         category: "Rejected Order",
         color: "#ef4444",
-        cta_label: "Reorder this task",
-        cta_href: reorderHref,
+        cta_label: "Open order",
+        cta_href: `/orders/${order.id}`,
       });
     }
 
