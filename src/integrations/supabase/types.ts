@@ -1026,6 +1026,7 @@ export type Database = {
         | "revision_in_progress"
         | "cancelled"
         | "archived"
+        | "rejected"
       pricing_model:
         | "per_word"
         | "per_minute"
@@ -1179,6 +1180,7 @@ export const Constants = {
         "revision_in_progress",
         "cancelled",
         "archived",
+        "rejected",
       ],
       pricing_model: [
         "per_word",
