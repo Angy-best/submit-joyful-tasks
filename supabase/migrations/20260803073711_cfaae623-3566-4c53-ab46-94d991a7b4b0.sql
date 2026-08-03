@@ -1,0 +1,1 @@
+REVOKE EXECUTE ON FUNCTION public.send_welcome_message() FROM PUBLIC, anon, authenticated;

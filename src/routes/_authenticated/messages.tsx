@@ -12,7 +12,7 @@ import { Download, File as FileIcon, ChevronDown, ChevronRight, Search, ListFilt
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 import { toast } from "sonner";
-import { generateReceiptPdf } from "@/lib/receipt";
+import { generateReceiptPdf, generateWalletReceiptPdf } from "@/lib/receipt";
 
 export const Route = createFileRoute("/_authenticated/messages")({
   head: () => ({ meta: [{ title: "Messages · Submit Tasks" }] }),
@@ -53,7 +53,25 @@ function MessagesPage() {
     } catch (e: any) { toast.error(e?.message ?? "Failed"); }
   }
 
+  function downloadWalletReceipt(m: any) {
+    try {
+      const body = String(m.body ?? "");
+      const pick = (key: string) => body.match(new RegExp(`^${key}:\\s*(.+)$`, "m"))?.[1]?.trim() ?? "N/A";
+      generateWalletReceiptPdf({
+        fundingId: pick("Funding ID"),
+        amount: pick("Amount funded"),
+        method: pick("Payment method"),
+        walletId: pick("Wallet ID"),
+        accountName: pick("Account name"),
+        email: pick("Email"),
+        newBalance: pick("New wallet balance"),
+        dateIso: m.created_at,
+      });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+
   async function downloadReceipt(orderId: string) {
+
     try {
       const { data: order, error } = await supabase.from("orders").select("*").eq("id", orderId).maybeSingle();
       if (error || !order) throw new Error("Order not found");
@@ -180,6 +198,13 @@ function MessagesPage() {
                       ))}
                     </ul>
                   )}
+                  {m.category === "Wallet Receipt" && (
+                    <div className="mt-3 flex justify-end">
+                      <Button size="sm" onClick={() => downloadWalletReceipt(m)}>
+                        <Download className="h-4 w-4 mr-1" /> Download receipt (PDF)
+                      </Button>
+                    </div>
+                  )}
                   {m.category === "Receipt" && m.cta_href && (
                     <div className="mt-3 flex justify-end">
                       <Button size="sm" onClick={() => downloadReceipt(String(m.cta_href).replace(/^\/orders\//, ""))}>
@@ -187,6 +212,7 @@ function MessagesPage() {
                       </Button>
                     </div>
                   )}
+
                   {m.cta_label && m.cta_href && m.category !== "Receipt" && (
                     <div className="mt-3 flex justify-end">
                       <Button asChild size="sm">

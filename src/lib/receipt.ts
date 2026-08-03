@@ -99,3 +99,83 @@ export function generateReceiptPdf(order: ReceiptOrder, customerName?: string) {
 
   doc.save(`receipt-${order.order_code}.pdf`);
 }
+
+export type WalletReceipt = {
+  fundingId: string;
+  amount: string;
+  method: string;
+  walletId: string;
+  accountName: string;
+  email: string;
+  newBalance: string;
+  dateIso: string;
+};
+
+export function generateWalletReceiptPdf(r: WalletReceipt) {
+  const doc = new jsPDF({ unit: "pt", format: "letter" });
+  const left = 56;
+  const right = 556;
+  let y = 64;
+
+  drawLogo(doc, right - 36, y - 6, 36);
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(22);
+  doc.setTextColor(20);
+  doc.text("Submit Tasks", left, y);
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "normal");
+  y += 22;
+  doc.text("Wallet Funding Receipt", left, y);
+  y += 28;
+
+  doc.setDrawColor(200);
+  doc.line(left, y, right, y);
+  y += 24;
+
+  const rows: [string, string][] = [
+    ["Funding ID", r.fundingId],
+    ["Date", new Date(r.dateIso).toLocaleString()],
+    ["Wallet ID", r.walletId],
+    ["Account name", r.accountName],
+    ["Email", r.email],
+    ["Payment method", r.method],
+    ["Transaction type", "Wallet funding"],
+    ["Status", "Successful"],
+    ["New wallet balance", r.newBalance],
+  ];
+
+  doc.setFontSize(11);
+  for (const [k, v] of rows) {
+    doc.setFont("helvetica", "bold");
+    doc.text(k, left, y);
+    doc.setFont("helvetica", "normal");
+    const lines = doc.splitTextToSize(v, 340);
+    doc.text(lines, left + 160, y);
+    y += 18 * Math.max(1, lines.length);
+  }
+
+  y += 12;
+  doc.line(left, y, right, y);
+  y += 24;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(14);
+  doc.text("Amount funded", left, y);
+  doc.text(r.amount, right, y, { align: "right" });
+
+  y += 40;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  doc.setTextColor(120);
+  doc.text("This receipt confirms that your Submit Tasks wallet was funded with the amount above.", left, y);
+
+  const blob = doc.output("blob");
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `wallet-receipt-${r.fundingId}.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
