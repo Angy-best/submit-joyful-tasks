@@ -53,7 +53,25 @@ function MessagesPage() {
     } catch (e: any) { toast.error(e?.message ?? "Failed"); }
   }
 
+  function downloadWalletReceipt(m: any) {
+    try {
+      const body = String(m.body ?? "");
+      const pick = (key: string) => body.match(new RegExp(`^${key}:\\s*(.+)$`, "m"))?.[1]?.trim() ?? "N/A";
+      generateWalletReceiptPdf({
+        fundingId: pick("Funding ID"),
+        amount: pick("Amount funded"),
+        method: pick("Payment method"),
+        walletId: pick("Wallet ID"),
+        accountName: pick("Account name"),
+        email: pick("Email"),
+        newBalance: pick("New wallet balance"),
+        dateIso: m.created_at,
+      });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+
   async function downloadReceipt(orderId: string) {
+
     try {
       const { data: order, error } = await supabase.from("orders").select("*").eq("id", orderId).maybeSingle();
       if (error || !order) throw new Error("Order not found");
