@@ -12,7 +12,7 @@ import { Download, File as FileIcon, ChevronDown, ChevronRight, Search, ListFilt
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 import { toast } from "sonner";
-import { generateReceiptPdf } from "@/lib/receipt";
+import { generateReceiptPdf, generateWalletReceiptPdf } from "@/lib/receipt";
 
 export const Route = createFileRoute("/_authenticated/messages")({
   head: () => ({ meta: [{ title: "Messages · Submit Tasks" }] }),
