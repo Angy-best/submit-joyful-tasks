@@ -180,6 +180,13 @@ function MessagesPage() {
                       ))}
                     </ul>
                   )}
+                  {m.category === "Wallet Receipt" && (
+                    <div className="mt-3 flex justify-end">
+                      <Button size="sm" onClick={() => downloadWalletReceipt(m)}>
+                        <Download className="h-4 w-4 mr-1" /> Download receipt (PDF)
+                      </Button>
+                    </div>
+                  )}
                   {m.category === "Receipt" && m.cta_href && (
                     <div className="mt-3 flex justify-end">
                       <Button size="sm" onClick={() => downloadReceipt(String(m.cta_href).replace(/^\/orders\//, ""))}>
@@ -187,6 +194,7 @@ function MessagesPage() {
                       </Button>
                     </div>
                   )}
+
                   {m.cta_label && m.cta_href && m.category !== "Receipt" && (
                     <div className="mt-3 flex justify-end">
                       <Button asChild size="sm">
