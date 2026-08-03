@@ -223,7 +223,7 @@ export const addFunds = createServerFn({ method: "POST" })
     // Wire real Paddle/Stripe/PayPal/Paystack/Moniepoint/Flutterwave here.
     let { data: profile, error: pErr } = await supabase
       .from("profiles")
-      .select("wallet_balance")
+      .select("wallet_balance, user_code, first_name, last_name, email")
       .eq("id", userId)
       .maybeSingle();
     if (pErr) throw new Error(pErr.message);
@@ -232,7 +232,7 @@ export const addFunds = createServerFn({ method: "POST" })
       const { data: created, error: cErr } = await supabase
         .from("profiles")
         .insert({ id: userId, wallet_balance: 0, user_code: userCode })
-        .select("wallet_balance")
+        .select("wallet_balance, user_code, first_name, last_name, email")
         .single();
       if (cErr) throw new Error(cErr.message);
       profile = created;
@@ -243,15 +243,39 @@ export const addFunds = createServerFn({ method: "POST" })
       .update({ wallet_balance: newBalance })
       .eq("id", userId);
     if (uErr) throw new Error(uErr.message);
+
+    const fundingId = `FND-${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
     await supabase.from("wallet_transactions").insert({
       user_id: userId,
       amount: data.amount,
       type: "deposit",
-      description: `Deposit via ${data.method}`,
+      description: `Deposit via ${data.method}, funding ID ${fundingId}`,
       balance_after: newBalance,
     });
+
+    const fullName = `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim();
+    await supabase.from("user_messages").insert({
+      user_id: userId,
+      subject: "Wallet Funded Successfully",
+      body:
+        `Your wallet has been funded successfully.\n\n` +
+        `Funding ID: ${fundingId}\n` +
+        `Amount funded: $${data.amount.toFixed(2)}\n` +
+        `Payment method: ${data.method}\n` +
+        `Wallet ID: ${profile.user_code ?? "N/A"}\n` +
+        `Account name: ${fullName || "N/A"}\n` +
+        `Email: ${profile.email ?? "N/A"}\n` +
+        `New wallet balance: $${newBalance.toFixed(2)}\n\n` +
+        `Tap "Download receipt" below to save a PDF copy.`,
+      category: "Wallet Receipt",
+      color: "#16a34a",
+      cta_label: "Open wallet",
+      cta_href: "/wallet",
+    });
+
     return { balance: newBalance };
   });
+
 
 const RevisionFile = z.object({ name: z.string(), path: z.string(), size: z.number().optional(), mime: z.string().optional() });
 const RequestRevisionInput = z.object({
