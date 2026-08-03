@@ -13,7 +13,7 @@ import { requestRevision } from "@/lib/orders.functions";
 import { signOrderDeliverable, listOrderRevisions } from "@/lib/admin.functions";
 import { RichTextView } from "@/components/RichTextEditor";
 import { generateDeliverablePdf } from "@/lib/deliverable";
-import { ArrowLeft, RefreshCcw, Download, File as FileIcon, Paperclip, Trash2 } from "lucide-react";
+import { ArrowLeft, RefreshCcw, Download, File as FileIcon, Paperclip, Trash2, AlertTriangle } from "lucide-react";
 
 
 export const Route = createFileRoute("/_authenticated/orders/$id")({
@@ -126,18 +126,24 @@ function OrderDetail() {
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-4">
           {orderStatus === "rejected" && (
-            <Card className="border-red-500/30 bg-red-500/10 p-5">
-              <div className="inline-flex rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-medium text-red-600 dark:text-red-400">Rejected</div>
-              <h2 className="mt-2 break-words font-display text-xl">This task was rejected</h2>
-              {(order as any).rejection_reason && (
-                <p className="mt-2 whitespace-pre-line break-words text-sm text-muted-foreground">{(order as any).rejection_reason}</p>
-              )}
-              <Button
-                className="mt-4"
-                onClick={() => { window.location.href = String((order as any).reorder_href || "/services"); }}
-              >
-                Re-order this task
-              </Button>
+            <Card className="border-2 border-red-500/60 bg-red-500/10 p-5">
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-red-600 dark:text-red-400" />
+                <div className="min-w-0">
+                  <div className="inline-flex rounded-full bg-red-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-600 dark:text-red-400">Rejected</div>
+                  <h2 className="mt-2 break-words font-display text-xl text-red-700 dark:text-red-300">This task was rejected</h2>
+                  <p className="mt-2 text-xs font-medium uppercase tracking-wide text-red-600/80 dark:text-red-400/80">Reason</p>
+                  <p className="mt-1 whitespace-pre-line break-words text-sm">{(order as any).rejection_reason || "No reason was provided."}</p>
+                  <p className="mt-3 text-sm font-semibold">You can fix your error and reorder.</p>
+                  <Button
+                    variant="destructive"
+                    className="mt-4"
+                    onClick={() => { window.location.href = String((order as any).reorder_href || "/services"); }}
+                  >
+                    Re-order this task
+                  </Button>
+                </div>
+              </div>
             </Card>
           )}
 
