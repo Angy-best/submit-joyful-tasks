@@ -8,6 +8,7 @@ import { Logo, LogoMark } from "@/components/Logo";
 import { AppPreferences } from "@/components/AppPreferences";
 import { useServerFn } from "@tanstack/react-start";
 import { unreadCount } from "@/lib/messages.functions";
+import { useDeliveryNotifications } from "@/hooks/useDeliveryNotifications";
 
 
 export function useProfile() {
