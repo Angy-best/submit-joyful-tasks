@@ -142,6 +142,7 @@ function ProfilePage() {
           <div>
             <Label>Email</Label>
             <Input value={profile?.email ?? ""} disabled />
+            <ChangeLink field="email" label="Email" current={profile?.email ?? ""} countryOptions={countryOptions} dialOptions={dialOptions} />
           </div>
           <div>
             <Label>Country</Label>
@@ -153,6 +154,9 @@ function ProfilePage() {
               searchPlaceholder="Search country"
               disabled={lockedCountry}
             />
+            {lockedCountry && (
+              <ChangeLink field="country" label="Country" current={profile?.country ?? ""} countryOptions={countryOptions} dialOptions={dialOptions} />
+            )}
           </div>
           <div>
             <Label>Phone</Label>
@@ -168,7 +172,11 @@ function ProfilePage() {
               <Input inputMode="tel" placeholder="555 000 1234" value={form.phone_number} disabled={lockedPhone}
                 onChange={(e) => setForm(f => ({ ...f, phone_number: e.target.value }))} />
             </div>
+            {lockedPhone && (
+              <ChangeLink field="phone" label="Phone" current={profile?.phone ?? ""} countryOptions={countryOptions} dialOptions={dialOptions} />
+            )}
           </div>
+
           <div className="flex items-center justify-between pt-2 text-sm">
             <div className="text-muted-foreground">User ID: <span className="font-mono text-foreground">{profile?.user_code}</span></div>
             <div className="text-muted-foreground">Role: <span className="text-foreground">{profile?.is_admin ? "Administrator" : "Customer"}</span></div>
