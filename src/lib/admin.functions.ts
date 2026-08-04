@@ -243,14 +243,15 @@ export const adminUserDetail = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const uid = data.userId;
-    const [{ data: profile }, { data: orders }, { data: txs }] = await Promise.all([
+    const [{ data: profile }, { data: orders }, { data: txs }, { data: history }] = await Promise.all([
       context.supabase.from("profiles").select("*").eq("id", uid).maybeSingle(),
       context.supabase.from("orders").select("id, order_code, service_name, price, status, created_at").eq("user_id", uid).order("created_at", { ascending: false }),
       context.supabase.from("wallet_transactions").select("*").eq("user_id", uid).order("created_at", { ascending: false }),
+      context.supabase.from("profile_change_history").select("*").eq("user_id", uid).order("created_at", { ascending: false }),
     ]);
     const deposits = (txs ?? []).filter((t: any) => t.type === "deposit").reduce((s: number, t: any) => s + Number(t.amount || 0), 0);
     const spent = (orders ?? []).reduce((s: number, o: any) => s + Number(o.price || 0), 0);
-    return { profile, orders: orders ?? [], transactions: txs ?? [], totals: { deposits, spent, orderCount: (orders ?? []).length } };
+    return { profile, orders: orders ?? [], transactions: txs ?? [], history: history ?? [], totals: { deposits, spent, orderCount: (orders ?? []).length } };
   });
 
 const UpdateOrderInput = z.object({
