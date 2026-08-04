@@ -25,6 +25,22 @@ export const unreadCount = createServerFn({ method: "GET" })
     return count ?? 0;
   });
 
+/** Latest delivery notice, used for phone/browser push style alerts. */
+export const latestDeliveryAlert = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("user_messages")
+      .select("id, category, created_at")
+      .eq("user_id", context.userId)
+      .in("category", ["Task Delivered", "Revision Delivered"])
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return data ?? null;
+  });
+
 export const markInboxRead = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { ids?: string[] }) => input)

@@ -10,7 +10,8 @@ import { SearchableSelect } from "@/components/SearchableSelect";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { promoteSelfToAdmin } from "@/lib/admin.functions";
-import { updateMyProfile, updateMyPreferences, deactivateMyAccount, reactivateMyAccount, deleteMyAccount } from "@/lib/profile.functions";
+import { updateMyProfile, updateMyPreferences, deactivateMyAccount, reactivateMyAccount, deleteMyAccount, sendContactChangeCode, changeMyContactDetail } from "@/lib/profile.functions";
+import { requestPhoneNotifications } from "@/hooks/useDeliveryNotifications";
 import { useRouter } from "@tanstack/react-router";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -142,6 +143,7 @@ function ProfilePage() {
           <div>
             <Label>Email</Label>
             <Input value={profile?.email ?? ""} disabled />
+            <ChangeLink field="email" label="Email" current={profile?.email ?? ""} countryOptions={countryOptions} dialOptions={dialOptions} />
           </div>
           <div>
             <Label>Country</Label>
@@ -153,6 +155,9 @@ function ProfilePage() {
               searchPlaceholder="Search country"
               disabled={lockedCountry}
             />
+            {lockedCountry && (
+              <ChangeLink field="country" label="Country" current={profile?.country ?? ""} countryOptions={countryOptions} dialOptions={dialOptions} />
+            )}
           </div>
           <div>
             <Label>Phone</Label>
@@ -168,7 +173,11 @@ function ProfilePage() {
               <Input inputMode="tel" placeholder="555 000 1234" value={form.phone_number} disabled={lockedPhone}
                 onChange={(e) => setForm(f => ({ ...f, phone_number: e.target.value }))} />
             </div>
+            {lockedPhone && (
+              <ChangeLink field="phone" label="Phone" current={profile?.phone ?? ""} countryOptions={countryOptions} dialOptions={dialOptions} />
+            )}
           </div>
+
           <div className="flex items-center justify-between pt-2 text-sm">
             <div className="text-muted-foreground">User ID: <span className="font-mono text-foreground">{profile?.user_code}</span></div>
             <div className="text-muted-foreground">Role: <span className="text-foreground">{profile?.is_admin ? "Administrator" : "Customer"}</span></div>
@@ -187,6 +196,8 @@ function ProfilePage() {
       <PersonalizationCard current={profile?.theme ?? "light"} save={savePrefs} qc={qc} />
       <TwoFactorPinCard />
       <ReportBugCard submit={submitTicket} />
+      <PhoneNotificationsCard />
+
 
       <DangerZoneCard status={(profile as any)?.status ?? "active"} />
 
@@ -640,6 +651,149 @@ function WalletCreditRedeemCard() {
         <Input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Enter code" className="font-mono" />
         <Button onClick={apply} disabled={busy || !code.trim()}>Apply</Button>
       </div>
+    </Card>
+  );
+}
+
+type ChangeField = "email" | "phone" | "country";
+
+function ChangeLink({
+  field, label, current, countryOptions, dialOptions,
+}: {
+  field: ChangeField;
+  label: string;
+  current: string;
+  countryOptions: { value: string; label: string; keywords?: string }[];
+  dialOptions: { value: string; label: string; keywords?: string }[];
+}) {
+  const qc = useQueryClient();
+  const sendCode = useServerFn(sendContactChangeCode);
+  const change = useServerFn(changeMyContactDetail);
+  const [open, setOpen] = useState(false);
+  const [step, setStep] = useState<"start" | "verify">("start");
+  const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState("");
+  const [value, setValue] = useState("");
+  const [dial, setDial] = useState("");
+
+  function reset() {
+    setStep("start"); setCode(""); setValue(""); setDial(""); setBusy(false);
+  }
+
+  async function requestCode() {
+    setBusy(true);
+    try {
+      const res: any = await sendCode();
+      toast.success(`We sent a code to ${res?.email ?? "your registered email"}`);
+      setStep("verify");
+    } catch (e: any) { toast.error(e?.message ?? "Could not send the code"); }
+    finally { setBusy(false); }
+  }
+
+  async function submit() {
+    const finalValue = field === "phone" ? `${dial.split("|")[0]} ${value}`.trim() : value.trim();
+    if (!code.trim()) { toast.error("Enter the code sent to your email"); return; }
+    if (!finalValue) { toast.error(`Enter your new ${label.toLowerCase()}`); return; }
+    setBusy(true);
+    try {
+      await change({ data: { field, value: finalValue, code: code.trim() } });
+      toast.success(`${label} updated`);
+      qc.invalidateQueries({ queryKey: ["profile"] });
+      setOpen(false);
+      reset();
+    } catch (e: any) { toast.error(e?.message ?? "Could not change this detail"); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => { setOpen(true); reset(); }}
+        className="mt-1 text-sm font-medium text-red-600 hover:underline"
+      >
+        Change
+      </button>
+      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change {label.toLowerCase()}</DialogTitle>
+            <DialogDescription>
+              For your security we send a verification code to your registered email first.
+            </DialogDescription>
+          </DialogHeader>
+
+          {step === "start" ? (
+            <div className="space-y-3 text-sm">
+              <p className="text-muted-foreground break-words">Current {label.toLowerCase()}: {current || "Not set"}</p>
+              <Button onClick={requestCode} disabled={busy}>{busy ? "Sending…" : "Get code"}</Button>
+            </div>
+          ) : (
+            <div className="grid gap-4">
+              <div>
+                <Label>Verification code</Label>
+                <Input inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} placeholder="6 digit code" />
+              </div>
+              <div>
+                <Label>New {label.toLowerCase()}</Label>
+                {field === "country" ? (
+                  <SearchableSelect
+                    value={value}
+                    onChange={setValue}
+                    options={countryOptions}
+                    placeholder="Select country"
+                    searchPlaceholder="Search country"
+                  />
+                ) : field === "phone" ? (
+                  <div className="grid grid-cols-[130px_1fr] gap-2">
+                    <SearchableSelect
+                      value={dial}
+                      onChange={setDial}
+                      options={dialOptions}
+                      placeholder="Code"
+                      searchPlaceholder="Search code"
+                    />
+                    <Input inputMode="tel" value={value} onChange={(e) => setValue(e.target.value)} placeholder="555 000 1234" />
+                  </div>
+                ) : (
+                  <Input type="email" value={value} onChange={(e) => setValue(e.target.value)} placeholder="you@example.com" />
+                )}
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+                <Button onClick={submit} disabled={busy}>{busy ? "Saving…" : "Confirm change"}</Button>
+              </DialogFooter>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+function PhoneNotificationsCard() {
+  const [status, setStatus] = useState<string>("default");
+  useEffect(() => {
+    if (typeof window !== "undefined" && "Notification" in window) setStatus(Notification.permission);
+  }, []);
+
+  async function enable() {
+    try {
+      await requestPhoneNotifications();
+      setStatus("granted");
+      toast.success("Phone notifications enabled");
+    } catch (e: any) { toast.error(e?.message ?? "Could not enable notifications"); }
+  }
+
+  return (
+    <Card className="mt-6 p-6">
+      <h3 className="font-display text-lg">Phone notifications</h3>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Get an alert on your phone when a task is delivered or a revision is delivered. Nothing else sends a phone alert.
+      </p>
+      {status === "granted"
+        ? <p className="mt-3 text-sm font-medium text-green-600">Enabled on this device</p>
+        : <Button className="mt-3" variant="outline" onClick={enable}>Enable notifications</Button>}
     </Card>
   );
 }

@@ -135,3 +135,83 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
     }
     return { ok: true };
   });
+
+/* ---------------- Contact detail changes (email, phone, country) --------------- */
+
+function publicClient() {
+  const url = process.env.SUPABASE_URL!;
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY!;
+  return createClient(url, key, { auth: { storage: undefined, persistSession: false, autoRefreshToken: false } });
+}
+
+/** Sends a verification code to the account's registered email. */
+export const sendContactChangeCode = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const email = (context.claims as any)?.email as string | undefined;
+    if (!email) throw new Error("No registered email on this account");
+    const { error } = await publicClient().auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: false },
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true, email };
+  });
+
+const ChangeContactInput = z.object({
+  field: z.enum(["email", "phone", "country"]),
+  value: z.string().trim().min(1).max(200),
+  code: z.string().trim().min(4).max(10),
+});
+
+export const changeMyContactDetail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => ChangeContactInput.parse(i))
+  .handler(async ({ data, context }) => {
+    const email = (context.claims as any)?.email as string | undefined;
+    if (!email) throw new Error("No registered email on this account");
+
+    const { error: vErr } = await publicClient().auth.verifyOtp({
+      email,
+      token: data.code,
+      type: "email",
+    });
+    if (vErr) throw new Error("That code is not valid or has expired");
+
+    if (data.field === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.value)) {
+      throw new Error("Enter a valid email address");
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: prof } = await supabaseAdmin
+      .from("profiles")
+      .select("email, phone, country")
+      .eq("id", context.userId)
+      .maybeSingle();
+
+    const oldValue = (prof as any)?.[data.field] ?? null;
+    if (oldValue === data.value) return { ok: true };
+
+    if (data.field === "email") {
+      const { error: aErr } = await (supabaseAdmin.auth as any).admin.updateUserById(context.userId, {
+        email: data.value,
+        email_confirm: true,
+      });
+      if (aErr) throw new Error(aErr.message ?? "Could not update sign-in email");
+    }
+
+    const { error } = await supabaseAdmin
+      .from("profiles")
+      .update({ [data.field]: data.value } as any)
+      .eq("id", context.userId);
+    if (error) throw new Error(error.message);
+
+    await supabaseAdmin.from("profile_change_history").insert({
+      user_id: context.userId,
+      field: data.field,
+      old_value: oldValue,
+      new_value: data.value,
+    } as any);
+
+    return { ok: true };
+  });
