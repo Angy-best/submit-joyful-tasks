@@ -47,8 +47,28 @@ function AdminUserDetailPage() {
         </div>
       </Card>
 
+      {(data as any).history?.length > 0 && (
+        <div>
+          <h3 className="font-display text-lg mb-2">Former details</h3>
+          <Card className="divide-y divide-border">
+            {(data as any).history.map((h: any) => (
+              <div key={h.id} className="grid gap-1 p-4 text-sm">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">{String(h.field)}</p>
+                <p className="break-words">
+                  <span className="text-muted-foreground line-through">{h.old_value ?? "Not set"}</span>
+                  <span className="mx-2 text-muted-foreground">to</span>
+                  <span className="font-medium">{h.new_value}</span>
+                </p>
+                <p className="text-xs text-muted-foreground">Changed {new Date(h.created_at).toLocaleString()}</p>
+              </div>
+            ))}
+          </Card>
+        </div>
+      )}
+
       <div>
         <h3 className="font-display text-lg mb-2">Orders</h3>
+
         <Card className="divide-y divide-border">
           {data.orders.map((o: any) => (
             <Link key={o.id} to="/admin/orders/$id" params={{ id: o.id }} className="flex items-center justify-between p-4 hover:bg-secondary/40">
