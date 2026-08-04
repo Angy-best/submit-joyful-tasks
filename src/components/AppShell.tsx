@@ -55,6 +55,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     enabled: !!profile?.id,
     refetchInterval: 30000,
   });
+  useDeliveryNotifications(!!profile?.id);
 
   async function signOut() {
     await qc.cancelQueries();
