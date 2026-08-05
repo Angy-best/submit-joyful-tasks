@@ -1,4 +1,5 @@
 import jsPDF from "jspdf";
+import { savePdfDocument } from "@/lib/pdf-download";
 import { formatUsd, formatLongDate, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 
 export type ReceiptOrder = {
@@ -97,7 +98,7 @@ export function generateReceiptPdf(order: ReceiptOrder, customerName?: string) {
   doc.setTextColor(120);
   doc.text("Thank you for your order. This receipt confirms your wallet was charged for the above service.", left, y);
 
-  doc.save(`receipt-${order.order_code}.pdf`);
+  savePdfDocument(doc, `receipt-${order.order_code}.pdf`);
 }
 
 export type WalletReceipt = {
@@ -169,13 +170,5 @@ export function generateWalletReceiptPdf(r: WalletReceipt) {
   doc.setTextColor(120);
   doc.text("This receipt confirms that your Submit Tasks wallet was funded with the amount above.", left, y);
 
-  const blob = doc.output("blob");
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `wallet-receipt-${r.fundingId}.pdf`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  savePdfDocument(doc, `wallet-receipt-${r.fundingId}.pdf`);
 }

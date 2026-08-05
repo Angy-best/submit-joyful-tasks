@@ -59,6 +59,7 @@ function AdminSettings() {
       <RevisionSettingsCard settings={settings} save={save} qc={qc} />
       <WalletLimitsCard settings={settings} save={save} qc={qc} />
       <SessionExpiryCard settings={settings} save={save} qc={qc} />
+      <EmailConnectCard settings={settings} save={save} qc={qc} />
       <UploadLimitsCard settings={settings} save={save} qc={qc} />
       <NotificationSoundsCard settings={settings} save={save} qc={qc} />
       <FilesCard />
@@ -750,6 +751,135 @@ function SessionExpiryCard({ settings, save, qc }: any) {
           <Input type="number" min={1} max={365} value={days} onChange={(e) => setDays(e.target.value)} />
         </div>
       </div>
+      <DirtyFooter dirty={dirty} onSave={submit} />
+    </Card>
+  );
+}
+
+// ============ Email connection ============
+
+function EmailConnectCard({ settings, save, qc }: any) {
+  const cur = settings?.email_config ?? {};
+  const blank = {
+    enabled: false,
+    provider: "smtp",
+    from_name: "Submit Tasks",
+    from_email: "",
+    reply_to: "",
+    host: "",
+    port: "587",
+    secure: true,
+    username: "",
+  };
+  const initial = {
+    enabled: !!cur.enabled,
+    provider: String(cur.provider ?? blank.provider),
+    from_name: String(cur.from_name ?? blank.from_name),
+    from_email: String(cur.from_email ?? ""),
+    reply_to: String(cur.reply_to ?? ""),
+    host: String(cur.host ?? ""),
+    port: String(cur.port ?? "587"),
+    secure: cur.secure !== false,
+    username: String(cur.username ?? ""),
+  };
+  const [form, setForm] = useState(initial);
+  useEffect(() => { setForm(initial); }, [settings]); // eslint-disable-line
+  const dirty = JSON.stringify(form) !== JSON.stringify(initial);
+  const set = (k: string, v: any) => setForm((f) => ({ ...f, [k]: v }));
+
+  async function submit() {
+    if (form.enabled && !form.from_email.trim()) {
+      toast.error("Add the sender email address first");
+      return;
+    }
+    try {
+      await save({
+        data: {
+          key: "email_config",
+          value: {
+            ...form,
+            from_email: form.from_email.trim(),
+            reply_to: form.reply_to.trim(),
+            host: form.host.trim(),
+            username: form.username.trim(),
+            port: Number(form.port) || 587,
+          },
+        },
+      });
+      toast.success("Email connection saved");
+      qc.invalidateQueries({ queryKey: ["app-settings"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+
+  return (
+    <Card className="p-5 space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl">Email connection</h2>
+          <p className="text-sm text-muted-foreground">
+            Connect the mailbox Submit Tasks uses to email users automatically (receipts, deliveries, delayed submissions).
+            For Gmail, use host smtp.gmail.com, port 465 or 587, your Gmail address as the username, and a Google App Password.
+          </p>
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <Switch checked={form.enabled} onCheckedChange={(v) => set("enabled", v)} />
+          {form.enabled ? "Enabled" : "Disabled"}
+        </label>
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-2">
+        <div>
+          <Label>Provider</Label>
+          <select
+            className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+            value={form.provider}
+            onChange={(e) => set("provider", e.target.value)}
+          >
+            <option value="smtp">SMTP (Gmail, Outlook, custom)</option>
+            <option value="resend">Resend API</option>
+          </select>
+        </div>
+        <div>
+          <Label>Sender name</Label>
+          <Input value={form.from_name} onChange={(e) => set("from_name", e.target.value)} placeholder="Submit Tasks" />
+        </div>
+        <div>
+          <Label>Sender email</Label>
+          <Input type="email" value={form.from_email} onChange={(e) => set("from_email", e.target.value)} placeholder="support@yourdomain.com" />
+        </div>
+        <div>
+          <Label>Reply to (optional)</Label>
+          <Input type="email" value={form.reply_to} onChange={(e) => set("reply_to", e.target.value)} placeholder="support@yourdomain.com" />
+        </div>
+        {form.provider === "smtp" && (
+          <>
+            <div>
+              <Label>SMTP host</Label>
+              <Input value={form.host} onChange={(e) => set("host", e.target.value)} placeholder="smtp.gmail.com" />
+            </div>
+            <div>
+              <Label>SMTP port</Label>
+              <Input type="number" value={form.port} onChange={(e) => set("port", e.target.value)} placeholder="587" />
+            </div>
+            <div>
+              <Label>SMTP username</Label>
+              <Input value={form.username} onChange={(e) => set("username", e.target.value)} placeholder="you@gmail.com" />
+            </div>
+            <div className="flex items-end">
+              <label className="flex items-center gap-2 text-sm">
+                <Switch checked={form.secure} onCheckedChange={(v) => set("secure", v)} />
+                Use a secure connection (TLS)
+              </label>
+            </div>
+          </>
+        )}
+      </div>
+
+      <p className="rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+        Password safety: the app password or API key is never stored here. Ask in chat to save it and it is kept as an encrypted
+        secret on the server, then this connection starts sending automatically.
+      </p>
+
       <DirtyFooter dirty={dirty} onSave={submit} />
     </Card>
   );

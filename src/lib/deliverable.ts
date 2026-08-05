@@ -1,4 +1,5 @@
 import jsPDF from "jspdf";
+import { savePdfDocument } from "@/lib/pdf-download";
 import { formatUsd, formatLongDate, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 
 export type DeliverableOrder = {
@@ -226,20 +227,5 @@ export async function generateDeliverablePdf(order: DeliverableOrder, customerNa
   const safeTitle = (order.title || order.service_name || "deliverable").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 60).toLowerCase();
   const filename = `${safeTitle || "deliverable"}-${order.order_code}.pdf`;
   const doc = createDeliverablePdf(order, customerName);
-  const blob = doc.output("blob");
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.rel = "noopener";
-  link.style.display = "none";
-  document.body.appendChild(link);
-
-  try {
-    link.click();
-    await new Promise<void>((resolve) => window.setTimeout(resolve, 1_000));
-  } finally {
-    link.remove();
-    URL.revokeObjectURL(url);
-  }
+  savePdfDocument(doc, filename);
 }

@@ -304,7 +304,14 @@ function OrderPage() {
     if (!service || !couponInput.trim()) return;
     setCouponBusy(true);
     try {
-      const r: any = await previewCouponFn({ data: { code: couponInput.trim(), serviceId: service.id, subtotal } });
+      const r: any = await previewCouponFn({
+        data: { code: couponInput.trim(), serviceId: service.id, subtotal: Math.round(subtotal * 100) / 100 },
+      });
+      if (!r || r.ok === false) {
+        setApplied(null);
+        toast.error(r?.error ?? "Invalid coupon");
+        return;
+      }
       setApplied({ code: r.code, discount: r.discount });
       toast.success(`Coupon ${r.code} applied`);
     } catch (e: any) {
