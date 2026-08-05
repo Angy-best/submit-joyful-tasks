@@ -647,12 +647,15 @@ export const adminStats = createServerFn({ method: "POST" })
     }).length;
     const endOfToday = new Date(today); endOfToday.setHours(23,59,59,999);
 
-    // ==== Refund total — dedupe by order_id so the same order refunded multiple times
-    // (e.g. from repeated rejections or credit-code revocations) is not double counted.
-    // Refunds without an order_id are summed as-is.
+    // ==== Refund total: dedupe by order_id so the same order refunded multiple times
+    // (e.g. from repeated rejections) is not double counted. Refunds without an
+    // order_id are summed as-is. Money clawed back with a revoked wallet credit code
+    // never left the platform, so those rows are not refunds and are excluded.
+    const isCreditClawback = (t: any) =>
+      String(t?.description ?? "").toLowerCase().includes("wallet credit code");
     const refundByOrder: Record<string, number> = {};
     let refundNoOrder = 0;
-    for (const t of allTxs.filter((t: any) => t.type === "refund")) {
+    for (const t of allTxs.filter((t: any) => t.type === "refund" && !isCreditClawback(t))) {
       const amt = Number(t.amount || 0);
       if (t.order_id) refundByOrder[t.order_id] = Math.max(refundByOrder[t.order_id] ?? 0, amt);
       else refundNoOrder += amt;

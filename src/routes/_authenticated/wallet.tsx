@@ -138,17 +138,20 @@ function TransactionsList({ txs }: { txs: any[] }) {
       <Card className="mt-3 divide-y divide-border">
         {visible.map((t: any) => {
           const amt = Number(t.amount);
-          const isRefund = t.type === "refund";
+          const isCreditClawback = String(t.description ?? "").toLowerCase().includes("wallet credit code");
+          const isRefund = t.type === "refund" && !isCreditClawback;
           const isCredit = amt >= 0;
           const label = isRefund
             ? "Refunded amount / Order rejected"
-            : isCredit
-              ? (t.type === "credit_code" ? "Wallet credit code applied" : "Funds added")
-              : t.type === "revision_payment"
-                ? "Revision fee"
-                : t.type === "credit_expired"
-                  ? "Funds removed from wallet"
-                  : "Order placed";
+            : t.type === "refund"
+              ? "Order cancelled / Wallet credit revoked"
+              : isCredit
+                ? (t.type === "credit_code" ? "Wallet credit code applied" : "Funds added")
+                : t.type === "revision_payment"
+                  ? "Revision fee"
+                  : t.type === "credit_expired"
+                    ? "Funds removed from wallet"
+                    : "Order placed";
           const tone = isRefund ? "text-orange-500" : isCredit ? "text-success" : "text-destructive";
           const bg = isRefund ? "bg-orange-500/15 text-orange-500" : isCredit ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive";
           return (
