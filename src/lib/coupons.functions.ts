@@ -88,10 +88,10 @@ export async function evaluateCoupon(
   const { data: c } = await supabaseAdmin
     .from("coupon_codes")
     .select("*")
-    .eq("active", true)
-    .filter("code", "eq", args.code.toUpperCase())
+    .ilike("code", args.code.trim())
     .maybeSingle();
   if (!c) throw new Error("Invalid coupon code");
+  if (!c.active) throw new Error("This coupon is not active");
   const now = Date.now();
   if (c.starts_at && new Date(c.starts_at).getTime() > now) throw new Error("Coupon not yet active");
   if (c.expires_at && new Date(c.expires_at).getTime() < now) throw new Error("Coupon expired");
@@ -150,27 +150,34 @@ export const previewCoupon = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { coupon, discount, hasOrdered, usedCount } = await evaluateCoupon(supabaseAdmin, {
-      code: data.code,
-      userId: context.userId,
-      serviceId: data.serviceId,
-      subtotal: data.subtotal,
-    });
-    return {
-      id: coupon.id,
-      code: coupon.code,
-      discount_type: coupon.discount_type,
-      discount_value: Number(coupon.discount_value),
-      min_order_amount: Number(coupon.min_order_amount || 0),
-      max_uses_per_user: Number(coupon.max_uses_per_user || 1),
-      audience: coupon.audience,
-      applies_to_all_services: !!coupon.applies_to_all_services,
-      service_ids: coupon.service_ids ?? [],
-      starts_at: coupon.starts_at,
-      expires_at: coupon.expires_at,
-      active: !!coupon.active,
-      used_count: usedCount,
-      has_ordered: hasOrdered,
-      discount,
-    };
+    try {
+      const { coupon, discount, hasOrdered, usedCount } = await evaluateCoupon(supabaseAdmin, {
+        code: data.code,
+        userId: context.userId,
+        serviceId: data.serviceId,
+        subtotal: data.subtotal,
+      });
+      return {
+        ok: true as const,
+        error: null as string | null,
+        id: coupon.id,
+        code: coupon.code,
+        discount_type: coupon.discount_type,
+        discount_value: Number(coupon.discount_value),
+        min_order_amount: Number(coupon.min_order_amount || 0),
+        max_uses_per_user: Number(coupon.max_uses_per_user || 1),
+        audience: coupon.audience,
+        applies_to_all_services: !!coupon.applies_to_all_services,
+        service_ids: coupon.service_ids ?? [],
+        starts_at: coupon.starts_at,
+        expires_at: coupon.expires_at,
+        active: !!coupon.active,
+        used_count: usedCount,
+        has_ordered: hasOrdered,
+        discount,
+      };
+    } catch (e: any) {
+      // Returned instead of thrown so the shopper sees the exact reason.
+      return { ok: false as const, error: String(e?.message ?? "Invalid coupon code") };
+    }
   });
