@@ -45,17 +45,24 @@ function SecurityAlerts() {
   const list = useServerFn(adminListSecurityAlerts);
   const resolve = useServerFn(adminResolveSecurityAlert);
   const blockIp = useServerFn(adminBlockSecurityAlertIp);
+  const suspend = useServerFn(adminSuspendUser);
   const { data = [], isLoading } = useQuery({ queryKey: ["security-alerts"], queryFn: () => list() });
   const [showAll, setShowAll] = useState(false);
   const [working, setWorking] = useState<string | null>(null);
   const visible = showAll ? data : data.slice(0, 3);
 
-  async function act(alert: any, mode: "resolve" | "block") {
+  async function act(alert: any, mode: "resolve" | "block" | "suspend") {
+    if (mode === "suspend" && !window.confirm("Suspend this user and sign them out of every device?")) return;
+    if (mode === "block" && !window.confirm("Block this IP address from signing in?")) return;
     setWorking(alert.id);
     try {
       if (mode === "block") await blockIp({ data: { alert_id: alert.id, ip: alert.ip } });
+      else if (mode === "suspend") {
+        await suspend({ data: { user_id: alert.user_id, suspend: true } });
+        await resolve({ data: { alert_id: alert.id } });
+      }
       else await resolve({ data: { alert_id: alert.id } });
-      toast.success(mode === "block" ? "IP blocked" : "Alert resolved");
+      toast.success(mode === "block" ? "IP blocked" : mode === "suspend" ? "User suspended" : "Alert resolved");
       qc.invalidateQueries({ queryKey: ["security-alerts"] });
       qc.invalidateQueries({ queryKey: ["admin-notifications"] });
     } catch (error: any) { toast.error(error?.message ?? "Action failed"); }
@@ -98,7 +105,7 @@ function SecurityAlerts() {
                     <CheckCircle2 className="h-4 w-4" /> Resolve
                   </Button>
                   {alert.ip && <Button size="sm" variant="destructive" disabled={working === alert.id} onClick={() => act(alert, "block")}><Ban className="h-4 w-4" /> Block IP</Button>}
-                  {alert.user_id && <Button asChild size="sm" variant="outline"><a href={`/admin/security?user=${alert.user_id}`}>Review user</a></Button>}
+                  {alert.user_id && <Button size="sm" variant="destructive" disabled={working === alert.id} onClick={() => act(alert, "suspend")}><ShieldOff className="h-4 w-4" /> Suspend user</Button>}
                 </div>
               )}
             </div>
