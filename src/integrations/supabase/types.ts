@@ -116,6 +116,36 @@ export type Database = {
         }
         Relationships: []
       }
+      blocked_ips: {
+        Row: {
+          active: boolean
+          blocked_by: string
+          created_at: string
+          id: string
+          ip: string
+          reason: string | null
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          blocked_by: string
+          created_at?: string
+          id?: string
+          ip: string
+          reason?: string | null
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          blocked_by?: string
+          created_at?: string
+          id?: string
+          ip?: string
+          reason?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       coupon_codes: {
         Row: {
           active: boolean
@@ -675,6 +705,93 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      security_alerts: {
+        Row: {
+          body: string
+          created_at: string
+          details: Json
+          id: string
+          ip: string | null
+          kind: string
+          priority: string
+          resolved_at: string | null
+          resolved_by: string | null
+          title: string
+          user_id: string | null
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          details?: Json
+          id?: string
+          ip?: string | null
+          kind: string
+          priority?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          title: string
+          user_id?: string | null
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          details?: Json
+          id?: string
+          ip?: string | null
+          kind?: string
+          priority?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          title?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      security_login_attempts: {
+        Row: {
+          attempt_type: string
+          browser: string | null
+          city: string | null
+          country: string | null
+          created_at: string
+          device_name: string | null
+          email: string | null
+          id: string
+          ip: string | null
+          succeeded: boolean
+          user_agent: string | null
+          user_id: string | null
+        }
+        Insert: {
+          attempt_type: string
+          browser?: string | null
+          city?: string | null
+          country?: string | null
+          created_at?: string
+          device_name?: string | null
+          email?: string | null
+          id?: string
+          ip?: string | null
+          succeeded?: boolean
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          attempt_type?: string
+          browser?: string | null
+          city?: string | null
+          country?: string | null
+          created_at?: string
+          device_name?: string | null
+          email?: string | null
+          id?: string
+          ip?: string | null
+          succeeded?: boolean
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
       }
       services: {
         Row: {
