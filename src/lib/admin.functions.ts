@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { recordAdminGateAttempt } from "@/lib/login-security.server";
 
 async function assertAdmin(supabase: any, userId: string) {
   const { data } = await supabase
@@ -58,11 +60,20 @@ export const adminGateLogin = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => z.object({ username: z.string().min(1), password: z.string().min(1) }).parse(i))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const forwarded = getRequestHeader("x-forwarded-for") ?? getRequestHeader("cf-connecting-ip") ?? "";
+    const attemptContext = {
+      ip: forwarded.split(",")[0]?.trim() || null,
+      userAgent: getRequestHeader("user-agent") ?? "",
+    };
     const { data: ok } = await supabaseAdmin.rpc("cmp_admin_password" as any, {
       _username: data.username,
       _password: data.password,
     });
-    if (ok !== true) throw new Error("Invalid admin credentials");
+    if (ok !== true) {
+      const result = await recordAdminGateAttempt(context.userId, false, attemptContext);
+      if (result.forceReauth) return { ok: false as const, force_reauth: true, unlocked_until: null };
+      throw new Error("Invalid admin credentials");
+    }
 
     const { data: isAdmin } = await supabaseAdmin
       .from("user_roles")
@@ -82,7 +93,8 @@ export const adminGateLogin = createServerFn({ method: "POST" })
       .from("admin_gate_sessions")
       .upsert({ user_id: context.userId, unlocked_until: until });
     if (upErr) throw new Error(upErr.message);
-    return { ok: true, unlocked_until: until };
+    await recordAdminGateAttempt(context.userId, true, attemptContext);
+    return { ok: true as const, force_reauth: false, unlocked_until: until };
   });
 
 export const adminGateLogout = createServerFn({ method: "POST" })
