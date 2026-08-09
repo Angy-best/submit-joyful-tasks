@@ -96,7 +96,13 @@ function OrderDetail() {
   async function downloadFile(path: string) {
     try {
       const { url } = await signDeliverable({ data: { orderId: id, path } });
-      const a = document.createElement("a"); a.href = url; a.click();
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "";
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
     } catch (e: any) { toast.error(e?.message ?? "Failed"); }
   }
 

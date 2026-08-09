@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
+import { savePdfDocument } from "@/lib/pdf-download";
 
 export type ExportColumn<T = any> = { key: string; label: string; get: (row: T) => string | number };
 
@@ -23,7 +24,7 @@ export function exportListAsPdf<T>(opts: {
     headStyles: { fillColor: [30, 41, 59], textColor: 255 },
     alternateRowStyles: { fillColor: [248, 250, 252] },
   });
-  doc.save(opts.filename.endsWith(".pdf") ? opts.filename : `${opts.filename}.pdf`);
+  savePdfDocument(doc, opts.filename);
 }
 
 export function exportListAsXlsx<T>(opts: {

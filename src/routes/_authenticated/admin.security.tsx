@@ -10,9 +10,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   adminListSecurityUsers, adminGetUserSecurityDetail, adminTerminateSession, adminSuspendUser, adminTerminateAllSessions,
+  adminListSecurityAlerts, adminResolveSecurityAlert, adminBlockSecurityAlertIp,
 } from "@/lib/security.functions";
 import { toast } from "sonner";
-import { ChevronLeft, ShieldOff, LogOut, MonitorSmartphone, MapPin, Network, Clock } from "lucide-react";
+import { ChevronLeft, ShieldOff, LogOut, MonitorSmartphone, MapPin, Network, Clock, ShieldAlert, Ban, CheckCircle2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/security")({
   head: () => ({ meta: [{ title: "Security · Admin" }, { name: "robots", content: "noindex" }] }),
@@ -20,21 +21,99 @@ export const Route = createFileRoute("/_authenticated/admin/security")({
 });
 
 function SecurityPage() {
-  const [tab, setTab] = useState<"user" | "admin">("user");
+  const [tab, setTab] = useState<"alerts" | "user" | "admin">("alerts");
   const [selected, setSelected] = useState<{ userId: string | null; credentialId: string | null } | null>(null);
 
   return (
     <div>
       <div className="flex gap-2 mb-4">
+        <Button variant={tab === "alerts" ? "default" : "outline"} onClick={() => { setTab("alerts"); setSelected(null); }}>Alerts</Button>
         <Button variant={tab === "user" ? "default" : "outline"} onClick={() => { setTab("user"); setSelected(null); }}>User</Button>
         <Button variant={tab === "admin" ? "default" : "outline"} onClick={() => { setTab("admin"); setSelected(null); }}>Admin</Button>
       </div>
-      {selected ? (
+      {tab === "alerts" ? <SecurityAlerts /> : selected ? (
         <DetailView selected={selected} kind={tab} onBack={() => setSelected(null)} />
       ) : (
         <ListView kind={tab} onSelect={setSelected} />
       )}
     </div>
+  );
+}
+
+function SecurityAlerts() {
+  const qc = useQueryClient();
+  const list = useServerFn(adminListSecurityAlerts);
+  const resolve = useServerFn(adminResolveSecurityAlert);
+  const blockIp = useServerFn(adminBlockSecurityAlertIp);
+  const suspend = useServerFn(adminSuspendUser);
+  const { data = [], isLoading } = useQuery({ queryKey: ["security-alerts"], queryFn: () => list() });
+  const [showAll, setShowAll] = useState(false);
+  const [working, setWorking] = useState<string | null>(null);
+  const visible = showAll ? data : data.slice(0, 3);
+
+  async function act(alert: any, mode: "resolve" | "block" | "suspend") {
+    if (mode === "suspend" && !window.confirm("Suspend this user and sign them out of every device?")) return;
+    if (mode === "block" && !window.confirm("Block this IP address from signing in?")) return;
+    setWorking(alert.id);
+    try {
+      if (mode === "block") await blockIp({ data: { alert_id: alert.id, ip: alert.ip } });
+      else if (mode === "suspend") {
+        await suspend({ data: { user_id: alert.user_id, suspend: true } });
+        await resolve({ data: { alert_id: alert.id } });
+      }
+      else await resolve({ data: { alert_id: alert.id } });
+      toast.success(mode === "block" ? "IP blocked" : mode === "suspend" ? "User suspended" : "Alert resolved");
+      qc.invalidateQueries({ queryKey: ["security-alerts"] });
+      qc.invalidateQueries({ queryKey: ["admin-notifications"] });
+    } catch (error: any) { toast.error(error?.message ?? "Action failed"); }
+    finally { setWorking(null); }
+  }
+
+  return (
+    <Card className="p-4">
+      <div className="flex items-center gap-2">
+        <ShieldAlert className="h-5 w-5 text-destructive" />
+        <h2 className="font-display text-xl">Security alerts</h2>
+      </div>
+      <p className="mt-1 text-sm text-muted-foreground">Failed sign-ins and new administrator devices are recorded here.</p>
+      <div className="mt-4 space-y-3">
+        {isLoading && <p className="text-sm text-muted-foreground">Loading alerts...</p>}
+        {!isLoading && visible.length === 0 && <p className="text-sm text-muted-foreground">No security alerts.</p>}
+        {visible.map((alert: any) => {
+          const details = alert.details ?? {};
+          return (
+            <div key={alert.id} className={`rounded border p-4 ${alert.resolved_at ? "border-border opacity-60" : "border-destructive/40 bg-destructive/5"}`}>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-semibold break-words">{alert.title}</p>
+                  <p className="mt-1 text-sm break-words">{alert.body}</p>
+                  <p className="mt-2 text-xs text-muted-foreground">{new Date(alert.created_at).toLocaleString()}</p>
+                </div>
+                <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">{alert.priority}</span>
+              </div>
+              <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+                <p><span className="text-muted-foreground">IP:</span> {alert.ip ?? "Unknown"}</p>
+                <p><span className="text-muted-foreground">Device:</span> {details.device ?? "Unknown"}, {details.browser ?? "Unknown"}</p>
+                <p><span className="text-muted-foreground">Name:</span> {[details.first_name, details.last_name].filter(Boolean).join(" ") || "Unknown"}</p>
+                <p><span className="text-muted-foreground">Email:</span> {details.email ?? "Unknown"}</p>
+                <p><span className="text-muted-foreground">Country:</span> {details.country ?? "Unknown"}</p>
+                <p><span className="text-muted-foreground">Phone:</span> {details.phone ?? "Unknown"}</p>
+              </div>
+              {!alert.resolved_at && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" disabled={working === alert.id} onClick={() => act(alert, "resolve")}>
+                    <CheckCircle2 className="h-4 w-4" /> Resolve
+                  </Button>
+                  {alert.ip && <Button size="sm" variant="destructive" disabled={working === alert.id} onClick={() => act(alert, "block")}><Ban className="h-4 w-4" /> Block IP</Button>}
+                  {alert.user_id && <Button size="sm" variant="destructive" disabled={working === alert.id} onClick={() => act(alert, "suspend")}><ShieldOff className="h-4 w-4" /> Suspend user</Button>}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {data.length > 3 && <Button className="mt-3 border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive" variant="outline" size="sm" onClick={() => setShowAll((value) => !value)}>{showAll ? "Minimize" : `See all (${data.length})`}</Button>}
+    </Card>
   );
 }
 

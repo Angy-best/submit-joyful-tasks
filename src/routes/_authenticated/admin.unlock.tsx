@@ -25,7 +25,13 @@ function AdminUnlockPage() {
     e.preventDefault();
     setBusy(true);
     try {
-      await login({ data: { username, password } });
+      const result = await login({ data: { username, password } });
+      if (!result.ok && result.force_reauth) {
+        await import("@/integrations/supabase/client").then(({ supabase }) => supabase.auth.signOut());
+        toast.error("Too many failed attempts. Please sign in again.");
+        nav({ to: "/auth", replace: true });
+        return;
+      }
       toast.success("Unlocked");
       nav({ to: "/admin" });
     } catch (err: any) {

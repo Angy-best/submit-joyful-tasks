@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,6 +13,7 @@ import { COUNTRIES } from "@/lib/countries";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { Logo } from "@/components/Logo";
 import { Check, X } from "lucide-react";
+import { checkLoginAccess, reportCustomerLoginFailure } from "@/lib/login-security.functions";
 
 
 const authSearchSchema = z.object({ mode: z.enum(["login", "signup"]).optional() });
@@ -47,6 +49,8 @@ function AuthPage() {
   const [country, setCountry] = useState("");
   const [dial, setDial] = useState("");
   const [password, setPassword] = useState("");
+  const checkAccess = useServerFn(checkLoginAccess);
+  const reportFailure = useServerFn(reportCustomerLoginFailure);
 
   const countryOptions = useMemo(
     () => COUNTRIES.map(c => ({ value: c.name, label: c.name, keywords: `${c.code} ${c.dial}` })),
@@ -81,10 +85,21 @@ function AuthPage() {
 
   async function handleLogin(fd: FormData) {
     setBusy(true);
-    const email = String(fd.get("email") ?? "");
+    const email = String(fd.get("email") ?? "").trim();
     const pw = String(fd.get("password") ?? "");
+    const access = await checkAccess();
+    if (access.blocked) {
+      toast.error("Sign-in from this network has been blocked. Please contact support.");
+      setBusy(false);
+      return;
+    }
     const { error } = await supabase.auth.signInWithPassword({ email, password: pw });
-    if (error) { toast.error("Incorrect email or password."); setBusy(false); return; }
+    if (error) {
+      await reportFailure({ data: { email } }).catch(() => null);
+      toast.error("Incorrect email or password.");
+      setBusy(false);
+      return;
+    }
     toast.success("Welcome back");
     navigate({ to: "/dashboard", replace: true });
   }

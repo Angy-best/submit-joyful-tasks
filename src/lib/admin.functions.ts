@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { recordAdminGateAttempt } from "@/lib/login-security.server";
 
 async function assertAdmin(supabase: any, userId: string) {
   const { data } = await supabase
@@ -58,11 +60,20 @@ export const adminGateLogin = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => z.object({ username: z.string().min(1), password: z.string().min(1) }).parse(i))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const forwarded = getRequestHeader("x-forwarded-for") ?? getRequestHeader("cf-connecting-ip") ?? "";
+    const attemptContext = {
+      ip: forwarded.split(",")[0]?.trim() || null,
+      userAgent: getRequestHeader("user-agent") ?? "",
+    };
     const { data: ok } = await supabaseAdmin.rpc("cmp_admin_password" as any, {
       _username: data.username,
       _password: data.password,
     });
-    if (ok !== true) throw new Error("Invalid admin credentials");
+    if (ok !== true) {
+      const result = await recordAdminGateAttempt(context.userId, false, attemptContext);
+      if (result.forceReauth) return { ok: false as const, force_reauth: true, unlocked_until: null };
+      throw new Error("Invalid admin credentials");
+    }
 
     const { data: isAdmin } = await supabaseAdmin
       .from("user_roles")
@@ -82,7 +93,8 @@ export const adminGateLogin = createServerFn({ method: "POST" })
       .from("admin_gate_sessions")
       .upsert({ user_id: context.userId, unlocked_until: until });
     if (upErr) throw new Error(upErr.message);
-    return { ok: true, unlocked_until: until };
+    await recordAdminGateAttempt(context.userId, true, attemptContext);
+    return { ok: true as const, force_reauth: false, unlocked_until: until };
   });
 
 export const adminGateLogout = createServerFn({ method: "POST" })
@@ -871,6 +883,16 @@ export const adminListNotifications = createServerFn({ method: "GET" })
       safe(context.supabase.from("support_replies").select("id,ticket_id,body,created_at,author_id,from_admin").eq("from_admin", false).order("created_at", { ascending: false }).limit(100)),
     ]);
     const notifications: any[] = [];
+    const securityAlerts = await safe((context.supabase as any).from("security_alerts").select("id,kind,priority,title,body,user_id,ip,created_at,resolved_at").is("resolved_at", null).order("created_at", { ascending: false }).limit(100));
+    for (const alert of securityAlerts) notifications.push({
+      key: `security-${alert.id}`,
+      kind: "security",
+      title: alert.title,
+      body: alert.body,
+      at: alert.created_at,
+      href: "/admin/security",
+      status: alert.priority,
+    });
     for (const o of orders) {
       const heading = o.title || o.service_name;
       notifications.push({ key: `order-new-${o.id}`, kind: "new_order", title: `New order · ${o.order_code}`, body: heading, at: o.created_at, href: `/admin/orders/${o.id}`, status: o.status });

@@ -346,3 +346,48 @@ export const listServicesForAd = createServerFn({ method: "GET" })
     const { data } = await (context.supabase as any).from("services").select("id, slug, name").order("name");
     return data ?? [];
   });
+
+export const adminListSecurityAlerts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { data, error } = await (context.supabase as any)
+      .from("security_alerts")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });
+
+export const adminResolveSecurityAlert = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ alert_id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { error } = await (context.supabase as any)
+      .from("security_alerts")
+      .update({ resolved_at: new Date().toISOString(), resolved_by: context.userId })
+      .eq("id", data.alert_id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const adminBlockSecurityAlertIp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ alert_id: z.string().uuid(), ip: z.string().min(3).max(100) }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { error } = await (context.supabase as any).from("blocked_ips").upsert({
+      ip: data.ip,
+      reason: `Blocked from security alert ${data.alert_id}`,
+      blocked_by: context.userId,
+      active: true,
+    }, { onConflict: "ip" });
+    if (error) throw new Error(error.message);
+    await (context.supabase as any)
+      .from("security_alerts")
+      .update({ resolved_at: new Date().toISOString(), resolved_by: context.userId })
+      .eq("id", data.alert_id);
+    return { ok: true };
+  });
