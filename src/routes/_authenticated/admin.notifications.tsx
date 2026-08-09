@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { adminListNotifications } from "@/lib/admin.functions";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Star, Bell, Bug, MessageSquare, ShoppingCart, RefreshCcw, LifeBuoy, Clock3 } from "lucide-react";
+import { Star, Bell, Bug, MessageSquare, ShoppingCart, RefreshCcw, LifeBuoy, Clock3, ShieldAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { StatusTag as StatusBadge } from "./admin.orders";
@@ -32,6 +32,7 @@ const ICONS: Record<string, any> = {
   bug_report: Bug,
   order_message: MessageSquare,
   extended: Clock3,
+  security: ShieldAlert,
 };
 
 function AdminNotificationsPage() {

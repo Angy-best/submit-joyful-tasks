@@ -883,6 +883,16 @@ export const adminListNotifications = createServerFn({ method: "GET" })
       safe(context.supabase.from("support_replies").select("id,ticket_id,body,created_at,author_id,from_admin").eq("from_admin", false).order("created_at", { ascending: false }).limit(100)),
     ]);
     const notifications: any[] = [];
+    const securityAlerts = await safe((context.supabase as any).from("security_alerts").select("id,kind,priority,title,body,user_id,ip,created_at,resolved_at").is("resolved_at", null).order("created_at", { ascending: false }).limit(100));
+    for (const alert of securityAlerts) notifications.push({
+      key: `security-${alert.id}`,
+      kind: "security",
+      title: alert.title,
+      body: alert.body,
+      at: alert.created_at,
+      href: "/admin/security",
+      status: alert.priority,
+    });
     for (const o of orders) {
       const heading = o.title || o.service_name;
       notifications.push({ key: `order-new-${o.id}`, kind: "new_order", title: `New order · ${o.order_code}`, body: heading, at: o.created_at, href: `/admin/orders/${o.id}`, status: o.status });

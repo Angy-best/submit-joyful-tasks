@@ -105,6 +105,17 @@ export async function recordAdminGateAttempt(userId: string, succeeded: boolean,
     .select("id, first_name, last_name, email, country, phone, user_code")
     .eq("id", userId)
     .maybeSingle();
+  const { data: knownDevice } = succeeded
+    ? await (supabaseAdmin as any)
+      .from("security_login_attempts")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("attempt_type", "admin_gate")
+      .eq("succeeded", true)
+      .eq("device_name", device.deviceName)
+      .eq("browser", device.browser)
+      .limit(1)
+    : { data: [] };
   await (supabaseAdmin as any).from("security_login_attempts").insert({
     user_id: userId,
     email: profile?.email ?? null,
@@ -116,7 +127,19 @@ export async function recordAdminGateAttempt(userId: string, succeeded: boolean,
     browser: device.browser,
     country: profile?.country ?? null,
   });
-  if (succeeded) return { forceReauth: false };
+  if (succeeded) {
+    if (!knownDevice?.length) {
+      await createAlertOnce({
+        kind: "unknown_admin_device",
+        title: "New Admin Login from Unknown Device",
+        body: `Administrator access was completed from a new ${device.deviceName} using ${device.browser}.`,
+        userId,
+        ip: context.ip,
+        details: { ...profile, device: device.deviceName, browser: device.browser },
+      });
+    }
+    return { forceReauth: false };
+  }
 
   const dayStart = new Date();
   dayStart.setHours(0, 0, 0, 0);
