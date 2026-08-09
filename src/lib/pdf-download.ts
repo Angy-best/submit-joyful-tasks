@@ -15,12 +15,14 @@ export function savePdfDocument(doc: jsPDF, filename: string) {
     link.href = url;
     link.download = safe;
     link.rel = "noopener";
-    link.style.display = "none";
+    link.style.position = "fixed";
+    link.style.left = "-9999px";
     document.body.appendChild(link);
     link.click();
-    link.remove();
+    window.setTimeout(() => link.remove(), 1000);
   } catch {
-    window.open(url, "_blank", "noopener");
+    const opened = window.open(url, "_blank", "noopener");
+    if (!opened) window.location.assign(url);
   }
-  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

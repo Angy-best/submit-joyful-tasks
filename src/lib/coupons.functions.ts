@@ -45,8 +45,13 @@ export const adminCreateCoupon = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const allServices = data.applies_to_all_services || data.service_ids.length === 0;
     const { error } = await supabaseAdmin.from("coupon_codes" as any).insert({
       ...data,
+      starts_at: data.starts_at ? new Date(data.starts_at).toISOString() : null,
+      expires_at: data.expires_at ? new Date(data.expires_at).toISOString() : null,
+      applies_to_all_services: allServices,
+      service_ids: allServices ? [] : data.service_ids,
       code: data.code.toUpperCase(),
       created_by: context.userId,
     } as any);
@@ -64,6 +69,12 @@ export const adminUpdateCoupon = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const patch: any = { ...data.patch };
     if (patch.code) patch.code = String(patch.code).toUpperCase();
+    if (patch.starts_at) patch.starts_at = new Date(patch.starts_at).toISOString();
+    if (patch.expires_at) patch.expires_at = new Date(patch.expires_at).toISOString();
+    if (patch.applies_to_all_services === true || (Array.isArray(patch.service_ids) && patch.service_ids.length === 0)) {
+      patch.applies_to_all_services = true;
+      patch.service_ids = [];
+    }
     const { error } = await supabaseAdmin.from("coupon_codes" as any).update(patch).eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -93,12 +104,14 @@ export async function evaluateCoupon(
   if (!c) throw new Error("Invalid coupon code");
   if (!c.active) throw new Error("This coupon is not active");
   const now = Date.now();
-  if (c.starts_at && new Date(c.starts_at).getTime() > now) throw new Error("Coupon not yet active");
+  if (c.starts_at && new Date(c.starts_at).getTime() > now) throw new Error(`Coupon starts ${new Date(c.starts_at).toLocaleString()}`);
   if (c.expires_at && new Date(c.expires_at).getTime() < now) throw new Error("Coupon expired");
   if (Number(args.subtotal) < Number(c.min_order_amount || 0)) {
     throw new Error(`Minimum order amount for this code is $${Number(c.min_order_amount).toFixed(2)}`);
   }
-  if (!c.applies_to_all_services && !(c.service_ids ?? []).includes(args.serviceId)) {
+  const selectedServices = Array.isArray(c.service_ids) ? c.service_ids : [];
+  const appliesToAllServices = c.applies_to_all_services !== false || selectedServices.length === 0;
+  if (!appliesToAllServices && !selectedServices.includes(args.serviceId)) {
     throw new Error("Coupon not valid on this service");
   }
 

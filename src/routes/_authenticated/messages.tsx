@@ -49,7 +49,13 @@ function MessagesPage() {
   async function download(path: string) {
     try {
       const { url } = await sign({ data: { path } });
-      const a = document.createElement("a"); a.href = url; a.click();
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "";
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
     } catch (e: any) { toast.error(e?.message ?? "Failed"); }
   }
 

@@ -175,14 +175,14 @@ function CouponsCard() {
         code: form.code.trim(),
         discount_type: form.discount_type,
         discount_value: Number(form.discount_value),
-        starts_at: form.starts_at || null,
+        starts_at: form.starts_at ? new Date(form.starts_at).toISOString() : null,
         expires_at: form.expires_at || null,
         max_uses_per_user: Number(form.max_uses_per_user) || 1,
         min_order_amount: Number(form.min_order_amount) || 0,
         audience: form.audience,
         user_ids: form.user_ids,
-        applies_to_all_services: !!form.applies_to_all_services,
-        service_ids: form.service_ids,
+        applies_to_all_services: serviceScope === "all",
+        service_ids: serviceScope === "all" ? [] : form.service_ids,
         active: !!form.active,
       }});
       toast.success("Coupon created");
