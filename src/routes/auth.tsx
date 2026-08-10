@@ -51,6 +51,9 @@ function AuthPage() {
   const [country, setCountry] = useState("");
   const [dial, setDial] = useState("");
   const [password, setPassword] = useState("");
+  const [agreeTerms, setAgreeTerms] = useState(false);
+  const [agreeAge, setAgreeAge] = useState(false);
+
   const checkAccess = useServerFn(checkLoginAccess);
   const reportFailure = useServerFn(reportCustomerLoginFailure);
 
