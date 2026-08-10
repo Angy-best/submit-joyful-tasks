@@ -225,7 +225,18 @@ function AuthPage() {
             </div>
             <div><Label htmlFor="confirm">Confirm password</Label><PasswordInput id="confirm" name="confirm" required /></div>
 
-            <Button type="submit" disabled={busy} className="mt-2">Create account</Button>
+            <div className="mt-2 space-y-2">
+              <AgreeCheckbox id="agree-terms" checked={agreeTerms} onChange={setAgreeTerms}>
+                I have read and agree to the <PolicyLink slug="terms" label="Terms & Conditions" /> and{" "}
+                <PolicyLink slug="privacy" label="Privacy Policy" />.
+              </AgreeCheckbox>
+              <AgreeCheckbox id="agree-age" checked={agreeAge} onChange={setAgreeAge}>
+                I am above the age of 18 years old.
+              </AgreeCheckbox>
+            </div>
+
+            <Button type="submit" disabled={busy || !agreeTerms || !agreeAge} className="mt-2">Create account</Button>
+
           </form>
         ) : (
           <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); handleLogin(new FormData(e.currentTarget)); }}>
