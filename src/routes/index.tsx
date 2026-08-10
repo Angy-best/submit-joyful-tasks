@@ -6,6 +6,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listPublicReviews } from "@/lib/reviews.functions";
 import { listVisibleFaqs } from "@/lib/faqs.functions";
+import { LANDING_LEGAL_ORDER, getLegalDoc } from "@/lib/legal-content";
+
 
 export const Route = createFileRoute("/")({
   component: Landing,
@@ -94,7 +96,8 @@ function Landing() {
                     </div>
                   )}
                   <p className="mt-3 text-sm whitespace-pre-wrap">{r.body}</p>
-                  <p className="mt-4 text-xs text-muted-foreground">— {r.author_name}</p>
+                  <p className="mt-4 text-xs text-muted-foreground">by {r.author_name}</p>
+
                 </div>
               ))}
             </div>
@@ -119,9 +122,23 @@ function Landing() {
         )}
       </section>
 
-      <footer className="border-t border-border/60 py-8 text-center text-sm text-muted-foreground">
-        © {new Date().getFullYear()} Submit Tasks
+      <footer className="border-t border-border/60 py-10">
+        <nav className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-x-6 gap-y-3 px-6 text-sm">
+          {LANDING_LEGAL_ORDER.map((slug) => {
+            const d = getLegalDoc(slug)!;
+            return (
+              <Link key={slug} to="/legal/$doc" params={{ doc: slug }} className="text-muted-foreground underline underline-offset-2 hover:text-foreground">
+                {d.title}
+              </Link>
+            );
+          })}
+          <Link to="/contact" className="text-muted-foreground underline underline-offset-2 hover:text-foreground">
+            Contact Us
+          </Link>
+        </nav>
+        <p className="mt-6 text-center text-sm text-muted-foreground">© {new Date().getFullYear()} Submit Tasks</p>
       </footer>
+
     </div>
   );
 }

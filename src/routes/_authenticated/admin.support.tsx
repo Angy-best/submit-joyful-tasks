@@ -71,11 +71,23 @@ function TicketsCard() {
               <div className="flex items-start justify-between gap-2">
                 <button className="min-w-0 flex-1 text-left" onClick={() => setOpen(t.id)}>
                   <p className="font-medium truncate">{t.subject}</p>
+                  {t.is_outside && (
+                    <p className="mt-1 text-[11px]">
+                      <span className="rounded bg-destructive/15 px-1.5 py-0.5 font-medium text-destructive">Outside Message</span>
+                      <span className="ml-2 text-muted-foreground">
+                        {t.user_id ? "Registered user" : "Not a registered user"}
+                        {t.contact_name ? ` · ${t.contact_name}` : ""}
+                        {t.contact_email ? ` · ${t.contact_email}` : ""}
+                        {t.contact_phone ? ` · ${t.contact_phone}` : ""}
+                      </span>
+                    </p>
+                  )}
                   <p className="text-xs text-muted-foreground line-clamp-2">{t.body}</p>
                   <p className="mt-2 text-[11px] text-muted-foreground">Updated {new Date(t.updated_at).toLocaleString()}</p>
                 </button>
                 <div className="flex flex-col items-end gap-1 shrink-0">
                   <span className="text-xs uppercase tracking-wide text-muted-foreground">{t.status}</span>
+
                   {isFeedback && (
                     <label className="flex items-center gap-2 text-xs">
                       <span className="text-muted-foreground">Share on landing</span>

@@ -14,6 +14,8 @@ import { SearchableSelect } from "@/components/SearchableSelect";
 import { Logo } from "@/components/Logo";
 import { Check, X } from "lucide-react";
 import { checkLoginAccess, reportCustomerLoginFailure } from "@/lib/login-security.functions";
+import { AgreeCheckbox, PolicyLink } from "@/components/PolicyLink";
+
 
 
 const authSearchSchema = z.object({ mode: z.enum(["login", "signup"]).optional() });
@@ -49,6 +51,9 @@ function AuthPage() {
   const [country, setCountry] = useState("");
   const [dial, setDial] = useState("");
   const [password, setPassword] = useState("");
+  const [agreeTerms, setAgreeTerms] = useState(false);
+  const [agreeAge, setAgreeAge] = useState(false);
+
   const checkAccess = useServerFn(checkLoginAccess);
   const reportFailure = useServerFn(reportCustomerLoginFailure);
 
@@ -126,6 +131,9 @@ function AuthPage() {
 
     if (!pwAllOk(pwChecks)) return toast.error("Password does not meet all requirements");
     if (password !== confirm) return toast.error("Passwords do not match");
+    if (!agreeTerms) return toast.error("Please agree to the Terms & Conditions and Privacy Policy");
+    if (!agreeAge) return toast.error("You must confirm that you are above 18 years old");
+
 
     setBusy(true);
     const phone = `${dialValue} ${phoneNumber}`;
@@ -217,7 +225,18 @@ function AuthPage() {
             </div>
             <div><Label htmlFor="confirm">Confirm password</Label><PasswordInput id="confirm" name="confirm" required /></div>
 
-            <Button type="submit" disabled={busy} className="mt-2">Create account</Button>
+            <div className="mt-2 space-y-2">
+              <AgreeCheckbox id="agree-terms" checked={agreeTerms} onChange={setAgreeTerms}>
+                I have read and agree to the <PolicyLink slug="terms" label="Terms & Conditions" /> and{" "}
+                <PolicyLink slug="privacy" label="Privacy Policy" />.
+              </AgreeCheckbox>
+              <AgreeCheckbox id="agree-age" checked={agreeAge} onChange={setAgreeAge}>
+                I am above the age of 18 years old.
+              </AgreeCheckbox>
+            </div>
+
+            <Button type="submit" disabled={busy || !agreeTerms || !agreeAge} className="mt-2">Create account</Button>
+
           </form>
         ) : (
           <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); handleLogin(new FormData(e.currentTarget)); }}>

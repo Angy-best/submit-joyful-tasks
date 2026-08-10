@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { formatUsd } from "@/lib/pricing";
 import { addFunds } from "@/lib/orders.functions";
 import { useServerFn } from "@tanstack/react-start";
+import { AgreeCheckbox, PolicyLink } from "@/components/PolicyLink";
 
 export const Route = createFileRoute("/_authenticated/wallet")({
   head: () => ({ meta: [{ title: "Wallet · Submit Tasks" }] }),
@@ -27,6 +28,7 @@ function WalletPage() {
   const [amount, setAmount] = useState<string>("");
   const [method, setMethod] = useState<string>("PayPal");
   const [busy, setBusy] = useState(false);
+  const [agreeWallet, setAgreeWallet] = useState(false);
 
   const { data: txs } = useQuery({
     queryKey: ["wallet-txs"],
@@ -44,6 +46,7 @@ function WalletPage() {
     if (!Number.isFinite(amt) || amt <= 0) { toast.error("Enter an amount"); return; }
     if (amt < MIN_ADD) { toast.error(`Minimum amount to add is ${formatUsd(MIN_ADD)}`); return; }
     if (amt > MAX_ADD) { toast.error(`Maximum amount to add is ${formatUsd(MAX_ADD)}`); return; }
+    if (!agreeWallet) { toast.error("Please agree to the Wallet Terms and Payment Terms"); return; }
     // clamp to 2 decimal places
     const rounded = Math.round(amt * 100) / 100;
     setBusy(true);
@@ -67,7 +70,7 @@ function WalletPage() {
           </Card>
 
           <Card className="mt-6 p-5 lg:hidden">
-            <AddFundsForm amount={amount} setAmount={setAmount} method={method} setMethod={setMethod} busy={busy} handleAdd={handleAdd} />
+            <AddFundsForm amount={amount} setAmount={setAmount} method={method} setMethod={setMethod} busy={busy} handleAdd={handleAdd} agree={agreeWallet} setAgree={setAgreeWallet} />
           </Card>
 
           <h2 className="mt-8 font-display text-2xl">Transaction History</h2>
@@ -77,7 +80,7 @@ function WalletPage() {
 
         <aside className="hidden lg:block">
           <Card className="p-5">
-            <AddFundsForm amount={amount} setAmount={setAmount} method={method} setMethod={setMethod} busy={busy} handleAdd={handleAdd} />
+            <AddFundsForm amount={amount} setAmount={setAmount} method={method} setMethod={setMethod} busy={busy} handleAdd={handleAdd} agree={agreeWallet} setAgree={setAgreeWallet} />
           </Card>
         </aside>
       </div>
@@ -85,10 +88,11 @@ function WalletPage() {
   );
 }
 
-function AddFundsForm({ amount, setAmount, method, setMethod, busy, handleAdd }: {
+function AddFundsForm({ amount, setAmount, method, setMethod, busy, handleAdd, agree, setAgree }: {
   amount: string; setAmount: (v: string) => void;
   method: string; setMethod: (v: string) => void;
   busy: boolean; handleAdd: () => void;
+  agree: boolean; setAgree: (v: boolean) => void;
 }) {
   return (
     <>
@@ -119,7 +123,10 @@ function AddFundsForm({ amount, setAmount, method, setMethod, busy, handleAdd }:
             ))}
           </div>
         </div>
-        <Button className="w-full" onClick={handleAdd} disabled={busy || !Number(amount) || Number(amount) <= 0}>
+        <AgreeCheckbox id={`agree-wallet-${method}`} checked={agree} onChange={setAgree}>
+          I understand and agree to the <PolicyLink slug="wallet-terms" label="Wallet Terms & Conditions and Payment Terms" />.
+        </AgreeCheckbox>
+        <Button className="w-full" onClick={handleAdd} disabled={busy || !agree || !Number(amount) || Number(amount) <= 0}>
           {busy ? "Processing…" : `Add ${Number(amount) > 0 ? formatUsd(Number(amount)) : "Funds"}`}
         </Button>
       </div>
