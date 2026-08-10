@@ -6,6 +6,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listPublicReviews } from "@/lib/reviews.functions";
 import { listVisibleFaqs } from "@/lib/faqs.functions";
+import { LANDING_LEGAL_ORDER, getLegalDoc } from "@/lib/legal-content";
+
 
 export const Route = createFileRoute("/")({
   component: Landing,
