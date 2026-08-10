@@ -171,7 +171,7 @@ export const adminListTickets = createServerFn({ method: "GET" })
     if (!isAdmin) throw new Error("Forbidden");
     const { data, error } = await (supabase as any)
       .from("support_tickets")
-      .select("id, subject, body, status, user_id, attachments, created_at, updated_at")
+      .select("id, subject, body, status, user_id, attachments, created_at, updated_at, category, contact_name, contact_email, contact_phone, related_order, is_outside")
       .order("updated_at", { ascending: false });
     if (error) throw new Error(error.message);
     return data ?? [];
