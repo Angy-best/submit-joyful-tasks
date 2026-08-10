@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { computePrice, countWords, formatUsd, addBusinessDays, formatLongDate, type PricingModel } from "@/lib/pricing";
 import { createOrder } from "@/lib/orders.functions";
 import { previewCoupon } from "@/lib/coupons.functions";
+import { AgreeCheckbox, PolicyLink } from "@/components/PolicyLink";
 import { useServerFn } from "@tanstack/react-start";
 import { Clock, Wallet, X, RefreshCw, Eye, ArrowLeft } from "lucide-react";
 import { LANGUAGES } from "@/lib/languages";
@@ -177,7 +178,8 @@ function OrderPage() {
   const [preview, setPreview] = useState<PreviewFile | null>(null);
 
   const [couponInput, setCouponInput] = useState("");
-  const [applied, setApplied] = useState<{ code: string; discount: number } | null>(null);
+  const [applied, setApplied] = useState<{ code: string; discountType: string; discountValue: number } | null>(null);
+  const [agreeOrder, setAgreeOrder] = useState(false);
   const [couponBusy, setCouponBusy] = useState(false);
   const [confirmPay, setConfirmPay] = useState(false);
   const previewCouponFn = useServerFn(previewCoupon);
@@ -282,7 +284,14 @@ function OrderPage() {
 
 
   const subtotal = service ? computePrice(model, Number(service.unit_price), quantity) : 0;
-  const discount = applied ? Math.min(applied.discount, subtotal) : 0;
+  // Recomputed from the live subtotal so a percentage coupon always tracks the current price.
+  const discount = (() => {
+    if (!applied) return 0;
+    const raw = applied.discountType === "percent"
+      ? (subtotal * applied.discountValue) / 100
+      : applied.discountValue;
+    return Math.round(Math.min(Math.max(raw, 0), subtotal) * 100) / 100;
+  })();
   const taxable = Math.max(0, subtotal - discount);
   const taxRate = (() => {
     const t: any = taxConfig;
@@ -312,7 +321,7 @@ function OrderPage() {
         toast.error(r?.error ?? "Invalid coupon");
         return;
       }
-      setApplied({ code: r.code, discount: r.discount });
+      setApplied({ code: r.code, discountType: r.discount_type, discountValue: Number(r.discount_value) });
       toast.success(`Coupon ${r.code} applied`);
     } catch (e: any) {
       setApplied(null);
@@ -534,7 +543,16 @@ function OrderPage() {
           {!canAfford && price > 0 && (
             <Link to="/wallet"><Button variant="outline" className="w-full">Add funds</Button></Link>
           )}
-          <Button className="w-full" onClick={() => setConfirmPay(true)} disabled={busy || price <= 0}>
+          <div className="rounded-lg border border-border p-3">
+            <AgreeCheckbox id="agree-order" checked={agreeOrder} onChange={setAgreeOrder}>
+              I have read and agree to the applicable Order Policies and Terms:{" "}
+              <PolicyLink slug="revision-policy" label="Revision Policy" />,{" "}
+              <PolicyLink slug="refund-policy" label="Refund Policy" />,{" "}
+              <PolicyLink slug="delivery-policy" label="Delivery Policy" /> and{" "}
+              <PolicyLink slug="intellectual-property" label="Intellectual Property & Ownership Policy" />.
+            </AgreeCheckbox>
+          </div>
+          <Button className="w-full" onClick={() => setConfirmPay(true)} disabled={busy || price <= 0 || !agreeOrder}>
             {busy ? "Placing order…" : `Pay ${formatUsd(price)} & submit`}
           </Button>
           <AlertDialog open={confirmPay} onOpenChange={setConfirmPay}>
