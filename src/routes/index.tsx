@@ -94,7 +94,8 @@ function Landing() {
                     </div>
                   )}
                   <p className="mt-3 text-sm whitespace-pre-wrap">{r.body}</p>
-                  <p className="mt-4 text-xs text-muted-foreground">— {r.author_name}</p>
+                  <p className="mt-4 text-xs text-muted-foreground">by {r.author_name}</p>
+
                 </div>
               ))}
             </div>
