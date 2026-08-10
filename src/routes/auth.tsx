@@ -131,6 +131,9 @@ function AuthPage() {
 
     if (!pwAllOk(pwChecks)) return toast.error("Password does not meet all requirements");
     if (password !== confirm) return toast.error("Passwords do not match");
+    if (!agreeTerms) return toast.error("Please agree to the Terms & Conditions and Privacy Policy");
+    if (!agreeAge) return toast.error("You must confirm that you are above 18 years old");
+
 
     setBusy(true);
     const phone = `${dialValue} ${phoneNumber}`;
