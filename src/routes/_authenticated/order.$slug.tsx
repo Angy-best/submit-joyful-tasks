@@ -545,11 +545,8 @@ function OrderPage() {
           )}
           <div className="rounded-lg border border-border p-3">
             <AgreeCheckbox id="agree-order" checked={agreeOrder} onChange={setAgreeOrder}>
-              I have read and agree to the applicable Order Policies and Terms:{" "}
-              <PolicyLink slug="revision-policy" label="Revision Policy" />,{" "}
-              <PolicyLink slug="refund-policy" label="Refund Policy" />,{" "}
-              <PolicyLink slug="delivery-policy" label="Delivery Policy" /> and{" "}
-              <PolicyLink slug="intellectual-property" label="Intellectual Property & Ownership Policy" />.
+              I have read and agree to the applicable{" "}
+              <PolicyLink slug="terms" label="Order Policies and Terms" />.
             </AgreeCheckbox>
           </div>
           <Button className="w-full" onClick={() => setConfirmPay(true)} disabled={busy || price <= 0 || !agreeOrder}>

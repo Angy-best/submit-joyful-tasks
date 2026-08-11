@@ -8,8 +8,6 @@ export function PolicyLink({ slug, label }: { slug: string; label?: string }) {
     <Link
       to="/legal/$doc"
       params={{ doc: slug }}
-      target="_blank"
-      rel="noreferrer"
       className="underline underline-offset-2 hover:text-foreground"
       onClick={(e) => e.stopPropagation()}
     >
