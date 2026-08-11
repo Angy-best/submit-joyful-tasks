@@ -178,7 +178,7 @@ function OrderPage() {
   const [preview, setPreview] = useState<PreviewFile | null>(null);
 
   const [couponInput, setCouponInput] = useState("");
-  const [applied, setApplied] = useState<{ code: string; discountType: string; discountValue: number } | null>(null);
+  const [applied, setApplied] = useState<{ code: string; discountType: string; discountValue: number; serverDiscount: number; baseSubtotal: number } | null>(null);
   const [agreeOrder, setAgreeOrder] = useState(false);
   const [couponBusy, setCouponBusy] = useState(false);
   const [confirmPay, setConfirmPay] = useState(false);
@@ -325,7 +325,13 @@ function OrderPage() {
         toast.error(r?.error ?? "Invalid coupon");
         return;
       }
-      setApplied({ code: r.code, discountType: r.discount_type, discountValue: Number(r.discount_value) });
+      setApplied({
+        code: r.code,
+        discountType: r.discount_type,
+        discountValue: Number(r.discount_value),
+        serverDiscount: Number(r.discount ?? 0),
+        baseSubtotal: Math.round(subtotal * 100) / 100,
+      });
       toast.success(`Coupon ${r.code} applied`);
     } catch (e: any) {
       setApplied(null);
