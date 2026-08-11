@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -99,9 +99,7 @@ function ContactPage() {
       <header className="border-b border-border/60">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-6 py-5">
           <Link to="/" className="flex items-center gap-2"><Logo /></Link>
-          <Link to="/" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="h-4 w-4" /> Back home
-          </Link>
+          <BackLink />
         </div>
       </header>
 
@@ -203,5 +201,25 @@ function ContactPage() {
         © {new Date().getFullYear()} Submit Tasks
       </footer>
     </div>
+  );
+}
+
+function BackLink() {
+  const router = useRouter();
+  if (!router.history.canGoBack()) {
+    return (
+      <Link to="/" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="h-4 w-4" /> Back home
+      </Link>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => router.history.back()}
+      className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+    >
+      <ArrowLeft className="h-4 w-4" /> Back
+    </button>
   );
 }
