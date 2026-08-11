@@ -287,9 +287,13 @@ function OrderPage() {
   // Recomputed from the live subtotal so a percentage coupon always tracks the current price.
   const discount = (() => {
     if (!applied) return 0;
-    const raw = applied.discountType === "percent"
-      ? (subtotal * applied.discountValue) / 100
-      : applied.discountValue;
+    const type = String(applied.discountType ?? "").toLowerCase();
+    const isPercent = type.startsWith("percent") || type === "%";
+    let raw = isPercent ? (subtotal * applied.discountValue) / 100 : applied.discountValue;
+    // Fall back to the server-computed discount when the local rule yields nothing.
+    if (!(raw > 0) && applied.serverDiscount > 0) {
+      raw = applied.baseSubtotal > 0 ? (applied.serverDiscount * subtotal) / applied.baseSubtotal : applied.serverDiscount;
+    }
     return Math.round(Math.min(Math.max(raw, 0), subtotal) * 100) / 100;
   })();
   const taxable = Math.max(0, subtotal - discount);
