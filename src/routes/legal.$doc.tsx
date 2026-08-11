@@ -1,4 +1,4 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { getLegalDoc, LEGAL_DOCS } from "@/lib/legal-content";
@@ -34,9 +34,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <header className="border-b border-border/60">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-6 py-5">
           <Link to="/" className="flex items-center gap-2"><Logo /></Link>
-          <Link to="/" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="h-4 w-4" /> Back home
-          </Link>
+          <BackLink />
         </div>
       </header>
       {children}
@@ -44,6 +42,27 @@ function Shell({ children }: { children: React.ReactNode }) {
         © {new Date().getFullYear()} Submit Tasks
       </footer>
     </div>
+  );
+}
+
+function BackLink() {
+  const router = useRouter();
+  const canGoBack = router.history.canGoBack();
+  if (!canGoBack) {
+    return (
+      <Link to="/" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="h-4 w-4" /> Back home
+      </Link>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => router.history.back()}
+      className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+    >
+      <ArrowLeft className="h-4 w-4" /> Back
+    </button>
   );
 }
 
