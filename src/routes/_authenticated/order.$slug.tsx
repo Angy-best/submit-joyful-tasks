@@ -178,7 +178,7 @@ function OrderPage() {
   const [preview, setPreview] = useState<PreviewFile | null>(null);
 
   const [couponInput, setCouponInput] = useState("");
-  const [applied, setApplied] = useState<{ code: string; discountType: string; discountValue: number } | null>(null);
+  const [applied, setApplied] = useState<{ code: string; discountType: string; discountValue: number; serverDiscount: number; baseSubtotal: number } | null>(null);
   const [agreeOrder, setAgreeOrder] = useState(false);
   const [couponBusy, setCouponBusy] = useState(false);
   const [confirmPay, setConfirmPay] = useState(false);
@@ -287,9 +287,13 @@ function OrderPage() {
   // Recomputed from the live subtotal so a percentage coupon always tracks the current price.
   const discount = (() => {
     if (!applied) return 0;
-    const raw = applied.discountType === "percent"
-      ? (subtotal * applied.discountValue) / 100
-      : applied.discountValue;
+    const type = String(applied.discountType ?? "").toLowerCase();
+    const isPercent = type.startsWith("percent") || type === "%";
+    let raw = isPercent ? (subtotal * applied.discountValue) / 100 : applied.discountValue;
+    // Fall back to the server-computed discount when the local rule yields nothing.
+    if (!(raw > 0) && applied.serverDiscount > 0) {
+      raw = applied.baseSubtotal > 0 ? (applied.serverDiscount * subtotal) / applied.baseSubtotal : applied.serverDiscount;
+    }
     return Math.round(Math.min(Math.max(raw, 0), subtotal) * 100) / 100;
   })();
   const taxable = Math.max(0, subtotal - discount);
@@ -321,7 +325,13 @@ function OrderPage() {
         toast.error(r?.error ?? "Invalid coupon");
         return;
       }
-      setApplied({ code: r.code, discountType: r.discount_type, discountValue: Number(r.discount_value) });
+      setApplied({
+        code: r.code,
+        discountType: r.discount_type,
+        discountValue: Number(r.discount_value),
+        serverDiscount: Number(r.discount ?? 0),
+        baseSubtotal: Math.round(subtotal * 100) / 100,
+      });
       toast.success(`Coupon ${r.code} applied`);
     } catch (e: any) {
       setApplied(null);
@@ -545,11 +555,8 @@ function OrderPage() {
           )}
           <div className="rounded-lg border border-border p-3">
             <AgreeCheckbox id="agree-order" checked={agreeOrder} onChange={setAgreeOrder}>
-              I have read and agree to the applicable Order Policies and Terms:{" "}
-              <PolicyLink slug="revision-policy" label="Revision Policy" />,{" "}
-              <PolicyLink slug="refund-policy" label="Refund Policy" />,{" "}
-              <PolicyLink slug="delivery-policy" label="Delivery Policy" /> and{" "}
-              <PolicyLink slug="intellectual-property" label="Intellectual Property & Ownership Policy" />.
+              I have read and agree to the applicable{" "}
+              <PolicyLink slug="terms" label="Order Policies and Terms" />.
             </AgreeCheckbox>
           </div>
           <Button className="w-full" onClick={() => setConfirmPay(true)} disabled={busy || price <= 0 || !agreeOrder}>
