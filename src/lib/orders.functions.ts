@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { computePrice, addBusinessDays } from "@/lib/pricing";
+import { deliveryDaysFor, maxSizeError } from "@/lib/delivery";
 
 const REVISION_PRICE = 5;
 const FREE_REVISIONS = 1;
@@ -141,7 +142,7 @@ export const createOrder = createServerFn({ method: "POST" })
         tax_amount: taxAmount,
         coupon_id: couponId,
         coupon_code: couponCode,
-        delivery_days: service.delivery_days,
+        delivery_days: deliveryDays,
         expected_delivery: expected.toISOString(),
         title: data.title,
         brief: data.brief,
