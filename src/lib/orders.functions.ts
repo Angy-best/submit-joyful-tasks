@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { computePrice, addBusinessDays } from "@/lib/pricing";
+import { deliveryDaysFor, maxSizeError } from "@/lib/delivery";
 
 const REVISION_PRICE = 5;
 const FREE_REVISIONS = 1;
@@ -120,7 +121,10 @@ export const createOrder = createServerFn({ method: "POST" })
     const balance = Number(profile.wallet_balance);
     if (balance < price) throw new Error("Insufficient wallet balance");
 
-    const expected = addBusinessDays(new Date(), service.delivery_days);
+    const sizeError = maxSizeError(service.slug, data.quantity);
+    if (sizeError) throw new Error(sizeError);
+    const deliveryDays = deliveryDaysFor(service.slug, data.quantity, service.delivery_days);
+    const expected = addBusinessDays(new Date(), deliveryDays);
     const { data: order, error: oErr } = await supabase
       .from("orders")
       .insert({
@@ -138,7 +142,7 @@ export const createOrder = createServerFn({ method: "POST" })
         tax_amount: taxAmount,
         coupon_id: couponId,
         coupon_code: couponCode,
-        delivery_days: service.delivery_days,
+        delivery_days: deliveryDays,
         expected_delivery: expected.toISOString(),
         title: data.title,
         brief: data.brief,

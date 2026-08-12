@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { computePrice, countWords, formatUsd, addBusinessDays, formatLongDate, type PricingModel } from "@/lib/pricing";
+import { deliveryDaysFor, maxSizeError } from "@/lib/delivery";
 import { createOrder } from "@/lib/orders.functions";
 import { previewCoupon } from "@/lib/coupons.functions";
 import { AgreeCheckbox, PolicyLink } from "@/components/PolicyLink";
@@ -178,7 +179,7 @@ function OrderPage() {
   const [preview, setPreview] = useState<PreviewFile | null>(null);
 
   const [couponInput, setCouponInput] = useState("");
-  const [applied, setApplied] = useState<{ code: string; discountType: string; discountValue: number; serverDiscount: number; baseSubtotal: number } | null>(null);
+  const [applied, setApplied] = useState<{ code: string; discountType: string; discountValue: number; serverDiscount: number; baseSubtotal: number; minOrder: number } | null>(null);
   const [agreeOrder, setAgreeOrder] = useState(false);
   const [couponBusy, setCouponBusy] = useState(false);
   const [confirmPay, setConfirmPay] = useState(false);
@@ -284,9 +285,11 @@ function OrderPage() {
 
 
   const subtotal = service ? computePrice(model, Number(service.unit_price), quantity) : 0;
+  // A coupon stops applying the moment the live subtotal drops below its minimum.
+  const couponBelowMinimum = !!applied && subtotal < applied.minOrder;
   // Recomputed from the live subtotal so a percentage coupon always tracks the current price.
   const discount = (() => {
-    if (!applied) return 0;
+    if (!applied || couponBelowMinimum) return 0;
     const type = String(applied.discountType ?? "").toLowerCase();
     const isPercent = type.startsWith("percent") || type === "%";
     let raw = isPercent ? (subtotal * applied.discountValue) / 100 : applied.discountValue;
@@ -311,7 +314,9 @@ function OrderPage() {
   const price = Math.max(0, Math.round((taxable + taxAmount) * 100) / 100);
   const balance = Number(profile?.wallet_balance ?? 0);
   const canAfford = price > 0 && balance >= price;
-  const expected = service ? addBusinessDays(new Date(), service.delivery_days) : null;
+  const deliveryDays = service ? deliveryDaysFor(service.slug, quantity, service.delivery_days) : 0;
+  const sizeError = service ? maxSizeError(service.slug, quantity) : null;
+  const expected = service ? addBusinessDays(new Date(), deliveryDays) : null;
 
   async function applyCoupon() {
     if (!service || !couponInput.trim()) return;
@@ -331,6 +336,7 @@ function OrderPage() {
         discountValue: Number(r.discount_value),
         serverDiscount: Number(r.discount ?? 0),
         baseSubtotal: Math.round(subtotal * 100) / 100,
+        minOrder: Number(r.min_order_amount ?? 0),
       });
       toast.success(`Coupon ${r.code} applied`);
     } catch (e: any) {
@@ -400,6 +406,7 @@ function OrderPage() {
     for (const e of extrasSpec) {
       if (e.required && !extras[e.key]) return toast.error(`${e.label} is required`);
     }
+    if (sizeError) return toast.error(sizeError);
     if (price <= 0) return toast.error("Enter enough content to calculate a price");
     if (!canAfford) {
       // Persist as an insufficient-funds draft; user can top up and resume.
@@ -463,7 +470,7 @@ function OrderPage() {
           <p className="mt-2 text-muted-foreground max-w-xl">{service.description}</p>
         </div>
         <div className="text-right text-sm">
-          <p className="inline-flex items-center gap-1 text-muted-foreground"><Clock className="h-3 w-3" /> {service.delivery_days} day delivery</p>
+          <p className="inline-flex items-center gap-1 text-muted-foreground"><Clock className="h-3 w-3" /> {deliveryDays} day delivery</p>
         </div>
       </div>
 
@@ -529,7 +536,12 @@ function OrderPage() {
                   </Button>
                 )}
               </div>
-              {applied && <p className="mt-1 text-xs text-green-600">{applied.code} applied</p>}
+              {applied && !couponBelowMinimum && <p className="mt-1 text-xs text-green-600">{applied.code} applied</p>}
+              {couponBelowMinimum && (
+                <p className="mt-1 text-xs text-destructive">
+                  {applied?.code} needs a minimum order of {formatUsd(applied?.minOrder ?? 0)}, so it no longer applies to this order.
+                </p>
+              )}
             </div>
 
             {discount > 0 && <Row k="Discount" v={`- ${formatUsd(discount)}`} />}
@@ -542,8 +554,9 @@ function OrderPage() {
             <div className="border-t border-border pt-3">
               <div className="flex justify-between pt-2 text-lg font-display"><span>Total</span><span>{formatUsd(price)}</span></div>
             </div>
+            {sizeError && <p className="text-xs text-destructive">{sizeError}</p>}
             <div className="text-xs text-muted-foreground">
-              Delivery: {service.delivery_days} days · Expected {formatLongDate(expected)}
+              Delivery: {deliveryDays} days · Expected {formatLongDate(expected)}
             </div>
           </Card>
           <Card className={`p-4 text-sm flex items-center justify-between ${canAfford ? "" : "border-destructive/60"}`}>
@@ -559,7 +572,7 @@ function OrderPage() {
               <PolicyLink slug="terms" label="Order Policies and Terms" />.
             </AgreeCheckbox>
           </div>
-          <Button className="w-full" onClick={() => setConfirmPay(true)} disabled={busy || price <= 0 || !agreeOrder}>
+          <Button className="w-full" onClick={() => setConfirmPay(true)} disabled={busy || price <= 0 || !agreeOrder || !!sizeError}>
             {busy ? "Placing order…" : `Pay ${formatUsd(price)} & submit`}
           </Button>
           <AlertDialog open={confirmPay} onOpenChange={setConfirmPay}>
