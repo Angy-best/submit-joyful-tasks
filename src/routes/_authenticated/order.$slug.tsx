@@ -572,7 +572,7 @@ function OrderPage() {
               <PolicyLink slug="terms" label="Order Policies and Terms" />.
             </AgreeCheckbox>
           </div>
-          <Button className="w-full" onClick={() => setConfirmPay(true)} disabled={busy || price <= 0 || !agreeOrder}>
+          <Button className="w-full" onClick={() => setConfirmPay(true)} disabled={busy || price <= 0 || !agreeOrder || !!sizeError}>
             {busy ? "Placing order…" : `Pay ${formatUsd(price)} & submit`}
           </Button>
           <AlertDialog open={confirmPay} onOpenChange={setConfirmPay}>
