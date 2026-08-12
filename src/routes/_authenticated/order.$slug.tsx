@@ -313,7 +313,9 @@ function OrderPage() {
   const price = Math.max(0, Math.round((taxable + taxAmount) * 100) / 100);
   const balance = Number(profile?.wallet_balance ?? 0);
   const canAfford = price > 0 && balance >= price;
-  const expected = service ? addBusinessDays(new Date(), service.delivery_days) : null;
+  const deliveryDays = service ? deliveryDaysFor(service.slug, quantity, service.delivery_days) : 0;
+  const sizeError = service ? maxSizeError(service.slug, quantity) : null;
+  const expected = service ? addBusinessDays(new Date(), deliveryDays) : null;
 
   async function applyCoupon() {
     if (!service || !couponInput.trim()) return;
@@ -333,6 +335,7 @@ function OrderPage() {
         discountValue: Number(r.discount_value),
         serverDiscount: Number(r.discount ?? 0),
         baseSubtotal: Math.round(subtotal * 100) / 100,
+        minOrder: Number(r.min_order_amount ?? 0),
       });
       toast.success(`Coupon ${r.code} applied`);
     } catch (e: any) {
