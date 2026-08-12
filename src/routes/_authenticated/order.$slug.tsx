@@ -178,7 +178,7 @@ function OrderPage() {
   const [preview, setPreview] = useState<PreviewFile | null>(null);
 
   const [couponInput, setCouponInput] = useState("");
-  const [applied, setApplied] = useState<{ code: string; discountType: string; discountValue: number; serverDiscount: number; baseSubtotal: number } | null>(null);
+  const [applied, setApplied] = useState<{ code: string; discountType: string; discountValue: number; serverDiscount: number; baseSubtotal: number; minOrder: number } | null>(null);
   const [agreeOrder, setAgreeOrder] = useState(false);
   const [couponBusy, setCouponBusy] = useState(false);
   const [confirmPay, setConfirmPay] = useState(false);
@@ -284,9 +284,11 @@ function OrderPage() {
 
 
   const subtotal = service ? computePrice(model, Number(service.unit_price), quantity) : 0;
+  // A coupon stops applying the moment the live subtotal drops below its minimum.
+  const couponBelowMinimum = !!applied && subtotal < applied.minOrder;
   // Recomputed from the live subtotal so a percentage coupon always tracks the current price.
   const discount = (() => {
-    if (!applied) return 0;
+    if (!applied || couponBelowMinimum) return 0;
     const type = String(applied.discountType ?? "").toLowerCase();
     const isPercent = type.startsWith("percent") || type === "%";
     let raw = isPercent ? (subtotal * applied.discountValue) / 100 : applied.discountValue;
