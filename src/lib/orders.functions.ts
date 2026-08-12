@@ -120,7 +120,10 @@ export const createOrder = createServerFn({ method: "POST" })
     const balance = Number(profile.wallet_balance);
     if (balance < price) throw new Error("Insufficient wallet balance");
 
-    const expected = addBusinessDays(new Date(), service.delivery_days);
+    const sizeError = maxSizeError(service.slug, data.quantity);
+    if (sizeError) throw new Error(sizeError);
+    const deliveryDays = deliveryDaysFor(service.slug, data.quantity, service.delivery_days);
+    const expected = addBusinessDays(new Date(), deliveryDays);
     const { data: order, error: oErr } = await supabase
       .from("orders")
       .insert({
