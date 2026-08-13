@@ -13,6 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 
 import { toast } from "sonner";
 import { generateReceiptPdf, generateWalletReceiptPdf } from "@/lib/receipt";
+import { preparePdfDownload } from "@/lib/pdf-download";
 
 export const Route = createFileRoute("/_authenticated/messages")({
   head: () => ({ meta: [{ title: "Messages · Submit Tasks" }] }),
@@ -77,14 +78,17 @@ function MessagesPage() {
   }
 
   async function downloadReceipt(orderId: string) {
-
+    const downloadTarget = preparePdfDownload();
     try {
       const { data: order, error } = await supabase.from("orders").select("*").eq("id", orderId).maybeSingle();
       if (error || !order) throw new Error("Order not found");
       const { data: prof } = await supabase.from("profiles").select("first_name,last_name").eq("id", order.user_id).maybeSingle();
       const name = prof ? `${prof.first_name ?? ""} ${prof.last_name ?? ""}`.trim() : undefined;
-      generateReceiptPdf(order as any, name);
-    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+      generateReceiptPdf(order as any, name, downloadTarget);
+    } catch (e: any) {
+      downloadTarget?.close();
+      toast.error(e?.message ?? "Failed");
+    }
   }
 
   const all = inbox ?? [];

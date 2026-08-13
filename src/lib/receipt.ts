@@ -1,5 +1,5 @@
 import jsPDF from "jspdf";
-import { savePdfDocument } from "@/lib/pdf-download";
+import { savePdfDocument, type PdfDownloadTarget } from "@/lib/pdf-download";
 import { formatUsd, formatLongDate, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 
 export type ReceiptOrder = {
@@ -38,7 +38,7 @@ function drawLogo(doc: jsPDF, x: number, y: number, size = 36) {
   (doc as any).triangle(i1[0], i1[1], i2[0], i2[1], i3[0], i3[1], "F");
 }
 
-export function generateReceiptPdf(order: ReceiptOrder, customerName?: string) {
+export function generateReceiptPdf(order: ReceiptOrder, customerName?: string, preparedTarget?: PdfDownloadTarget) {
   const doc = new jsPDF({ unit: "pt", format: "letter" });
   const left = 56;
   const right = 556;
@@ -64,9 +64,9 @@ export function generateReceiptPdf(order: ReceiptOrder, customerName?: string) {
   const rows: [string, string][] = [
     ["Order ID", `#${order.order_code}`],
     ["Date", new Date(order.created_at).toLocaleString()],
-    ["Customer", customerName || "—"],
+    ["Customer", customerName || "Not set"],
     ["Service", order.service_name],
-    ["Category", order.category || "—"],
+    ["Category", order.category || "Not set"],
     ["Title", order.title],
     ["Pricing", `${formatUsd(Number(order.unit_price))} ${PRICING_LABEL[order.pricing_model as PricingModel] ?? ""}`],
     ["Quantity", String(Number(order.quantity).toLocaleString())],
@@ -98,7 +98,7 @@ export function generateReceiptPdf(order: ReceiptOrder, customerName?: string) {
   doc.setTextColor(120);
   doc.text("Thank you for your order. This receipt confirms your wallet was charged for the above service.", left, y);
 
-  savePdfDocument(doc, `receipt-${order.order_code}.pdf`);
+  savePdfDocument(doc, `receipt-${order.order_code}.pdf`, preparedTarget);
 }
 
 export type WalletReceipt = {
