@@ -201,7 +201,7 @@ function MessagesPage() {
                             <FileIcon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                             <span className="min-w-0 break-words">{f.name}</span>
                           </div>
-                          <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => download(f.path)}>
+                          <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={(event) => { event.stopPropagation(); download(f.path); }}>
                             <Download className="h-4 w-4 mr-1" /> Download
                           </Button>
                         </li>
@@ -210,14 +210,14 @@ function MessagesPage() {
                   )}
                   {m.category === "Wallet Receipt" && (
                     <div className="mt-3 flex justify-end">
-                      <Button size="sm" onClick={() => downloadWalletReceipt(m)}>
+                      <Button size="sm" onClick={(event) => { event.stopPropagation(); downloadWalletReceipt(m); }}>
                         <Download className="h-4 w-4 mr-1" /> Download receipt (PDF)
                       </Button>
                     </div>
                   )}
                   {m.category === "Receipt" && m.cta_href && (
                     <div className="mt-3 flex justify-end">
-                      <Button size="sm" onClick={() => downloadReceipt(String(m.cta_href).replace(/^\/orders\//, ""))}>
+                      <Button size="sm" onClick={(event) => { event.stopPropagation(); downloadReceipt(String(m.cta_href).replace(/^\/orders\//, "")); }}>
                         <Download className="h-4 w-4 mr-1" /> Download receipt (PDF)
                       </Button>
                     </div>

@@ -13,6 +13,7 @@ import { requestRevision } from "@/lib/orders.functions";
 import { signOrderDeliverable, listOrderRevisions } from "@/lib/admin.functions";
 import { RichTextView } from "@/components/RichTextEditor";
 import { generateDeliverablePdf } from "@/lib/deliverable";
+import { preparePdfDownload } from "@/lib/pdf-download";
 import { ArrowLeft, RefreshCcw, Download, File as FileIcon, Paperclip, Trash2, AlertTriangle } from "lucide-react";
 
 
@@ -301,11 +302,13 @@ function OrderDetail() {
                   className="justify-self-start bg-red-600 text-white hover:bg-red-700 sm:justify-self-end"
                   disabled={downloadingDelivery}
                   onClick={async () => {
+                     const downloadTarget = preparePdfDownload();
                     setDownloadingDelivery(true);
                     try {
-                      await generateDeliverablePdf(order as any);
+                       await generateDeliverablePdf(order as any, undefined, downloadTarget);
                       toast.success("Download started");
                     } catch (e: any) {
+                       downloadTarget?.close();
                       toast.error(e?.message ?? "Could not download the file");
                     } finally {
                       setDownloadingDelivery(false);

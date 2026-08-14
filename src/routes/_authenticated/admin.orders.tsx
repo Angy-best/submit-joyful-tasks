@@ -15,6 +15,7 @@ import { MoreVertical, Download, Receipt } from "lucide-react";
 import { ShareExportMenu } from "@/components/ShareExportMenu";
 import { exportListAsPdf, exportListAsXlsx, type ExportColumn } from "@/lib/export-list";
 import { generateReceiptPdf } from "@/lib/receipt";
+import { preparePdfDownload } from "@/lib/pdf-download";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/admin/orders")({
@@ -93,8 +94,9 @@ function AdminOrders() {
 
   function downloadReceipt() {
     if (!receipt) return;
+    const downloadTarget = preparePdfDownload();
     const name = receipt.profile ? `${receipt.profile.first_name ?? ""} ${receipt.profile.last_name ?? ""}`.trim() : undefined;
-    generateReceiptPdf(receipt.order, name);
+    generateReceiptPdf(receipt.order, name, downloadTarget);
   }
 
   const FILTERS: { key: Filter; label: string }[] = [
