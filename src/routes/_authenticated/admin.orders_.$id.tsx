@@ -12,7 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatUsd, formatLongDate, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 import { RichTextView, RichTextEditor, richTextToPlain, sanitizeRichText } from "@/components/RichTextEditor";
 import { generateDeliverablePdf } from "@/lib/deliverable";
-import { preparePdfDownload } from "@/lib/pdf-download";
+import { preparePdfDownload, saveDownloadUrl } from "@/lib/pdf-download";
 import { ArrowLeft, Download, File as FileIcon, Paperclip, Trash2, RefreshCcw, XCircle, Copy } from "lucide-react";
 
 import { useEffect, useRef, useState } from "react";
@@ -100,12 +100,15 @@ function AdminOrderDetail() {
   const replaceRef = useRef<HTMLInputElement>(null);
   const [replaceIdx, setReplaceIdx] = useState<number | null>(null);
 
-  async function download(path: string) {
+  async function download(path: string, name?: string) {
+    const downloadTarget = preparePdfDownload();
     try {
       const { url } = await sign({ data: { path } });
-      const a = document.createElement("a");
-      a.href = url; a.click();
-    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+      saveDownloadUrl(url, name, downloadTarget);
+    } catch (e: any) {
+      downloadTarget?.close();
+      toast.error(e?.message ?? "Failed");
+    }
   }
 
   async function uploadTo(file: File): Promise<AdminFile | null> {
@@ -275,7 +278,7 @@ function AdminOrderDetail() {
                       <p className="overflow-wrap-anywhere text-xs text-muted-foreground">{a.mime ?? "file"}{a.size ? ` · ${(a.size / 1024).toFixed(0)} KB` : ""}</p>
                     </div>
                   </div>
-                  <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => download(a.path)}>
+                  <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => download(a.path, a.name)}>
                     <Download className="h-4 w-4 mr-1" /> Download
                   </Button>
                 </li>
@@ -310,7 +313,7 @@ function AdminOrderDetail() {
                         {userFiles.map((f, i) => (
                           <li key={i} className="grid grid-cols-1 gap-2 rounded-md border border-border p-2 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
                             <span className="flex min-w-0 items-start gap-2 overflow-wrap-anywhere"><FileIcon className="mt-0.5 h-3 w-3 shrink-0" />{f.name}</span>
-                            <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => download(f.path)}><Download className="h-3 w-3 mr-1" />Download</Button>
+                            <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => download(f.path, f.name)}><Download className="h-3 w-3 mr-1" />Download</Button>
                           </li>
                         ))}
                       </ul>
@@ -324,7 +327,7 @@ function AdminOrderDetail() {
                             {adminFilesArr.map((f, i) => (
                               <li key={i} className="grid grid-cols-1 gap-2 rounded-md border border-border p-2 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
                                 <span className="flex min-w-0 items-start gap-2 overflow-wrap-anywhere"><FileIcon className="mt-0.5 h-3 w-3 shrink-0" />{f.name}</span>
-                                <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => download(f.path)}><Download className="h-3 w-3 mr-1" />Download</Button>
+                                <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => download(f.path, f.name)}><Download className="h-3 w-3 mr-1" />Download</Button>
                               </li>
                             ))}
                           </ul>
@@ -361,7 +364,7 @@ function AdminOrderDetail() {
                           <p className="overflow-wrap-anywhere text-xs text-muted-foreground">{f.mime ?? "file"}{f.size ? ` · ${(f.size / 1024).toFixed(0)} KB` : ""}</p>
                         </div>
                       </div>
-                      <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => download(f.path)}>
+                      <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => download(f.path, f.name)}>
                         <Download className="h-4 w-4 mr-1" /> Download
                       </Button>
                     </li>
@@ -442,7 +445,7 @@ function AdminOrderDetail() {
                           <p className="overflow-wrap-anywhere text-xs text-muted-foreground">{f.mime ?? "file"}{f.size ? ` · ${(f.size / 1024).toFixed(0)} KB` : ""}</p>
                         </div>
                       </div>
-                      <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => download(f.path)}>
+                      <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => download(f.path, f.name)}>
                         <Download className="h-4 w-4 mr-1" /> Download
                       </Button>
                     </li>

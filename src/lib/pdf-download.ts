@@ -3,12 +3,14 @@ import type jsPDF from "jspdf";
 export type PdfDownloadTarget = Window | null;
 
 function needsPdfPreviewTab() {
-  if (typeof navigator === "undefined") return false;
+  if (typeof navigator === "undefined" || typeof window === "undefined") return false;
   const platform = navigator.platform ?? "";
   const userAgent = navigator.userAgent ?? "";
   const isIos = /iPad|iPhone|iPod/.test(userAgent);
   const isTouchMac = platform === "MacIntel" && navigator.maxTouchPoints > 1;
-  return isIos || isTouchMac;
+  const isAndroid = /Android/i.test(userAgent);
+  const isEmbedded = window.self !== window.top;
+  return isIos || isTouchMac || isAndroid || isEmbedded;
 }
 
 /**
@@ -24,6 +26,33 @@ export function preparePdfDownload(): PdfDownloadTarget {
     target.document.body.textContent = "Preparing your PDF...";
   }
   return target;
+}
+
+/**
+ * Open a URL returned by an awaited signing request. Mobile browsers and
+ * embedded previews may discard a hidden anchor click after the await, so a
+ * tab reserved by preparePdfDownload() is used when available.
+ */
+export function saveDownloadUrl(
+  url: string,
+  filename = "download",
+  preparedTarget?: PdfDownloadTarget,
+) {
+  if (preparedTarget) {
+    preparedTarget.location.replace(url);
+    return;
+  }
+
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.rel = "noopener";
+  link.target = "_blank";
+  link.style.position = "fixed";
+  link.style.left = "-9999px";
+  document.body.appendChild(link);
+  link.click();
+  window.setTimeout(() => link.remove(), 1000);
 }
 
 /**
