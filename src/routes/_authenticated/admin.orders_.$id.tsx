@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatUsd, formatLongDate, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 import { RichTextView, RichTextEditor, richTextToPlain, sanitizeRichText } from "@/components/RichTextEditor";
 import { generateDeliverablePdf } from "@/lib/deliverable";
+import { preparePdfDownload } from "@/lib/pdf-download";
 import { ArrowLeft, Download, File as FileIcon, Paperclip, Trash2, RefreshCcw, XCircle, Copy } from "lucide-react";
 
 import { useEffect, useRef, useState } from "react";
@@ -413,10 +414,14 @@ function AdminOrderDetail() {
                   <Button
                     size="sm"
                     className="justify-self-start bg-red-600 text-white hover:bg-red-700 sm:justify-self-end"
-                    onClick={() => {
+                    onClick={async () => {
+                      const downloadTarget = preparePdfDownload();
                       try {
-                        generateDeliverablePdf({ ...(o as any), delivery_body: (o as any).delivery_body }, p ? `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() : undefined);
-                      } catch (e: any) { toast.error(e?.message ?? "Could not build the file"); }
+                        await generateDeliverablePdf({ ...(o as any), delivery_body: (o as any).delivery_body }, p ? `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() : undefined, downloadTarget);
+                      } catch (e: any) {
+                        downloadTarget?.close();
+                        toast.error(e?.message ?? "Could not build the file");
+                      }
                     }}
                   >
                     <Download className="h-4 w-4 mr-1" /> Download file

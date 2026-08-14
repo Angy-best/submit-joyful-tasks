@@ -1,5 +1,5 @@
 import jsPDF from "jspdf";
-import { savePdfDocument } from "@/lib/pdf-download";
+import { savePdfDocument, type PdfDownloadTarget } from "@/lib/pdf-download";
 import { formatUsd, formatLongDate, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 
 export type DeliverableOrder = {
@@ -223,9 +223,9 @@ export function createDeliverablePdf(order: DeliverableOrder, customerName?: str
   return doc;
 }
 
-export async function generateDeliverablePdf(order: DeliverableOrder, customerName?: string) {
+export async function generateDeliverablePdf(order: DeliverableOrder, customerName?: string, preparedTarget?: PdfDownloadTarget) {
   const safeTitle = (order.title || order.service_name || "deliverable").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 60).toLowerCase();
   const filename = `${safeTitle || "deliverable"}-${order.order_code}.pdf`;
   const doc = createDeliverablePdf(order, customerName);
-  savePdfDocument(doc, filename);
+  savePdfDocument(doc, filename, preparedTarget);
 }
