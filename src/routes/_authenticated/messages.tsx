@@ -13,7 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 
 import { toast } from "sonner";
 import { generateReceiptPdf, generateWalletReceiptPdf } from "@/lib/receipt";
-import { preparePdfDownload } from "@/lib/pdf-download";
+import { preparePdfDownload, saveDownloadUrl } from "@/lib/pdf-download";
 
 export const Route = createFileRoute("/_authenticated/messages")({
   head: () => ({ meta: [{ title: "Messages · Submit Tasks" }] }),
@@ -47,17 +47,15 @@ function MessagesPage() {
   }
 
 
-  async function download(path: string) {
+  async function download(path: string, name?: string) {
+    const downloadTarget = preparePdfDownload();
     try {
       const { url } = await sign({ data: { path } });
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "";
-      a.rel = "noopener";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+      saveDownloadUrl(url, name, downloadTarget);
+    } catch (e: any) {
+      downloadTarget?.close();
+      toast.error(e?.message ?? "Failed");
+    }
   }
 
   function downloadWalletReceipt(m: any) {
@@ -201,7 +199,7 @@ function MessagesPage() {
                             <FileIcon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                             <span className="min-w-0 break-words">{f.name}</span>
                           </div>
-                          <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={(event) => { event.stopPropagation(); download(f.path); }}>
+                          <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={(event) => { event.stopPropagation(); download(f.path, f.name); }}>
                             <Download className="h-4 w-4 mr-1" /> Download
                           </Button>
                         </li>

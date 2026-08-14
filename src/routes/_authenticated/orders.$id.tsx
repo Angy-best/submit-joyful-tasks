@@ -13,7 +13,7 @@ import { requestRevision } from "@/lib/orders.functions";
 import { signOrderDeliverable, listOrderRevisions } from "@/lib/admin.functions";
 import { RichTextView } from "@/components/RichTextEditor";
 import { generateDeliverablePdf } from "@/lib/deliverable";
-import { preparePdfDownload } from "@/lib/pdf-download";
+import { preparePdfDownload, saveDownloadUrl } from "@/lib/pdf-download";
 import { ArrowLeft, RefreshCcw, Download, File as FileIcon, Paperclip, Trash2, AlertTriangle } from "lucide-react";
 
 
@@ -94,17 +94,15 @@ function OrderDetail() {
     } catch (e: any) { toast.error(e?.message ?? "Could not request revision"); }
     finally { setSubmitting(false); }
   }
-  async function downloadFile(path: string) {
+  async function downloadFile(path: string, name?: string) {
+    const downloadTarget = preparePdfDownload();
     try {
       const { url } = await signDeliverable({ data: { orderId: id, path } });
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "";
-      a.rel = "noopener";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+      saveDownloadUrl(url, name, downloadTarget);
+    } catch (e: any) {
+      downloadTarget?.close();
+      toast.error(e?.message ?? "Failed");
+    }
   }
 
   if (!order) return <AppShell><p>Loading…</p></AppShell>;
@@ -177,7 +175,7 @@ function OrderDetail() {
                     {userFiles.map((f, i) => (
                           <li key={i} className="grid grid-cols-1 gap-2 rounded-md border border-border p-2 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
                             <span className="flex min-w-0 items-start gap-2 overflow-wrap-anywhere"><FileIcon className="mt-0.5 h-3 w-3 shrink-0" />{f.name}</span>
-                            <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => downloadFile(f.path)}><Download className="h-3 w-3 mr-1" />Download</Button>
+                            <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => downloadFile(f.path, f.name)}><Download className="h-3 w-3 mr-1" />Download</Button>
                       </li>
                     ))}
                   </ul>
@@ -191,7 +189,7 @@ function OrderDetail() {
                         {adminFiles.map((f: any, i: number) => (
                           <li key={i} className="grid grid-cols-1 gap-2 rounded-md border border-border p-2 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
                             <span className="flex min-w-0 flex-1 items-start gap-2 overflow-wrap-anywhere"><FileIcon className="mt-0.5 h-3 w-3 shrink-0" />{f.name}</span>
-                            <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => downloadFile(f.path)}><Download className="h-3 w-3 mr-1" />Download</Button>
+                            <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => downloadFile(f.path, f.name)}><Download className="h-3 w-3 mr-1" />Download</Button>
                           </li>
                         ))}
                       </ul>
@@ -336,7 +334,7 @@ function OrderDetail() {
                           <p className="overflow-wrap-anywhere text-xs text-muted-foreground">{f.mime ?? "file"}{f.size ? ` · ${(f.size / 1024).toFixed(0)} KB` : ""}</p>
                       </div>
                     </div>
-                      <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => downloadFile(f.path)}>
+                      <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => downloadFile(f.path, f.name)}>
                       <Download className="h-4 w-4 mr-1" /> Download
                     </Button>
                   </li>
