@@ -414,10 +414,10 @@ function AdminOrderDetail() {
                   <Button
                     size="sm"
                     className="justify-self-start bg-red-600 text-white hover:bg-red-700 sm:justify-self-end"
-                    onClick={() => {
+                    onClick={async () => {
                       const downloadTarget = preparePdfDownload();
                       try {
-                        generateDeliverablePdf({ ...(o as any), delivery_body: (o as any).delivery_body }, p ? `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() : undefined, downloadTarget);
+                        await generateDeliverablePdf({ ...(o as any), delivery_body: (o as any).delivery_body }, p ? `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() : undefined, downloadTarget);
                       } catch (e: any) {
                         downloadTarget?.close();
                         toast.error(e?.message ?? "Could not build the file");
