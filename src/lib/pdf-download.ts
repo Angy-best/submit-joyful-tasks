@@ -2,57 +2,39 @@ import type jsPDF from "jspdf";
 
 export type PdfDownloadTarget = Window | null;
 
-function needsPdfPreviewTab() {
-  if (typeof navigator === "undefined" || typeof window === "undefined") return false;
-  const platform = navigator.platform ?? "";
-  const userAgent = navigator.userAgent ?? "";
-  const isIos = /iPad|iPhone|iPod/.test(userAgent);
-  const isTouchMac = platform === "MacIntel" && navigator.maxTouchPoints > 1;
-  const isAndroid = /Android/i.test(userAgent);
-  const isEmbedded = window.self !== window.top;
-  return isIos || isTouchMac || isAndroid || isEmbedded;
-}
-
-/**
- * Reserve a browser tab while the tap is still active. iOS Safari blocks a
- * PDF tab opened after an awaited request because it no longer counts as a
- * direct user action.
- */
 export function preparePdfDownload(): PdfDownloadTarget {
-  if (typeof window === "undefined" || !needsPdfPreviewTab()) return null;
-  const target = window.open("", "_blank");
-  if (target) {
-    target.document.title = "Preparing PDF";
-    target.document.body.textContent = "Preparing your PDF...";
-  }
-  return target;
+  // Kept for call-site compatibility. Opening a reserved tab sends Android
+  // users to Chrome instead of saving the file, so downloads now stay in-page.
+  return null;
 }
 
-/**
- * Open a URL returned by an awaited signing request. Mobile browsers and
- * embedded previews may discard a hidden anchor click after the await, so a
- * tab reserved by preparePdfDownload() is used when available.
- */
-export function saveDownloadUrl(
-  url: string,
-  filename = "download",
-  preparedTarget?: PdfDownloadTarget,
-) {
-  if (preparedTarget) {
-    preparedTarget.location.replace(url);
-    return;
-  }
-
+function clickDownload(url: string, filename: string) {
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
   link.rel = "noopener";
-  link.target = "_blank";
-  link.style.position = "fixed";
-  link.style.left = "-9999px";
+  link.style.display = "none";
   document.body.appendChild(link);
   link.click();
   window.setTimeout(() => link.remove(), 1000);
+}
+
+export async function saveDownloadUrl(
+  url: string,
+  filename = "download",
+  _preparedTarget?: PdfDownloadTarget,
+) {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("Download failed");
+    const blobUrl = URL.createObjectURL(await response.blob());
+    clickDownload(blobUrl, filename);
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+  } catch {
+    // Signed storage URLs include attachment headers. Keep this fallback in
+    // the current page and never open a missing Lovable route in a new tab.
+    clickDownload(url, filename);
+  }
 }
 
 /**
@@ -66,26 +48,10 @@ export function savePdfDocument(doc: jsPDF, filename: string, preparedTarget?: P
   const blob = doc.output("blob");
   const url = URL.createObjectURL(blob);
 
-  const previewTarget = preparedTarget ?? preparePdfDownload();
-  if (previewTarget) {
-    previewTarget.location.replace(url);
-    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    return;
-  }
-
   try {
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = safe;
-    link.rel = "noopener";
-    link.style.position = "fixed";
-    link.style.left = "-9999px";
-    document.body.appendChild(link);
-    link.click();
-    window.setTimeout(() => link.remove(), 1000);
+    clickDownload(url, safe);
   } catch {
-    const opened = window.open(url, "_blank", "noopener");
-    if (!opened) window.location.assign(url);
+    doc.save(safe);
   }
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

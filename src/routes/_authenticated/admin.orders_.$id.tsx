@@ -104,7 +104,7 @@ function AdminOrderDetail() {
     const downloadTarget = preparePdfDownload();
     try {
       const { url } = await sign({ data: { path } });
-      saveDownloadUrl(url, name, downloadTarget);
+      await saveDownloadUrl(url, name, downloadTarget);
     } catch (e: any) {
       downloadTarget?.close();
       toast.error(e?.message ?? "Failed");
