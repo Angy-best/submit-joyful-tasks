@@ -98,7 +98,7 @@ function OrderDetail() {
     const downloadTarget = preparePdfDownload();
     try {
       const { url } = await signDeliverable({ data: { orderId: id, path } });
-      saveDownloadUrl(url, name, downloadTarget);
+      await saveDownloadUrl(url, name, downloadTarget);
     } catch (e: any) {
       downloadTarget?.close();
       toast.error(e?.message ?? "Failed");
