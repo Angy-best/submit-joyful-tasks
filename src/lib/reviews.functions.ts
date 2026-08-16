@@ -17,6 +17,23 @@ export const listPublicReviews = createServerFn({ method: "GET" }).handler(async
   return data ?? [];
 });
 
+export const submitMyReview = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) =>
+    z.object({ rating: z.number().int().min(1).max(5), body: z.string().trim().min(10).max(2000) }).parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("support_tickets" as any).insert({
+      user_id: context.userId,
+      subject: "Feedback: Customer review",
+      body: `Stars: ${data.rating}/5\n\nFeedback:\n${data.body}`,
+      status: "open",
+    } as any);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
 export const adminShareTicket = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) =>
