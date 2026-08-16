@@ -86,20 +86,28 @@ function Landing() {
           <div className="mt-24">
             <h2 className="font-display text-4xl text-center">What customers are saying</h2>
             <div className="mt-10 grid gap-6 md:grid-cols-3">
-              {reviews!.map((r: any) => (
+              {reviews!.map((r: any) => {
+                const rating = Number(r.rating) || 0;
+                return (
                 <div key={r.id} className="rounded-2xl border border-border bg-card p-6">
-                  {typeof r.rating === "number" && (
-                    <div className="flex gap-0.5">
-                      {Array.from({ length: 5 }).map((_, i) => (
-                        <Star key={i} className={"h-4 w-4 " + (i < r.rating ? "fill-accent text-accent" : "text-muted-foreground/40")} />
-                      ))}
+                  {rating > 0 && (
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex gap-0.5">
+                        {Array.from({ length: 5 }).map((_, i) => (
+                          <Star key={i} className={"h-4 w-4 " + (i < rating ? "fill-red-600 text-red-600" : "fill-transparent text-muted-foreground/40")} />
+                        ))}
+                      </div>
+                      <span className="text-xs font-medium text-muted-foreground">{rating}/5</span>
                     </div>
                   )}
                   <p className="mt-3 text-sm whitespace-pre-wrap">{r.body}</p>
                   <p className="mt-4 text-xs text-muted-foreground">by {r.author_name}</p>
 
+
                 </div>
-              ))}
+                );
+              })}
+
             </div>
           </div>
         )}

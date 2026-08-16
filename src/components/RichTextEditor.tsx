@@ -1,8 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Clipboard, Copy, Eraser,
   Highlighter, Italic, Link, List, ListOrdered, Redo2, Replace, Scissors,
-  Strikethrough, Subscript, Superscript, Underline, Undo2,
+  Strikethrough, Subscript, Superscript, Underline, Undo2, ChevronUp, ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -29,7 +29,7 @@ export function sanitizeRichText(html: string): string {
       for (const attr of Array.from(child.attributes)) {
         const name = attr.name.toLowerCase();
         const keepHref = child.tagName === "A" && name === "href" && /^(https?:|mailto:)/i.test(attr.value);
-        const keepStyle = name === "style" && /^(?:\s*(?:color|background-color|text-align)\s*:\s*(?:#[0-9a-f]{3,8}|rgb\([\d\s,.%]+\)|[a-z]+|left|right|center|justify)\s*;?\s*)+$/i.test(attr.value);
+        const keepStyle = name === "style" && /^(?:\s*(?:color|background-color|text-align|line-height)\s*:\s*(?:#[0-9a-f]{3,8}|rgb\([\d\s,.%]+\)|[a-z]+|left|right|center|justify|[\d.]+)\s*;?\s*)+$/i.test(attr.value);
         if (!keepHref && !keepStyle) child.removeAttribute(attr.name);
       }
       if (child.tagName === "A") {
@@ -96,6 +96,7 @@ export function RichTextEditor({
   autoSaveKey?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [lineHeight, setLineHeight] = useState(1.6);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -123,6 +124,19 @@ export function RichTextEditor({
   function exec(cmd: string, value?: string) {
     ref.current?.focus();
     document.execCommand(cmd, false, value);
+    emit();
+  }
+
+
+  function applyLineHeight(next: number) {
+    const value = Math.min(3, Math.max(1, Math.round(next * 10) / 10));
+    setLineHeight(value);
+    const root = ref.current;
+    if (!root) return;
+    root.style.lineHeight = String(value);
+    for (const child of Array.from(root.children) as HTMLElement[]) {
+      child.style.lineHeight = String(value);
+    }
     emit();
   }
 
@@ -180,6 +194,17 @@ export function RichTextEditor({
             <Icon className="h-4 w-4" />
           </Button>
         ))}
+        <div className="flex items-center gap-0.5 rounded-md border border-border px-1" title="Line spacing">
+          <span className="sr-only">Line spacing</span>
+          <div className="flex flex-col justify-center gap-[2px] py-1" aria-hidden>
+            <span className="block h-[1.5px] w-3.5 bg-muted-foreground" />
+            <span className="block h-[1.5px] w-3.5 bg-muted-foreground" />
+            <span className="block h-[1.5px] w-3.5 bg-muted-foreground" />
+          </div>
+          <button type="button" aria-label="Decrease line spacing" title="Decrease line spacing" onMouseDown={(e) => e.preventDefault()} onClick={() => applyLineHeight(lineHeight - 0.1)} className="text-muted-foreground hover:text-foreground"><ChevronDown className="h-3.5 w-3.5" /></button>
+          <button type="button" aria-label="Increase line spacing" title="Increase line spacing" onMouseDown={(e) => e.preventDefault()} onClick={() => applyLineHeight(lineHeight + 0.1)} className="text-muted-foreground hover:text-foreground"><ChevronUp className="h-3.5 w-3.5" /></button>
+          <span className="px-1 text-[11px] tabular-nums text-muted-foreground">{lineHeight.toFixed(1)}</span>
+        </div>
         <Button type="button" variant="ghost" size="icon" title="Hyperlink" aria-label="Hyperlink" onMouseDown={(e) => e.preventDefault()} onClick={addLink} className="h-8 w-8 text-muted-foreground"><Link className="h-4 w-4" /></Button>
         <Button type="button" variant="ghost" size="icon" title="Find and replace" aria-label="Find and replace" onClick={findReplace} className="h-8 w-8 text-muted-foreground"><Replace className="h-4 w-4" /></Button>
         <label className="relative flex h-8 w-8 cursor-pointer items-center justify-center text-muted-foreground" title="Text color">
@@ -217,7 +242,7 @@ export function RichTextEditor({
           document.execCommand("insertHTML", false, html ? sanitizeRichText(html) : text.replace(/\n/g, "<br>"));
           emit();
         }}
-        style={{ minHeight }}
+        style={{ minHeight, lineHeight }}
         className="rich-text w-full overflow-auto break-words px-3 py-2 text-sm outline-none [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 empty:before:text-muted-foreground empty:before:content-[attr(data-placeholder)]"
       />
     </div>

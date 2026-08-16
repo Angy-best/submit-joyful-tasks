@@ -150,13 +150,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
             )}
           </Link>
-          <div className="flex items-center gap-3">
+          <Link to="/profile" className="flex items-center gap-3 rounded-full py-1 pl-1 pr-3 transition-colors hover:bg-secondary" aria-label="Open your profile">
             <div className="grid h-9 w-9 place-items-center rounded-full bg-primary text-primary-foreground text-sm font-semibold">{initials}</div>
             <div className="text-sm">
               <p className="font-medium leading-tight">{profile?.first_name} {profile?.last_name}</p>
               <p className="text-xs text-muted-foreground">{profile?.user_code}</p>
             </div>
-          </div>
+          </Link>
+
         </header>
         <main className="mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-10">
           {children}
