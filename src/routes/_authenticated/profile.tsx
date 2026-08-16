@@ -196,7 +196,7 @@ function ProfilePage() {
       <PersonalizationCard current={profile?.theme ?? "light"} save={savePrefs} qc={qc} />
       <TwoFactorPinCard />
       <ReportBugCard submit={submitTicket} />
-      <PhoneNotificationsCard />
+      <DropReviewCard />
 
 
       <DangerZoneCard status={(profile as any)?.status ?? "active"} />
