@@ -771,29 +771,71 @@ function ChangeLink({
   );
 }
 
-function PhoneNotificationsCard() {
-  const [status, setStatus] = useState<string>("default");
-  useEffect(() => {
-    if (typeof window !== "undefined" && "Notification" in window) setStatus(Notification.permission);
-  }, []);
+function DropReviewCard() {
+  const [open, setOpen] = useState(false);
+  const [rating, setRating] = useState(5);
+  const [body, setBody] = useState("");
+  const [busy, setBusy] = useState(false);
+  const send = useServerFn(submitMyReview);
 
-  async function enable() {
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (body.trim().length < 10) { toast.error("Please write at least 10 characters"); return; }
+    setBusy(true);
     try {
-      await requestPhoneNotifications();
-      setStatus("granted");
-      toast.success("Phone notifications enabled");
-    } catch (e: any) { toast.error(e?.message ?? "Could not enable notifications"); }
+      await send({ data: { rating, body: body.trim() } });
+      toast.success("Thanks for your review");
+      setBody(""); setRating(5); setOpen(false);
+    } catch (e: any) { toast.error(e?.message ?? "Could not send your review"); }
+    finally { setBusy(false); }
   }
 
   return (
     <Card className="mt-6 p-6">
-      <h3 className="font-display text-lg">Phone notifications</h3>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Get an alert on your phone when a task is delivered or a revision is delivered. Nothing else sends a phone alert.
-      </p>
-      {status === "granted"
-        ? <p className="mt-3 text-sm font-medium text-green-600">Enabled on this device</p>
-        : <Button className="mt-3" variant="outline" onClick={enable}>Enable notifications</Button>}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h3 className="font-display text-lg">Drop a review</h3>
+          <p className="mt-1 text-sm text-muted-foreground">Tell us what you think about Submit Tasks. We may feature it on our landing page.</p>
+        </div>
+        <Button className="bg-red-600 text-white hover:bg-red-700" onClick={() => setOpen(true)}>Submit</Button>
+      </div>
+
+      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setBody(""); setRating(5); } }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Drop a review</DialogTitle>
+            <DialogDescription>Choose a star rating, then tell us about your experience.</DialogDescription>
+          </DialogHeader>
+          <form className="grid gap-3" onSubmit={submit}>
+            <div className="flex items-center gap-1">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  aria-label={`${n} star${n > 1 ? "s" : ""}`}
+                  onClick={() => setRating(n)}
+                  className="p-0.5"
+                >
+                  <Star className={"h-7 w-7 " + (n <= rating ? "fill-red-600 text-red-600" : "text-muted-foreground/40")} />
+                </button>
+              ))}
+              <span className="ml-2 text-sm text-muted-foreground">{rating}/5</span>
+            </div>
+            <Textarea
+              rows={6}
+              autoFocus
+              placeholder="What did you like, and what can we do better?"
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            />
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={busy} className="bg-red-600 text-white hover:bg-red-700">{busy ? "Sending…" : "Submit"}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }
+
