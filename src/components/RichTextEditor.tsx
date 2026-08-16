@@ -29,7 +29,7 @@ export function sanitizeRichText(html: string): string {
       for (const attr of Array.from(child.attributes)) {
         const name = attr.name.toLowerCase();
         const keepHref = child.tagName === "A" && name === "href" && /^(https?:|mailto:)/i.test(attr.value);
-        const keepStyle = name === "style" && /^(?:\s*(?:color|background-color|text-align|line-height)\s*:\s*(?:#[0-9a-f]{3,8}|rgb\([\d\s,.%]+\)|[a-z]+|left|right|center|justify|[\\d.]+)\s*;?\s*)+$/i.test(attr.value);
+        const keepStyle = name === "style" && /^(?:\s*(?:color|background-color|text-align|line-height)\s*:\s*(?:#[0-9a-f]{3,8}|rgb\([\d\s,.%]+\)|[a-z]+|left|right|center|justify|[\d.]+)\s*;?\s*)+$/i.test(attr.value);
         if (!keepHref && !keepStyle) child.removeAttribute(attr.name);
       }
       if (child.tagName === "A") {
