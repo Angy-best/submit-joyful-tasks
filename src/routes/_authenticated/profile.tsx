@@ -11,7 +11,9 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { promoteSelfToAdmin } from "@/lib/admin.functions";
 import { updateMyProfile, updateMyPreferences, deactivateMyAccount, reactivateMyAccount, deleteMyAccount, sendContactChangeCode, changeMyContactDetail } from "@/lib/profile.functions";
-import { requestPhoneNotifications } from "@/hooks/useDeliveryNotifications";
+import { submitMyReview } from "@/lib/reviews.functions";
+import { Star } from "lucide-react";
+
 import { useRouter } from "@tanstack/react-router";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
