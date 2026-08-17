@@ -659,6 +659,99 @@ export type Database = {
           },
         ]
       }
+      referral_accounts: {
+        Row: {
+          code: string
+          created_at: string
+          joined_at: string
+          payout_email: string | null
+          payout_first_name: string | null
+          payout_last_name: string | null
+          payout_paypal_email: string | null
+          payout_submitted_at: string | null
+          user_id: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          joined_at?: string
+          payout_email?: string | null
+          payout_first_name?: string | null
+          payout_last_name?: string | null
+          payout_paypal_email?: string | null
+          payout_submitted_at?: string | null
+          user_id: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          joined_at?: string
+          payout_email?: string | null
+          payout_first_name?: string | null
+          payout_last_name?: string | null
+          payout_paypal_email?: string | null
+          payout_submitted_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      referral_signups: {
+        Row: {
+          created_at: string
+          id: string
+          referred_user_id: string
+          referrer_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          referred_user_id: string
+          referrer_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          referred_user_id?: string
+          referrer_id?: string
+        }
+        Relationships: []
+      }
+      referral_withdrawals: {
+        Row: {
+          amount: number
+          created_at: string
+          email: string
+          first_name: string
+          id: string
+          last_name: string
+          paypal_email: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          amount?: number
+          created_at?: string
+          email: string
+          first_name: string
+          id?: string
+          last_name: string
+          paypal_email: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          email?: string
+          first_name?: string
+          id?: string
+          last_name?: string
+          paypal_email?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       revisions: {
         Row: {
           admin_files: Json
