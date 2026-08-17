@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { PRICING_LABEL, formatUsd, type PricingModel } from "@/lib/pricing";
+import { PRICING_LABEL, formatUsd, UPLOADED_PAGES_SLUGS, type PricingModel } from "@/lib/pricing";
 
 type ServiceRow = {
   id: string;
@@ -14,14 +14,6 @@ type ServiceRow = {
   unit_price: number;
 };
 
-// Slugs whose per_page quantity comes from uploaded PDF pages, reflect that in the pricing label.
-const UPLOADED_PAGES_SLUGS = new Set<string>([
-  "ebook-formatting",
-  "survey-to-report",
-  "key-findings-doc",
-  "research-insights-summary",
-  "spreadsheet-narrative",
-]);
 
 // Per-slug label overrides for flat-fee services that the pricing sheet expresses in different units.
 const PER_PROJECT_LABEL_OVERRIDES: Record<string, string> = {

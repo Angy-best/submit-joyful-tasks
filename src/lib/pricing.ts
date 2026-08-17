@@ -27,6 +27,21 @@ export const QUANTITY_LABEL: Record<PricingModel, string> = {
   per_project: "project",
 };
 
+// Services priced per uploaded page: the quantity is the page count of the
+// document the customer uploads, never a number they type in.
+export const UPLOADED_PAGES_SLUGS = new Set<string>([
+  "ebook-formatting",
+  "survey-to-report",
+  "key-findings-doc",
+  "research-insights-summary",
+  "spreadsheet-narrative",
+  "proofread-translated-document",
+  "document-translation",
+  "article-to-pdf",
+  "proposal-doc-creation",
+]);
+
+
 export function computePrice(model: PricingModel, unitPrice: number, quantity: number): number {
   if (model === "per_project") return round2(unitPrice);
   const q = model === "per_minute" ? Math.ceil(quantity) : Math.max(0, Math.round(quantity));
