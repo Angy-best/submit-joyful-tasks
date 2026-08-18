@@ -13,6 +13,8 @@ import { promoteSelfToAdmin } from "@/lib/admin.functions";
 import { updateMyProfile, updateMyPreferences, deactivateMyAccount, reactivateMyAccount, deleteMyAccount, sendContactChangeCode, changeMyContactDetail } from "@/lib/profile.functions";
 import { submitMyReview } from "@/lib/reviews.functions";
 import { Star } from "lucide-react";
+import { ReferralProgramCard } from "@/components/ReferralProgramCard";
+
 
 import { useRouter } from "@tanstack/react-router";
 import {
@@ -199,6 +201,8 @@ function ProfilePage() {
       <TwoFactorPinCard />
       <ReportBugCard submit={submitTicket} />
       <DropReviewCard />
+      <ReferralProgramCard />
+
 
 
       <DangerZoneCard status={(profile as any)?.status ?? "active"} />
@@ -797,7 +801,7 @@ function DropReviewCard() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h3 className="font-display text-lg">Drop a review</h3>
-          <p className="mt-1 text-sm text-muted-foreground">Tell us what you think about Submit Tasks. We may feature it on our landing page.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Tell us what you think about Submit Tasks.</p>
         </div>
         <Button className="bg-red-600 text-white hover:bg-red-700" onClick={() => setOpen(true)}>Submit</Button>
       </div>

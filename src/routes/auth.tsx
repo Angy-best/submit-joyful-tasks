@@ -15,10 +15,16 @@ import { Logo } from "@/components/Logo";
 import { Check, X } from "lucide-react";
 import { checkLoginAccess, reportCustomerLoginFailure } from "@/lib/login-security.functions";
 import { AgreeCheckbox, PolicyLink } from "@/components/PolicyLink";
+import { attachReferral } from "@/lib/referrals.functions";
 
 
 
-const authSearchSchema = z.object({ mode: z.enum(["login", "signup"]).optional() });
+
+const authSearchSchema = z.object({
+  mode: z.enum(["login", "signup"]).optional(),
+  ref: z.string().max(64).optional(),
+});
+
 
 export const Route = createFileRoute("/auth")({
   validateSearch: (s) => authSearchSchema.parse(s),
@@ -44,9 +50,11 @@ function checkPw(pw: string): PwChecks {
 const pwAllOk = (c: PwChecks) => c.length && c.upper && c.lower && c.number && c.special;
 
 function AuthPage() {
-  const { mode } = Route.useSearch();
+  const { mode, ref } = Route.useSearch();
   const navigate = useNavigate();
-  const [isSignup, setIsSignup] = useState(mode === "signup");
+  const [isSignup, setIsSignup] = useState(mode === "signup" || !!ref);
+  const attachRef = useServerFn(attachReferral);
+
   const [busy, setBusy] = useState(false);
   const [country, setCountry] = useState("");
   const [dial, setDial] = useState("");
@@ -142,7 +150,10 @@ function AuthPage() {
       options: { emailRedirectTo: window.location.origin, data: { first_name, last_name, country, phone } },
     });
     if (error) { toast.error(error.message); setBusy(false); return; }
+    // Credit the member whose referral link brought this signup.
+    if (ref) { try { await attachRef({ data: { code: ref } }); } catch { /* referral is optional */ } }
     toast.success("Welcome! Your account is ready.");
+
     navigate({ to: "/dashboard", replace: true });
   }
 

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { computePrice, countWords, formatUsd, addBusinessDays, formatLongDate, type PricingModel } from "@/lib/pricing";
+import { computePrice, countWords, formatUsd, addBusinessDays, formatLongDate, UPLOADED_PAGES_SLUGS, type PricingModel } from "@/lib/pricing";
 import { deliveryDaysFor, maxSizeError } from "@/lib/delivery";
 import { createOrder } from "@/lib/orders.functions";
 import { previewCoupon } from "@/lib/coupons.functions";
@@ -86,14 +86,9 @@ const UPLOAD_FIELDS = new Set<FieldKey>([
   "file_upload","audio_upload","image_upload","document_upload","video_upload","spreadsheet_upload",
 ]);
 
-// Services that derive their per_page quantity from the page count of uploaded PDF documents.
-const UPLOADED_PAGES_SLUGS = new Set<string>([
-  "ebook-formatting",
-  "survey-to-report",
-  "key-findings-doc",
-  "research-insights-summary",
-  "spreadsheet-narrative",
-]);
+// Services that derive their quantity from the page count of uploaded documents
+// live in UPLOADED_PAGES_SLUGS (see @/lib/pricing).
+
 
 type Attachment = { field: FieldKey; path: string; name: string; size: number; mime: string; durationMinutes?: number; pageCount?: number };
 
@@ -253,12 +248,14 @@ function OrderPage() {
     return attachments.reduce((sum, a) => sum + (a.durationMinutes ?? 0), 0);
   }, [attachments, model]);
 
-  // For services whose quantity comes from uploaded PDF pages.
+  // For services priced per uploaded page: sum the detected page count of every uploaded document.
   const usesUploadedPages = !!service && UPLOADED_PAGES_SLUGS.has(service.slug);
+  const PAGE_COUNT_FIELDS = new Set<FieldKey>(["document_upload", "file_upload", "spreadsheet_upload"]);
   const detectedPages = useMemo(() => {
     if (!usesUploadedPages) return 0;
-    return attachments.reduce((sum, a) => sum + (a.field === "document_upload" ? (a.pageCount ?? 0) : 0), 0);
-  }, [attachments, usesUploadedPages]);
+    return attachments.reduce((sum, a) => sum + (PAGE_COUNT_FIELDS.has(a.field) ? (a.pageCount ?? 0) : 0), 0);
+  }, [attachments, usesUploadedPages]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   const lengthRequired = required.includes("length" as FieldKey);
   const hasLengthField = allFields.includes("length" as FieldKey);
@@ -360,9 +357,14 @@ function OrderPage() {
       let pageCount: number | undefined;
       if (field === "audio_upload") durationMinutes = await detectDurationMinutes(file, "audio");
       else if (field === "video_upload") durationMinutes = await detectDurationMinutes(file, "video");
-      else if (field === "document_upload" && UPLOADED_PAGES_SLUGS.has(service.slug)) {
-        pageCount = await detectDocumentPageCount(file);
+      else if (
+        UPLOADED_PAGES_SLUGS.has(service.slug) &&
+        (field === "document_upload" || field === "file_upload" || field === "spreadsheet_upload")
+      ) {
+        // Count the pages of the uploaded document, that page count is the billed quantity.
+        pageCount = (await detectDocumentPageCount(file)) ?? 1;
       }
+
       setAttachments((a) => [...a, { field, path, name: file.name, size: file.size, mime: file.type || "", durationMinutes, pageCount }]);
 
     } catch (e: any) {
@@ -395,7 +397,7 @@ function OrderPage() {
       if (f === "task_title" && !title.trim()) return toast.error("Task title is required");
       if (f === "brief_instructions" && !brief.trim()) return toast.error("Brief instructions are required");
       if (f === "input_text" && !richTextToPlain(inputText).trim()) return toast.error("Input text is required");
-      if (f === "length" && !(length > 0) && model !== "per_minute") return toast.error("Please enter a length / quantity");
+      if (f === "length" && !(length > 0) && model !== "per_minute" && !usesUploadedPages) return toast.error("Please enter a length / quantity");
       if (f === "dimensions_px" && !(Number(extras.dimension_height) > 0 && Number(extras.dimension_width) > 0)) {
         return toast.error("Please enter both height and width in pixels");
       }
@@ -641,6 +643,9 @@ function FieldInput(props: {
 
   // Auto-detected minutes: hide the length input entirely for per_minute services.
   if (f === "length" && props.model === "per_minute") return null;
+  // Page count comes from the uploaded file, never from a typed number.
+  if (f === "length" && props.usesUploadedPages) return null;
+
 
   if (f === "task_title") {
     const MAX = 200;
@@ -713,7 +718,8 @@ function FieldInput(props: {
   // Upload fields
   const mine = props.attachments.map((a, i) => ({ a, i })).filter(({ a }) => a.field === f);
   const showDuration = props.model === "per_minute" && (f === "audio_upload" || f === "video_upload");
-  const isPdfPagesUpload = props.usesUploadedPages && f === "document_upload";
+  const isPdfPagesUpload =
+    props.usesUploadedPages && (f === "document_upload" || f === "file_upload" || f === "spreadsheet_upload");
   const accept = isPdfPagesUpload ? ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" : (UPLOAD_ACCEPT[f] ?? "");
   const hasFile = mine.length > 0;
   return (
@@ -728,12 +734,16 @@ function FieldInput(props: {
         />
       )}
       {isPdfPagesUpload && !hasFile && (
-        <p className="mt-1 text-xs text-muted-foreground">Upload a PDF or Word (.docx) file.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Upload a PDF or Word (.docx) file. This task is charged per uploaded page, so we count the pages in your file.</p>
       )}
       {props.uploading && <p className="mt-1 text-xs text-muted-foreground">Uploading…</p>}
       {showDuration && props.detectedMinutes > 0 && (
         <p className="mt-1 text-xs text-muted-foreground">Detected duration: {props.detectedMinutes} minute{props.detectedMinutes === 1 ? "" : "s"}.</p>
       )}
+      {isPdfPagesUpload && props.detectedPages > 0 && (
+        <p className="mt-1 text-xs text-muted-foreground">Detected {props.detectedPages} page{props.detectedPages === 1 ? "" : "s"} in your upload.</p>
+      )}
+
       {hasFile && (
         <ul className="mt-2 space-y-1">
           {mine.map(({ a, i }) => (
