@@ -199,6 +199,8 @@ function ProfilePage() {
       <TwoFactorPinCard />
       <ReportBugCard submit={submitTicket} />
       <DropReviewCard />
+      <ReferralProgramCard />
+
 
 
       <DangerZoneCard status={(profile as any)?.status ?? "active"} />
