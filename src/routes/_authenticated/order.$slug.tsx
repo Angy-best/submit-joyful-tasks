@@ -86,14 +86,9 @@ const UPLOAD_FIELDS = new Set<FieldKey>([
   "file_upload","audio_upload","image_upload","document_upload","video_upload","spreadsheet_upload",
 ]);
 
-// Services that derive their per_page quantity from the page count of uploaded PDF documents.
-const UPLOADED_PAGES_SLUGS = new Set<string>([
-  "ebook-formatting",
-  "survey-to-report",
-  "key-findings-doc",
-  "research-insights-summary",
-  "spreadsheet-narrative",
-]);
+// Services that derive their quantity from the page count of uploaded documents
+// live in UPLOADED_PAGES_SLUGS (see @/lib/pricing).
+
 
 type Attachment = { field: FieldKey; path: string; name: string; size: number; mime: string; durationMinutes?: number; pageCount?: number };
 
