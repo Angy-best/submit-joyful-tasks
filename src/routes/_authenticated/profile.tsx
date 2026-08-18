@@ -13,6 +13,8 @@ import { promoteSelfToAdmin } from "@/lib/admin.functions";
 import { updateMyProfile, updateMyPreferences, deactivateMyAccount, reactivateMyAccount, deleteMyAccount, sendContactChangeCode, changeMyContactDetail } from "@/lib/profile.functions";
 import { submitMyReview } from "@/lib/reviews.functions";
 import { Star } from "lucide-react";
+import { ReferralProgramCard } from "@/components/ReferralProgramCard";
+
 
 import { useRouter } from "@tanstack/react-router";
 import {
