@@ -1,11 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import {
+  REFERRAL_REWARD, REFERRAL_MIN_DEPOSIT, REFERRAL_MIN_WITHDRAW, REFERRAL_MAX_EARNINGS,
+} from "@/lib/referral-constants";
 
-export const REFERRAL_REWARD = 5;
-export const REFERRAL_MIN_DEPOSIT = 10;
-export const REFERRAL_MIN_WITHDRAW = 30;
-export const REFERRAL_MAX_EARNINGS = 50;
 
 async function assertAdmin(supabase: any, userId: string) {
   const { data } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
