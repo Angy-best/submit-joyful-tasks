@@ -397,7 +397,7 @@ function OrderPage() {
       if (f === "task_title" && !title.trim()) return toast.error("Task title is required");
       if (f === "brief_instructions" && !brief.trim()) return toast.error("Brief instructions are required");
       if (f === "input_text" && !richTextToPlain(inputText).trim()) return toast.error("Input text is required");
-      if (f === "length" && !(length > 0) && model !== "per_minute") return toast.error("Please enter a length / quantity");
+      if (f === "length" && !(length > 0) && model !== "per_minute" && !usesUploadedPages) return toast.error("Please enter a length / quantity");
       if (f === "dimensions_px" && !(Number(extras.dimension_height) > 0 && Number(extras.dimension_width) > 0)) {
         return toast.error("Please enter both height and width in pixels");
       }
