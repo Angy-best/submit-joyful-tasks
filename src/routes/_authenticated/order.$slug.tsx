@@ -357,9 +357,14 @@ function OrderPage() {
       let pageCount: number | undefined;
       if (field === "audio_upload") durationMinutes = await detectDurationMinutes(file, "audio");
       else if (field === "video_upload") durationMinutes = await detectDurationMinutes(file, "video");
-      else if (field === "document_upload" && UPLOADED_PAGES_SLUGS.has(service.slug)) {
-        pageCount = await detectDocumentPageCount(file);
+      else if (
+        UPLOADED_PAGES_SLUGS.has(service.slug) &&
+        (field === "document_upload" || field === "file_upload" || field === "spreadsheet_upload")
+      ) {
+        // Count the pages of the uploaded document, that page count is the billed quantity.
+        pageCount = (await detectDocumentPageCount(file)) ?? 1;
       }
+
       setAttachments((a) => [...a, { field, path, name: file.name, size: file.size, mime: file.type || "", durationMinutes, pageCount }]);
 
     } catch (e: any) {
