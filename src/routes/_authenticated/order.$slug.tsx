@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { computePrice, countWords, formatUsd, addBusinessDays, formatLongDate, type PricingModel } from "@/lib/pricing";
+import { computePrice, countWords, formatUsd, addBusinessDays, formatLongDate, UPLOADED_PAGES_SLUGS, type PricingModel } from "@/lib/pricing";
 import { deliveryDaysFor, maxSizeError } from "@/lib/delivery";
 import { createOrder } from "@/lib/orders.functions";
 import { previewCoupon } from "@/lib/coupons.functions";
