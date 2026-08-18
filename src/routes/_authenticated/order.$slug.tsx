@@ -643,6 +643,9 @@ function FieldInput(props: {
 
   // Auto-detected minutes: hide the length input entirely for per_minute services.
   if (f === "length" && props.model === "per_minute") return null;
+  // Page count comes from the uploaded file, never from a typed number.
+  if (f === "length" && props.usesUploadedPages) return null;
+
 
   if (f === "task_title") {
     const MAX = 200;
