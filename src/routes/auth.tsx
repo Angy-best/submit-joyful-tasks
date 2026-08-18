@@ -150,7 +150,10 @@ function AuthPage() {
       options: { emailRedirectTo: window.location.origin, data: { first_name, last_name, country, phone } },
     });
     if (error) { toast.error(error.message); setBusy(false); return; }
+    // Credit the member whose referral link brought this signup.
+    if (ref) { try { await attachRef({ data: { code: ref } }); } catch { /* referral is optional */ } }
     toast.success("Welcome! Your account is ready.");
+
     navigate({ to: "/dashboard", replace: true });
   }
 
