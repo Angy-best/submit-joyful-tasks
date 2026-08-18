@@ -797,7 +797,7 @@ function DropReviewCard() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h3 className="font-display text-lg">Drop a review</h3>
-          <p className="mt-1 text-sm text-muted-foreground">Tell us what you think about Submit Tasks. We may feature it on our landing page.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Tell us what you think about Submit Tasks.</p>
         </div>
         <Button className="bg-red-600 text-white hover:bg-red-700" onClick={() => setOpen(true)}>Submit</Button>
       </div>
