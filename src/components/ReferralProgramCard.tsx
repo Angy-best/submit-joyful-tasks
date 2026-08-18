@@ -10,10 +10,9 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { Copy, Share2 } from "lucide-react";
-import {
-  getMyReferral, joinReferral, requestReferralWithdrawal,
-  REFERRAL_MIN_DEPOSIT, REFERRAL_MIN_WITHDRAW, REFERRAL_REWARD,
-} from "@/lib/referrals.functions";
+import { getMyReferral, joinReferral, requestReferralWithdrawal } from "@/lib/referrals.functions";
+import { REFERRAL_MIN_DEPOSIT, REFERRAL_MIN_WITHDRAW, REFERRAL_REWARD } from "@/lib/referral-constants";
+
 import { formatUsd } from "@/lib/pricing";
 
 export function ReferralProgramCard() {
