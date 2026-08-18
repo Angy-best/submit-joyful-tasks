@@ -18,7 +18,11 @@ import { AgreeCheckbox, PolicyLink } from "@/components/PolicyLink";
 
 
 
-const authSearchSchema = z.object({ mode: z.enum(["login", "signup"]).optional() });
+const authSearchSchema = z.object({
+  mode: z.enum(["login", "signup"]).optional(),
+  ref: z.string().max(64).optional(),
+});
+
 
 export const Route = createFileRoute("/auth")({
   validateSearch: (s) => authSearchSchema.parse(s),
