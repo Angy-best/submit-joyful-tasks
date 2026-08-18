@@ -248,12 +248,14 @@ function OrderPage() {
     return attachments.reduce((sum, a) => sum + (a.durationMinutes ?? 0), 0);
   }, [attachments, model]);
 
-  // For services whose quantity comes from uploaded PDF pages.
+  // For services priced per uploaded page: sum the detected page count of every uploaded document.
   const usesUploadedPages = !!service && UPLOADED_PAGES_SLUGS.has(service.slug);
+  const PAGE_COUNT_FIELDS = new Set<FieldKey>(["document_upload", "file_upload", "spreadsheet_upload"]);
   const detectedPages = useMemo(() => {
     if (!usesUploadedPages) return 0;
-    return attachments.reduce((sum, a) => sum + (a.field === "document_upload" ? (a.pageCount ?? 0) : 0), 0);
-  }, [attachments, usesUploadedPages]);
+    return attachments.reduce((sum, a) => sum + (PAGE_COUNT_FIELDS.has(a.field) ? (a.pageCount ?? 0) : 0), 0);
+  }, [attachments, usesUploadedPages]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   const lengthRequired = required.includes("length" as FieldKey);
   const hasLengthField = allFields.includes("length" as FieldKey);
