@@ -48,9 +48,11 @@ function checkPw(pw: string): PwChecks {
 const pwAllOk = (c: PwChecks) => c.length && c.upper && c.lower && c.number && c.special;
 
 function AuthPage() {
-  const { mode } = Route.useSearch();
+  const { mode, ref } = Route.useSearch();
   const navigate = useNavigate();
-  const [isSignup, setIsSignup] = useState(mode === "signup");
+  const [isSignup, setIsSignup] = useState(mode === "signup" || !!ref);
+  const attachRef = useServerFn(attachReferral);
+
   const [busy, setBusy] = useState(false);
   const [country, setCountry] = useState("");
   const [dial, setDial] = useState("");
