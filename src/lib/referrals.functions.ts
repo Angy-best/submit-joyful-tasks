@@ -38,7 +38,7 @@ type RefRow = {
 
 async function buildRows(admin: any, referrerId: string) {
   const { data: signups } = await admin
-    .from("referral_signups")
+    .from("referral_signups" as any)
     .select("referred_user_id, created_at")
     .eq("referrer_id", referrerId)
     .order("created_at", { ascending: true });
@@ -95,7 +95,7 @@ export const getMyReferral = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: account } = await supabaseAdmin
-      .from("referral_accounts")
+      .from("referral_accounts" as any)
       .select("*")
       .eq("user_id", context.userId)
       .maybeSingle();
@@ -106,7 +106,7 @@ export const getMyReferral = createServerFn({ method: "GET" })
 
     const { rows, totalEarned } = await buildRows(supabaseAdmin, context.userId);
     const { data: withdrawals } = await supabaseAdmin
-      .from("referral_withdrawals")
+      .from("referral_withdrawals" as any)
       .select("id, amount, status, created_at, paypal_email")
       .eq("user_id", context.userId)
       .order("created_at", { ascending: false });
@@ -135,7 +135,7 @@ export const joinReferral = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: existing } = await supabaseAdmin
-      .from("referral_accounts")
+      .from("referral_accounts" as any)
       .select("code")
       .eq("user_id", context.userId)
       .maybeSingle();
@@ -151,7 +151,7 @@ export const joinReferral = createServerFn({ method: "POST" })
     for (let attempt = 0; attempt < 6; attempt++) {
       const code = `${base}-${randomTail()}`;
       const { error } = await supabaseAdmin
-        .from("referral_accounts")
+        .from("referral_accounts" as any)
         .insert({ user_id: context.userId, code } as any);
       if (!error) return { code };
     }
@@ -165,7 +165,7 @@ export const attachReferral = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: account } = await supabaseAdmin
-      .from("referral_accounts")
+      .from("referral_accounts" as any)
       .select("user_id")
       .ilike("code", data.code)
       .maybeSingle();
@@ -174,14 +174,14 @@ export const attachReferral = createServerFn({ method: "POST" })
     if (referrerId === context.userId) return { ok: false };
 
     const { data: already } = await supabaseAdmin
-      .from("referral_signups")
+      .from("referral_signups" as any)
       .select("id")
       .eq("referred_user_id", context.userId)
       .maybeSingle();
     if (already) return { ok: false };
 
     const { error } = await supabaseAdmin
-      .from("referral_signups")
+      .from("referral_signups" as any)
       .insert({ referrer_id: referrerId, referred_user_id: context.userId } as any);
     if (error) return { ok: false };
     return { ok: true };
@@ -202,7 +202,7 @@ export const requestReferralWithdrawal = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: account } = await supabaseAdmin
-      .from("referral_accounts")
+      .from("referral_accounts" as any)
       .select("user_id")
       .eq("user_id", context.userId)
       .maybeSingle();
@@ -214,7 +214,7 @@ export const requestReferralWithdrawal = createServerFn({ method: "POST" })
     }
     const amount = Math.min(totalEarned, REFERRAL_MAX_EARNINGS);
 
-    await supabaseAdmin.from("referral_withdrawals").insert({
+    await supabaseAdmin.from("referral_withdrawals" as any).insert({
       user_id: context.userId,
       amount,
       first_name: data.firstName,
@@ -224,7 +224,7 @@ export const requestReferralWithdrawal = createServerFn({ method: "POST" })
     } as any);
 
     await supabaseAdmin
-      .from("referral_accounts")
+      .from("referral_accounts" as any)
       .update({
         payout_first_name: data.firstName,
         payout_last_name: data.lastName,
@@ -254,7 +254,7 @@ export const adminListReferrers = createServerFn({ method: "GET" })
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: accounts } = await supabaseAdmin
-      .from("referral_accounts")
+      .from("referral_accounts" as any)
       .select("user_id, code, joined_at, payout_submitted_at")
       .order("joined_at", { ascending: false });
 
@@ -290,7 +290,7 @@ export const adminReferralDetail = createServerFn({ method: "GET" })
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: account } = await supabaseAdmin
-      .from("referral_accounts")
+      .from("referral_accounts" as any)
       .select("*")
       .eq("user_id", data.userId)
       .maybeSingle();
@@ -303,7 +303,7 @@ export const adminReferralDetail = createServerFn({ method: "GET" })
       .eq("id", data.userId)
       .maybeSingle();
     const { data: withdrawals } = await supabaseAdmin
-      .from("referral_withdrawals")
+      .from("referral_withdrawals" as any)
       .select("*")
       .eq("user_id", data.userId)
       .order("created_at", { ascending: false });
