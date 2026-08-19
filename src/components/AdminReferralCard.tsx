@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { adminListReferrers, adminReferralDetail } from "@/lib/referrals.functions";
 import { formatUsd } from "@/lib/pricing";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -122,11 +121,3 @@ function ReferrerDetail({ userId }: { userId: string }) {
     </div>
   );
 }
-
-export default AdminReferralCard;
-
-export function AdminReferralCardButtonless() {
-  return <AdminReferralCard />;
-}
-
-export const _unusedButton = Button;
