@@ -38,6 +38,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { adminListUsers } from "@/lib/admin.functions";
 import { COUNTRIES } from "@/lib/countries";
 import { cn } from "@/lib/utils";
+import { AdminReferralCard } from "@/components/AdminReferralCard";
+
 
 export const Route = createFileRoute("/_authenticated/admin/settings")({
   component: AdminSettings,
