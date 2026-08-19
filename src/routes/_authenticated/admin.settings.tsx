@@ -66,6 +66,8 @@ function AdminSettings() {
       <WalletCreditCodesCard />
       <CouponsCard />
       <TaxCard settings={settings} save={save} qc={qc} />
+      <AdminReferralCard />
+
     </div>
   );
 }
