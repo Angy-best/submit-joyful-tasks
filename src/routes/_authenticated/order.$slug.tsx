@@ -734,7 +734,7 @@ function FieldInput(props: {
         />
       )}
       {isPdfPagesUpload && !hasFile && (
-        <p className="mt-1 text-xs text-muted-foreground">Upload a PDF or Word (.docx) file. This task is charged per uploaded page, so we count the pages in your file.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Upload a PDF or Word file.</p>
       )}
       {props.uploading && <p className="mt-1 text-xs text-muted-foreground">Uploading…</p>}
       {showDuration && props.detectedMinutes > 0 && (
