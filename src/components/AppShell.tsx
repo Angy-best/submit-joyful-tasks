@@ -127,10 +127,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Mobile top bar */}
         <header className="flex items-center justify-between border-b border-border bg-primary px-4 py-3 text-primary-foreground lg:hidden">
           <button onClick={() => setOpen(!open)} aria-label="Menu"><Menu className="h-6 w-6" /></button>
-          <div className="flex items-center gap-2">
-            <LogoMark className="h-6 w-6" />
-            <span className="font-bold">Submit Tasks</span>
-          </div>
+          <Logo inverse />
           <Link to="/messages" aria-label="Messages" className="relative">
             <Bell className="h-6 w-6" />
             {unread > 0 && (
