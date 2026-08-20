@@ -20,6 +20,7 @@ import { LANGUAGES } from "@/lib/languages";
 import { COUNTRIES } from "@/lib/countries";
 import { FilePreviewDialog, type PreviewFile } from "@/components/FilePreviewDialog";
 import { RichTextEditor, richTextToPlain } from "@/components/RichTextEditor";
+import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
 import { saveDraft, deleteDraft, getDraft } from "@/lib/drafts";
 import {
@@ -111,16 +112,37 @@ async function detectDurationMinutes(file: File, kind: "audio" | "video"): Promi
   });
 }
 
-async function detectPdfPageCount(file: File): Promise<number | undefined> {
+async function detectPdfPageCount(file: File): Promise<number> {
   try {
     const pdfjs: any = await import("pdfjs-dist");
-    // Disable worker to avoid needing a separate worker asset in bundled builds.
-    pdfjs.GlobalWorkerOptions.workerSrc = "";
+    pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
     const buf = await file.arrayBuffer();
-    const doc = await pdfjs.getDocument({ data: buf, disableWorker: true, isEvalSupported: false }).promise;
+    const task = pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false });
+    const doc = await task.promise;
+    if (!Number.isInteger(doc.numPages) || doc.numPages < 1) {
+      throw new Error("This PDF has no readable pages. Please upload another document.");
+    }
+
+    let hasReadableText = false;
+    for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber += 1) {
+      const page = await doc.getPage(pageNumber);
+      const text = await page.getTextContent();
+      if (text.items.some((item: any) => typeof item?.str === "string" && item.str.trim().length > 0)) {
+        hasReadableText = true;
+      }
+    }
+    await doc.destroy();
+    if (!hasReadableText) {
+      throw new Error("This PDF appears to be scanned or image-based and cannot be accepted. Please upload a searchable PDF or Word document.");
+    }
     return doc.numPages;
-  } catch {
-    return undefined;
+  } catch (error: any) {
+    if (error?.name === "PasswordException") {
+      throw new Error("This PDF is password-protected and cannot be accepted. Remove the password or upload another document.");
+    }
+    if (error instanceof Error && error.message.includes("cannot be accepted")) throw error;
+    if (error instanceof Error && error.message.includes("no readable pages")) throw error;
+    throw new Error("This PDF is invalid or corrupted and cannot be accepted. Please upload another document.");
   }
 }
 
@@ -139,11 +161,15 @@ async function detectDocxPageCount(file: File): Promise<number | undefined> {
   }
 }
 
-async function detectDocumentPageCount(file: File): Promise<number | undefined> {
+async function detectDocumentPageCount(file: File): Promise<number> {
   const name = file.name.toLowerCase();
   if (file.type === "application/pdf" || name.endsWith(".pdf")) return detectPdfPageCount(file);
-  if (name.endsWith(".docx")) return detectDocxPageCount(file);
-  return undefined;
+  if (name.endsWith(".docx")) {
+    const pages = await detectDocxPageCount(file);
+    if (pages) return pages;
+    throw new Error("We could not read the page count from this Word document. Please save it again or upload another document.");
+  }
+  throw new Error("Only PDF or Word (.docx) documents can be accepted for per-page pricing.");
 }
 
 
@@ -344,15 +370,12 @@ function OrderPage() {
 
   async function upload(field: FieldKey, file: File) {
     if (!service) return;
+    if (attachments.some((attachment) => attachment.field === field)) {
+      toast.error("Only one file can be uploaded in this field. Replace or delete the current file first.");
+      return;
+    }
     setUploading(field);
     try {
-      const { data: user } = await supabase.auth.getUser();
-      const uid = user.user?.id;
-      if (!uid) throw new Error("Not signed in");
-      const safe = file.name.replace(/[^\w.\-]+/g, "_");
-      const path = `${uid}/${service.slug}/${Date.now()}-${safe}`;
-      const { error } = await supabase.storage.from("order-uploads").upload(path, file, { upsert: false });
-      if (error) throw error;
       let durationMinutes: number | undefined;
       let pageCount: number | undefined;
       if (field === "audio_upload") durationMinutes = await detectDurationMinutes(file, "audio");
@@ -361,9 +384,16 @@ function OrderPage() {
         UPLOADED_PAGES_SLUGS.has(service.slug) &&
         (field === "document_upload" || field === "file_upload" || field === "spreadsheet_upload")
       ) {
-        // Count the pages of the uploaded document, that page count is the billed quantity.
-        pageCount = (await detectDocumentPageCount(file)) ?? 1;
+        pageCount = await detectDocumentPageCount(file);
       }
+
+      const { data: user } = await supabase.auth.getUser();
+      const uid = user.user?.id;
+      if (!uid) throw new Error("Not signed in");
+      const safe = file.name.replace(/[^\w.\-]+/g, "_");
+      const path = `${uid}/${service.slug}/${Date.now()}-${safe}`;
+      const { error } = await supabase.storage.from("order-uploads").upload(path, file, { upsert: false });
+      if (error) throw error;
 
       setAttachments((a) => [...a, { field, path, name: file.name, size: file.size, mime: file.type || "", durationMinutes, pageCount }]);
 

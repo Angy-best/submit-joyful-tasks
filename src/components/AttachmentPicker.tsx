@@ -12,24 +12,30 @@ export function AttachmentPicker({
   folder,
   label = "Attachments (optional)",
   compact = false,
+  allowMultiple = false,
 }: {
   value: Attachment[];
   onChange: (next: Attachment[]) => void;
   folder: string;
   label?: string;
   compact?: boolean;
+  allowMultiple?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
 
   async function upload(files: FileList | null) {
     if (!files || files.length === 0) return;
+    if (!allowMultiple && value.length > 0) {
+      toast.error("Only one file can be uploaded here. Delete the current file first.");
+      return;
+    }
     setUploading(true);
     try {
       const { data: auth } = await supabase.auth.getUser();
       const uid = auth.user?.id ?? "user";
       const done: Attachment[] = [];
-      for (const file of Array.from(files)) {
+      for (const file of Array.from(files).slice(0, allowMultiple ? undefined : 1)) {
         const path = `${uid}/${folder}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
         const { error } = await supabase.storage
           .from("order-uploads")
@@ -56,13 +62,13 @@ export function AttachmentPicker({
     <div className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         {!compact && <p className="text-sm font-medium">{label}</p>}
-        <input ref={inputRef} type="file" multiple hidden onChange={(e) => upload(e.target.files)} />
+        <input ref={inputRef} type="file" multiple={allowMultiple} hidden onChange={(e) => upload(e.target.files)} />
         <Button
           type="button"
           size={compact ? "icon" : "sm"}
           variant="outline"
           onClick={() => inputRef.current?.click()}
-          disabled={uploading}
+          disabled={uploading || (!allowMultiple && value.length > 0)}
           aria-label="Add attachment"
         >
           <Plus className="h-4 w-4" />

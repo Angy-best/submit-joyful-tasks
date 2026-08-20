@@ -11,18 +11,22 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatUsd, formatLongDate, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 import { useMemo, useState } from "react";
-import { MoreVertical, Download, Receipt } from "lucide-react";
+import { MoreVertical, Download, Receipt, TableProperties } from "lucide-react";
 import { ShareExportMenu } from "@/components/ShareExportMenu";
 import { exportListAsPdf, exportListAsXlsx, type ExportColumn } from "@/lib/export-list";
 import { generateReceiptPdf } from "@/lib/receipt";
 import { preparePdfDownload } from "@/lib/pdf-download";
 import { toast } from "sonner";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export const Route = createFileRoute("/_authenticated/admin/orders")({
   component: AdminOrders,
 });
 
 type Filter = "ordered" | "all" | "completed" | "cancelled" | "rejected" | "revision_requested" | "overdue_tomorrow" | "extended" | "custom";
+type WorkSort = "recent" | "highest" | "due";
 
 // Work that is still on our plate: ordered, being worked on, waiting, or in revision.
 const OPEN_WORK = new Set([
@@ -40,6 +44,9 @@ function AdminOrders() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [receipt, setReceipt] = useState<any | null>(null);
+  const [workTableOpen, setWorkTableOpen] = useState(false);
+  const [workSort, setWorkSort] = useState<WorkSort>("recent");
+  const [showRevisions, setShowRevisions] = useState(true);
   const { data } = useQuery({ queryKey: ["admin-orders"], queryFn: () => list() });
 
   const filtered = useMemo(() => {
@@ -83,6 +90,19 @@ function AdminOrders() {
   function shareOrdersPdf() { exportListAsPdf({ title: "Orders", columns: orderColumns, rows: filtered, filename: `orders-${Date.now()}.pdf` }); }
   function shareOrdersXlsx() { exportListAsXlsx({ sheet: "Orders", columns: orderColumns, rows: filtered, filename: `orders-${Date.now()}.xlsx` }); }
 
+  const workTableOrders = useMemo(() => {
+    const rows = (data ?? []).filter((order: any) => {
+      if (!OPEN_WORK.has(String(order.status))) return false;
+      if (!showRevisions && (order.status === "revision_requested" || order.status === "revision_in_progress")) return false;
+      return true;
+    });
+    return rows.sort((a: any, b: any) => {
+      if (workSort === "highest") return Number(b.price ?? 0) - Number(a.price ?? 0);
+      if (workSort === "due") return new Date(a.expected_delivery).getTime() - new Date(b.expected_delivery).getTime();
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
+  }, [data, showRevisions, workSort]);
+
   async function openReceipt(orderId: string) {
     try {
       const { data: order, error } = await supabase.from("orders").select("*").eq("id", orderId).maybeSingle();
@@ -117,6 +137,11 @@ function AdminOrders() {
       <div className="flex flex-wrap items-end gap-3">
         <Input placeholder="Search orders…" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-sm" />
         <ShareExportMenu onPdf={shareOrdersPdf} onXlsx={shareOrdersXlsx} />
+        {filter === "ordered" && (
+          <Button type="button" variant="outline" size="sm" onClick={() => setWorkTableOpen(true)}>
+            <TableProperties className="mr-1 h-4 w-4" /> Table view
+          </Button>
+        )}
         <div className="flex flex-wrap gap-1">
           {FILTERS.map((f) => (
             <Button key={f.key} size="sm" variant={filter === f.key ? "default" : "outline"} onClick={() => setFilter(f.key)}>
@@ -188,8 +213,65 @@ function AdminOrders() {
           )}
         </DialogContent>
       </Dialog>
+
+      <Dialog open={workTableOpen} onOpenChange={setWorkTableOpen}>
+        <DialogContent className="max-h-[85vh] max-w-6xl overflow-y-auto">
+          <DialogHeader><DialogTitle>Ordered work table</DialogTitle></DialogHeader>
+          <div className="flex flex-wrap items-center gap-3">
+            <Select value={workSort} onValueChange={(value) => setWorkSort(value as WorkSort)}>
+              <SelectTrigger className="w-full sm:w-72" aria-label="Sort ordered work"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="recent">Default, most recent first</SelectItem>
+                <SelectItem value="highest">Highest amount paid first</SelectItem>
+                <SelectItem value="due">Deadline soonest first</SelectItem>
+              </SelectContent>
+            </Select>
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox checked={showRevisions} onCheckedChange={(checked) => setShowRevisions(checked === true)} />
+              Include revision requests
+            </label>
+          </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Task</TableHead><TableHead>Category</TableHead><TableHead>Type</TableHead>
+                <TableHead>Price paid</TableHead><TableHead>Delivery date</TableHead><TableHead>Time due</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {workTableOrders.map((order: any) => (
+                <TableRow key={order.id} className="cursor-pointer" onClick={() => window.location.assign(`/admin/orders/${order.id}`)}>
+                  <TableCell className="min-w-48 font-medium">{order.title || order.service_name}</TableCell>
+                  <TableCell>{order.category || "Not set"}</TableCell>
+                  <TableCell>{workType(order)}</TableCell>
+                  <TableCell>{formatUsd(Number(order.price ?? 0))}</TableCell>
+                  <TableCell className="whitespace-nowrap">{new Date(order.expected_delivery).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</TableCell>
+                  <TableCell className="whitespace-nowrap">{timeUntil(order.expected_delivery)}</TableCell>
+                </TableRow>
+              ))}
+              {workTableOrders.length === 0 && <TableRow><TableCell colSpan={6} className="py-10 text-center text-muted-foreground">No matching orders.</TableCell></TableRow>}
+            </TableBody>
+          </Table>
+        </DialogContent>
+      </Dialog>
     </div>
   );
+}
+
+function workType(order: any) {
+  if (order.status === "revision_requested" || order.status === "revision_in_progress") return "Revision requested";
+  if (order.extended_at) return "Extended";
+  return "Ordered";
+}
+
+function timeUntil(value: string) {
+  const remaining = new Date(value).getTime() - Date.now();
+  if (remaining <= 0) return "Overdue";
+  const minutes = Math.floor(remaining / 60_000);
+  const days = Math.floor(minutes / 1_440);
+  const hours = Math.floor((minutes % 1_440) / 60);
+  const mins = minutes % 60;
+  return `${days}D ${hours}HRS ${mins}MINS`;
 }
 
 function Row({ k, v }: { k: string; v: React.ReactNode }) {
