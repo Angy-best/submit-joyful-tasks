@@ -174,7 +174,7 @@ function AdminThread({ ticketId, onClose }: { ticketId: string; onClose: () => v
         <div className="border-t border-border p-3">
           <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (msg.trim() && !replyMut.isPending) replyMut.mutate(); }}>
             <div className="flex gap-2">
-              <AttachmentPicker value={replyFiles} onChange={setReplyFiles} folder={`support-admin/${ticketId}`} compact />
+              <AttachmentPicker value={replyFiles} onChange={setReplyFiles} folder={`support-admin/${ticketId}`} compact allowMultiple />
               <Input value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Reply as Support…" />
               <Button type="submit" disabled={!msg.trim() || replyMut.isPending}>Send</Button>
             </div>

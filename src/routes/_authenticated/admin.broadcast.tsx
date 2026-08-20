@@ -149,7 +149,7 @@ function MessageBroadcastCard() {
           <Label>Attachments (optional)</Label>
           <p className="text-xs text-muted-foreground">Any file added here is delivered with the message and downloadable by the recipient.</p>
           <div className="mt-2">
-            <AttachmentPicker value={files} onChange={setFiles} folder="broadcast" label="Attachments (optional)" />
+            <AttachmentPicker value={files} onChange={setFiles} folder="broadcast" label="Attachments (optional)" allowMultiple />
           </div>
         </div>
         <div className="flex justify-end"><Button type="submit" disabled={busy}>{busy ? "Sending…" : "Send message"}</Button></div>
