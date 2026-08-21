@@ -172,8 +172,8 @@ function ContactPage() {
                 <Label>Attachments (optional)</Label>
                 <label className="mt-1 flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-border px-3 py-3 text-sm text-muted-foreground hover:bg-secondary">
                   <Paperclip className="h-4 w-4" />
-                  Choose files (up to 5, {MAX_FILE_MB} MB each)
-                  <input type="file" multiple className="hidden" onChange={(e) => { pickFiles(e.target.files); e.currentTarget.value = ""; }} />
+                  Choose one file (up to {MAX_FILE_MB} MB)
+                  <input type="file" className="hidden" onChange={(e) => { pickFiles(e.target.files); e.currentTarget.value = ""; }} />
                 </label>
                 {files.length > 0 && (
                   <ul className="mt-2 space-y-1">

@@ -71,9 +71,13 @@ function OrderDetail() {
   }
   async function pickAdd(files: FileList | null) {
     if (!files || files.length === 0) return;
+    if (revFiles.length > 0) {
+      toast.error("Only one file can be uploaded with a revision request. Delete the current file first.");
+      return;
+    }
     setUploading(true);
     try {
-      const uploaded = await Promise.all(Array.from(files).map(uploadTo));
+      const uploaded = await Promise.all(Array.from(files).slice(0, 1).map(uploadTo));
       setRevFiles((prev) => [...prev, ...uploaded.filter(Boolean) as Attach[]]);
     } finally { setUploading(false); if (fileRef.current) fileRef.current.value = ""; }
   }
@@ -226,8 +230,8 @@ function OrderDetail() {
                         <div>
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:flex sm:flex-wrap sm:justify-between">
                             <p className="text-xs uppercase tracking-wide text-muted-foreground">Attach files (optional)</p>
-                            <input ref={fileRef} type="file" multiple hidden onChange={(e) => pickAdd(e.target.files)} />
-                            <Button type="button" size="sm" variant="outline" onClick={() => fileRef.current?.click()} disabled={uploading}>
+                            <input ref={fileRef} type="file" hidden onChange={(e) => pickAdd(e.target.files)} />
+                            <Button type="button" size="sm" variant="outline" onClick={() => fileRef.current?.click()} disabled={uploading || revFiles.length > 0}>
                               <Paperclip className="h-4 w-4 mr-1" /> {uploading ? "Uploading…" : "Add file"}
                             </Button>
                           </div>
@@ -379,8 +383,8 @@ function OrderDetail() {
                   <div>
                     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:flex sm:flex-wrap sm:justify-between">
                       <p className="text-xs uppercase tracking-wide text-muted-foreground">Attach files (optional)</p>
-                      <input ref={fileRef} type="file" multiple hidden onChange={(e) => pickAdd(e.target.files)} />
-                      <Button type="button" size="sm" variant="outline" onClick={() => fileRef.current?.click()} disabled={uploading}>
+                       <input ref={fileRef} type="file" hidden onChange={(e) => pickAdd(e.target.files)} />
+                       <Button type="button" size="sm" variant="outline" onClick={() => fileRef.current?.click()} disabled={uploading || revFiles.length > 0}>
                         <Paperclip className="h-4 w-4 mr-1" /> {uploading ? "Uploading…" : "Add file"}
                       </Button>
                     </div>
