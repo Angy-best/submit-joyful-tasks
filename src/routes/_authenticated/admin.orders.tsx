@@ -234,15 +234,15 @@ function AdminOrders() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Task</TableHead><TableHead>Category</TableHead><TableHead>Type</TableHead>
+                <TableHead>#</TableHead><TableHead>Task</TableHead><TableHead>Type</TableHead>
                 <TableHead>Price paid</TableHead><TableHead>Delivery date</TableHead><TableHead>Time due</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {workTableOrders.map((order: any) => (
+              {workTableOrders.map((order: any, index: number) => (
                 <TableRow key={order.id}>
+                  <TableCell className="text-muted-foreground">{index + 1}</TableCell>
                   <TableCell className="min-w-48 font-medium"><Link to="/admin/orders/$id" params={{ id: order.id }} className="hover:underline">{order.title || order.service_name}</Link></TableCell>
-                  <TableCell>{order.category || "Not set"}</TableCell>
                   <TableCell>{workType(order)}</TableCell>
                   <TableCell>{formatUsd(Number(order.price ?? 0))}</TableCell>
                   <TableCell className="whitespace-nowrap">{new Date(order.expected_delivery).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</TableCell>
