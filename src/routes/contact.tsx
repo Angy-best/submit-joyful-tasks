@@ -47,16 +47,17 @@ function ContactPage() {
 
   function pickFiles(list: FileList | null) {
     if (!list) return;
-    const next = [...files];
-    for (const f of Array.from(list)) {
-      if (f.size > MAX_FILE_MB * 1024 * 1024) {
-        toast.error(`${f.name} is larger than ${MAX_FILE_MB} MB`);
-        continue;
-      }
-      if (next.length >= 5) { toast.error("You can attach up to 5 files"); break; }
-      next.push(f);
+    if (files.length > 0) {
+      toast.error("Only one file can be attached. Remove the current file first.");
+      return;
     }
-    setFiles(next);
+    const file = list[0];
+    if (!file) return;
+    if (file.size > MAX_FILE_MB * 1024 * 1024) {
+      toast.error(`${file.name} is larger than ${MAX_FILE_MB} MB`);
+      return;
+    }
+    setFiles([file]);
   }
 
   async function toBase64(file: File) {
@@ -172,8 +173,8 @@ function ContactPage() {
                 <Label>Attachments (optional)</Label>
                 <label className="mt-1 flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-border px-3 py-3 text-sm text-muted-foreground hover:bg-secondary">
                   <Paperclip className="h-4 w-4" />
-                  Choose files (up to 5, {MAX_FILE_MB} MB each)
-                  <input type="file" multiple className="hidden" onChange={(e) => { pickFiles(e.target.files); e.currentTarget.value = ""; }} />
+                  Choose one file (up to {MAX_FILE_MB} MB)
+                  <input type="file" className="hidden" onChange={(e) => { pickFiles(e.target.files); e.currentTarget.value = ""; }} />
                 </label>
                 {files.length > 0 && (
                   <ul className="mt-2 space-y-1">

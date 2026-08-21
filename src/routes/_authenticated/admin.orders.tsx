@@ -240,8 +240,8 @@ function AdminOrders() {
             </TableHeader>
             <TableBody>
               {workTableOrders.map((order: any) => (
-                <TableRow key={order.id} className="cursor-pointer" onClick={() => window.location.assign(`/admin/orders/${order.id}`)}>
-                  <TableCell className="min-w-48 font-medium">{order.title || order.service_name}</TableCell>
+                <TableRow key={order.id}>
+                  <TableCell className="min-w-48 font-medium"><Link to="/admin/orders/$id" params={{ id: order.id }} className="hover:underline">{order.title || order.service_name}</Link></TableCell>
                   <TableCell>{order.category || "Not set"}</TableCell>
                   <TableCell>{workType(order)}</TableCell>
                   <TableCell>{formatUsd(Number(order.price ?? 0))}</TableCell>

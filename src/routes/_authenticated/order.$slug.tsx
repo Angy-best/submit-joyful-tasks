@@ -122,6 +122,7 @@ async function detectPdfPageCount(file: File): Promise<number> {
     if (!Number.isInteger(doc.numPages) || doc.numPages < 1) {
       throw new Error("This PDF has no readable pages. Please upload another document.");
     }
+    const totalPages = doc.numPages;
 
     let hasReadableText = false;
     for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber += 1) {
@@ -135,7 +136,7 @@ async function detectPdfPageCount(file: File): Promise<number> {
     if (!hasReadableText) {
       throw new Error("This PDF appears to be scanned or image-based and cannot be accepted. Please upload a searchable PDF or Word document.");
     }
-    return doc.numPages;
+    return totalPages;
   } catch (error: any) {
     if (error?.name === "PasswordException") {
       throw new Error("This PDF is password-protected and cannot be accepted. Remove the password or upload another document.");
@@ -414,6 +415,18 @@ function OrderPage() {
   async function replaceAttachment(idx: number, file: File) {
     const a = attachments[idx];
     if (!a) return;
+    if (
+      service &&
+      UPLOADED_PAGES_SLUGS.has(service.slug) &&
+      (a.field === "document_upload" || a.field === "file_upload" || a.field === "spreadsheet_upload")
+    ) {
+      try {
+        await detectDocumentPageCount(file);
+      } catch (error: any) {
+        toast.error(error?.message ?? "This document cannot be accepted. Please upload another document.");
+        return;
+      }
+    }
     // Delete old, then upload new into the same field slot.
     await supabase.storage.from("order-uploads").remove([a.path]).catch(() => {});
     setAttachments((cur) => cur.filter((_, i) => i !== idx));
