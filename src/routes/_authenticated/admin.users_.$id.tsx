@@ -70,11 +70,14 @@ function AdminUserDetailPage() {
         <h3 className="font-display text-lg mb-2">Orders</h3>
 
         <Card className="divide-y divide-border">
-          {data.orders.map((o: any) => (
-            <Link key={o.id} to="/admin/orders/$id" params={{ id: o.id }} className="flex items-center justify-between p-4 hover:bg-secondary/40">
-              <div>
+          {data.orders.map((o: any, index: number) => (
+            <Link key={o.id} to="/admin/orders/$id" params={{ id: o.id }} className="flex items-center justify-between gap-2 p-4 hover:bg-secondary/40">
+              <div className="flex min-w-0 gap-2">
+                <span className="text-sm font-medium text-muted-foreground">{index + 1}.</span>
+                <div className="min-w-0">
                 <p className="font-medium">{o.service_name}</p>
                 <p className="text-xs font-mono text-muted-foreground">{o.order_code} · {new Date(o.created_at).toLocaleDateString()}</p>
+                </div>
               </div>
               <div className="text-right text-sm">
                 <p className="font-medium">{formatUsd(Number(o.price))}</p>
