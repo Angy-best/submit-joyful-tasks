@@ -77,6 +77,7 @@ function AdminUserDetailPage() {
                 <div className="min-w-0">
                 <p className="font-medium">{o.service_name}</p>
                 <p className="text-xs font-mono text-muted-foreground">{o.order_code} · {new Date(o.created_at).toLocaleDateString()}</p>
+                </div>
               </div>
               <div className="text-right text-sm">
                 <p className="font-medium">{formatUsd(Number(o.price))}</p>
