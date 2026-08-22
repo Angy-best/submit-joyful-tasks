@@ -377,9 +377,9 @@ function OrderPage() {
     } finally { setCouponBusy(false); }
   }
 
-  async function upload(field: FieldKey, file: File) {
+  async function upload(field: FieldKey, file: File, replaceIndex?: number) {
     if (!service) return;
-    if (attachments.some((attachment) => attachment.field === field)) {
+    if (attachments.some((attachment, index) => attachment.field === field && index !== replaceIndex)) {
       toast.error("Only one file can be uploaded in this field. Replace or delete the current file first.");
       return;
     }
@@ -404,7 +404,16 @@ function OrderPage() {
       const { error } = await supabase.storage.from("order-uploads").upload(path, file, { upsert: false });
       if (error) throw error;
 
-      setAttachments((a) => [...a, { field, path, name: file.name, size: file.size, mime: file.type || "", durationMinutes, pageCount }]);
+      const nextAttachment = { field, path, name: file.name, size: file.size, mime: file.type || "", durationMinutes, pageCount };
+      if (replaceIndex === undefined) {
+        setAttachments((current) => [...current, nextAttachment]);
+      } else {
+        const previous = attachments[replaceIndex];
+        setAttachments((current) => current.map((attachment, index) => index === replaceIndex ? nextAttachment : attachment));
+        if (previous?.path) {
+          await supabase.storage.from("order-uploads").remove([previous.path]).catch(() => {});
+        }
+      }
 
     } catch (e: any) {
       toast.error(e?.message ?? "Upload failed");
@@ -423,22 +432,7 @@ function OrderPage() {
   async function replaceAttachment(idx: number, file: File) {
     const a = attachments[idx];
     if (!a) return;
-    if (
-      service &&
-      UPLOADED_PAGES_SLUGS.has(service.slug) &&
-      (a.field === "document_upload" || a.field === "file_upload" || a.field === "spreadsheet_upload")
-    ) {
-      try {
-        await detectDocumentPageCount(file);
-      } catch (error: any) {
-        toast.error(error?.message ?? "This document cannot be accepted. Please upload another document.");
-        return;
-      }
-    }
-    // Delete old, then upload new into the same field slot.
-    await supabase.storage.from("order-uploads").remove([a.path]).catch(() => {});
-    setAttachments((cur) => cur.filter((_, i) => i !== idx));
-    await upload(a.field, file);
+    await upload(a.field, file, idx);
   }
 
   async function submit() {
