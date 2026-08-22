@@ -158,10 +158,11 @@ function AdminOrders() {
       </div>
 
       <Card className="divide-y divide-border">
-        {filtered.map((o: any) => (
+        {filtered.map((o: any, index: number) => (
           <div key={o.id} className="flex flex-wrap items-start justify-between gap-3 p-4">
-            <div className="min-w-0">
-              <Link to="/admin/orders/$id" params={{ id: o.id }} className="font-medium hover:underline">{o.title || o.service_name}</Link>
+            <div className="flex min-w-0 gap-2">
+              <span className="mt-0.5 text-sm font-medium text-muted-foreground">{index + 1}.</span>
+              <div className="min-w-0">
               <p className="text-xs text-muted-foreground font-mono">{o.service_name} · {o.order_code} · {new Date(o.created_at).toLocaleDateString()}</p>
               <StatusTag status={o.status} />
               {!!o.extended_at && o.status !== "completed" && o.status !== "rejected" && o.status !== "cancelled" && (

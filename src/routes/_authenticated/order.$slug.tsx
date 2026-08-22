@@ -644,14 +644,8 @@ function OrderPage() {
   );
 }
 
-function Remaining({ text, min }: { text: string; min: number }) {
-  const left = Math.max(0, min - text.trim().length);
-  if (left <= 0) return null;
-  return (
-    <span className="text-[11px] text-muted-foreground">
-      {left} more character{left === 1 ? "" : "s"} to go
-    </span>
-  );
+function Remaining(_props: { text: string; min: number }) {
+  return null;
 }
 
 function FieldInput(props: {
