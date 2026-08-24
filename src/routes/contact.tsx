@@ -19,8 +19,10 @@ export const Route = createFileRoute("/contact")({
       { property: "og:title", content: "Contact Us · Submit Tasks" },
       { property: "og:description", content: "Reach the Submit Tasks support team. You do not need an account to write to us." },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://submit-joyful-tasks.lovable.app/contact" },
       { name: "twitter:card", content: "summary" },
     ],
+    links: [{ rel: "canonical", href: "https://submit-joyful-tasks.lovable.app/contact" }],
   }),
   component: ContactPage,
 });

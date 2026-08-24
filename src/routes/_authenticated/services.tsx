@@ -8,7 +8,27 @@ import { Clock, ArrowRight, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 export const Route = createFileRoute("/_authenticated/services")({
-  head: () => ({ meta: [{ title: "Order Now · Submit Tasks" }] }),
+  head: () => ({
+    meta: [
+      { title: "Order Now · Browse services · Submit Tasks" },
+      { name: "description", content: "Browse every Submit Tasks service: writing, translation, design, research, audio and video work, each with its own price and delivery window." },
+      { property: "og:title", content: "Browse services · Submit Tasks" },
+      { property: "og:description", content: "Every Submit Tasks service with its price and delivery window, ready to order from your wallet." },
+      { name: "robots", content: "noindex" },
+    ],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "CollectionPage",
+          name: "Submit Tasks services",
+          description: "Catalogue of writing, translation, design, research, audio and video services offered by Submit Tasks.",
+          isPartOf: { "@id": "https://submit-joyful-tasks.lovable.app/#website" },
+        }),
+      },
+    ],
+  }),
   component: ServicesPage,
 });
 

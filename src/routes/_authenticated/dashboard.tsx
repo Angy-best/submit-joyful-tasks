@@ -9,7 +9,15 @@ import { formatUsd } from "@/lib/pricing";
 import { ArrowRight, Plus, ShoppingBag, Clock, CheckCircle2, RefreshCcw, XCircle } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  head: () => ({ meta: [{ title: "Dashboard · Submit Tasks" }] }),
+  head: () => ({
+    meta: [
+      { title: "Dashboard · Submit Tasks" },
+      { name: "description", content: "Your Submit Tasks dashboard: track active orders, completed deliveries, revisions and your wallet balance in one place." },
+      { property: "og:title", content: "Dashboard · Submit Tasks" },
+      { property: "og:description", content: "Track active orders, deliveries, revisions and your wallet balance." },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
   component: Dashboard,
 });
 

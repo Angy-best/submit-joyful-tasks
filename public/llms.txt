@@ -1,0 +1,13 @@
+# Submit Tasks
+
+> Submit writing, design, translation, research, audio and video tasks to vetted experts. Pay from a wallet balance, track delivery, and request revisions in one workspace.
+
+## Pages
+
+- [Home](/): What Submit Tasks does, customer reviews, pricing overview and frequently asked questions.
+- [Contact](/contact): Reach the support team about an order or an account question.
+
+## Optional
+
+- [Terms & Conditions](/legal/terms): The agreement covering use of Submit Tasks.
+- [Privacy Policy](/legal/privacy): How customer data is collected and handled.

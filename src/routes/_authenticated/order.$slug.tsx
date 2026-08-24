@@ -47,7 +47,34 @@ const EXTRAS: Record<string, ExtraSpec[]> = {
 };
 
 export const Route = createFileRoute("/_authenticated/order/$slug")({
-  head: () => ({ meta: [{ title: "Place an order · Submit Tasks" }] }),
+  head: ({ params }) => {
+    const readable = params.slug.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    const description = `Order ${readable} from Submit Tasks. Set your brief, see the price and delivery window before you pay, then track the work to delivery.`;
+    return {
+      meta: [
+        { title: `Order ${readable} · Submit Tasks` },
+        { name: "description", content: description },
+        { property: "og:title", content: `Order ${readable} · Submit Tasks` },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "product" },
+        { name: "robots", content: "noindex" },
+      ],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Service",
+            name: readable,
+            description,
+            serviceType: readable,
+            provider: { "@type": "Organization", name: "Submit Tasks" },
+            termsOfService: "https://submit-joyful-tasks.lovable.app/legal/terms",
+          }),
+        },
+      ],
+    };
+  },
   component: OrderPage,
 });
 

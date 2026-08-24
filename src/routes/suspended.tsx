@@ -6,7 +6,15 @@ import { ShieldAlert } from "lucide-react";
 
 export const Route = createFileRoute("/suspended")({
   component: SuspendedPage,
-  head: () => ({ meta: [{ title: "Account suspended · Submit Tasks" }] }),
+  head: () => ({
+    meta: [
+      { title: "Account suspended · Submit Tasks" },
+      { name: "description", content: "This Submit Tasks account is currently suspended. Contact the support team to review the suspension and restore access." },
+      { property: "og:title", content: "Account suspended · Submit Tasks" },
+      { property: "og:description", content: "This Submit Tasks account is suspended. Contact support to restore access." },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
 });
 
 function SuspendedPage() {

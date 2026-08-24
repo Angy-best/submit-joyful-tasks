@@ -8,6 +8,7 @@ export const Route = createFileRoute("/legal/$doc")({
     const doc = getLegalDoc(params.doc);
     const title = doc ? `${doc.title} · Submit Tasks` : "Policy not found · Submit Tasks";
     const description = doc?.description ?? "This Submit Tasks policy page could not be found.";
+    const url = `https://submit-joyful-tasks.lovable.app/legal/${params.doc}`;
     return {
       meta: [
         { title },
@@ -15,9 +16,11 @@ export const Route = createFileRoute("/legal/$doc")({
         { property: "og:title", content: title },
         { property: "og:description", content: description },
         { property: "og:type", content: "article" },
+        { property: "og:url", content: url },
         { name: "twitter:card", content: "summary" },
         ...(doc ? [] : [{ name: "robots", content: "noindex" }]),
       ],
+      links: doc ? [{ rel: "canonical", href: url }] : [],
     };
   },
   loader: ({ params }) => {

@@ -30,9 +30,14 @@ export const Route = createFileRoute("/auth")({
   validateSearch: (s) => authSearchSchema.parse(s),
   head: () => ({
     meta: [
-      { title: "Sign in to Submit Tasks" },
-      { name: "description", content: "Sign in or create an account to submit tasks and manage your orders." },
+      { title: "Sign in or create an account · Submit Tasks" },
+      { name: "description", content: "Sign in to Submit Tasks or create an account to order expert writing, design, translation and creative work and track every delivery." },
+      { property: "og:title", content: "Sign in or create an account · Submit Tasks" },
+      { property: "og:description", content: "Access your Submit Tasks workspace to place orders, top up your wallet and follow every delivery." },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://submit-joyful-tasks.lovable.app/auth" },
     ],
+    links: [{ rel: "canonical", href: "https://submit-joyful-tasks.lovable.app/auth" }],
   }),
   component: AuthPage,
 });

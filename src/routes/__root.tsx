@@ -59,10 +59,36 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Submit Tasks · Get expert work done, on-demand" },
       { name: "description", content: "Submit writing, design, translation, research, video and creative tasks. Pay from your wallet, track delivery, and request revisions in one place." },
-      { property: "og:title", content: "Submit Tasks" },
-      { property: "og:description", content: "Submit writing, design, translation and creative tasks. Pay, track, and revise in one place." },
+      { property: "og:site_name", content: "Submit Tasks" },
+      { property: "og:title", content: "Submit Tasks · Expert Work on Demand" },
+      { property: "og:description", content: "Submit writing, design, translation and creative tasks. Pay from your wallet, track delivery, and request revisions in one workspace." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+    ],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "Organization",
+              "@id": "https://submit-joyful-tasks.lovable.app/#organization",
+              name: "Submit Tasks",
+              url: "https://submit-joyful-tasks.lovable.app/",
+              description:
+                "Submit Tasks connects customers with vetted experts for writing, design, translation, research, audio and video work, paid from a wallet balance.",
+            },
+            {
+              "@type": "WebSite",
+              "@id": "https://submit-joyful-tasks.lovable.app/#website",
+              name: "Submit Tasks",
+              url: "https://submit-joyful-tasks.lovable.app/",
+              publisher: { "@id": "https://submit-joyful-tasks.lovable.app/#organization" },
+            },
+          ],
+        }),
+      },
     ],
     links: [
       { rel: "stylesheet", href: appCss },

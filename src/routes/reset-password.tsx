@@ -9,7 +9,15 @@ import { Label } from "@/components/ui/label";
 
 
 export const Route = createFileRoute("/reset-password")({
-  head: () => ({ meta: [{ title: "Reset password · Submit Tasks" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [
+      { title: "Reset password · Submit Tasks" },
+      { name: "description", content: "Choose a new password for your Submit Tasks account using the secure link sent to your email address." },
+      { property: "og:title", content: "Reset password · Submit Tasks" },
+      { property: "og:description", content: "Set a new password for your Submit Tasks account." },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
   component: ResetPage,
 });
 

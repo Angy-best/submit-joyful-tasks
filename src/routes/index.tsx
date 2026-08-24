@@ -10,6 +10,17 @@ import { LANDING_LEGAL_ORDER, getLegalDoc } from "@/lib/legal-content";
 
 
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "Submit Tasks · Get expert work done, on-demand" },
+      { name: "description", content: "Submit writing, translation, design, research, audio and video tasks to vetted experts. Pay from your wallet, track delivery and request revisions." },
+      { property: "og:title", content: "Submit Tasks · Expert Work on Demand" },
+      { property: "og:description", content: "Order writing, translation, design, research, audio and video work. Wallet-first checkout, fixed delivery windows and one free revision." },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://submit-joyful-tasks.lovable.app/" },
+    ],
+    links: [{ rel: "canonical", href: "https://submit-joyful-tasks.lovable.app/" }],
+  }),
   component: Landing,
 });
 
@@ -68,7 +79,8 @@ function Landing() {
           </div>
         </div>
 
-        <div className="mt-24 grid gap-6 md:grid-cols-3">
+        <h2 className="mt-24 font-display text-4xl text-center">How Submit Tasks works</h2>
+        <div className="mt-10 grid gap-6 md:grid-cols-3">
           {[
             { icon: Wallet, title: "Wallet-first checkout", body: "Top up once, then order services in one click. No forms per checkout." },
             { icon: Clock, title: "Fixed delivery windows", body: "Every service has a set delivery time you see before you buy." },
