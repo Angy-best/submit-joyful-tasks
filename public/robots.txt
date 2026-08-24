@@ -1,0 +1,17 @@
+User-agent: *
+Allow: /
+
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /orders
+Disallow: /order
+Disallow: /wallet
+Disallow: /profile
+Disallow: /messages
+Disallow: /support
+Disallow: /services
+Disallow: /reset-password
+Disallow: /suspended
+Disallow: /api/
+
+Sitemap: https://submit-joyful-tasks.lovable.app/sitemap.xml
