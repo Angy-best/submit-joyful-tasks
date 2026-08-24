@@ -10,6 +10,17 @@ import { LANDING_LEGAL_ORDER, getLegalDoc } from "@/lib/legal-content";
 
 
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "Submit Tasks · Get expert work done, on-demand" },
+      { name: "description", content: "Submit writing, translation, design, research, audio and video tasks to vetted experts. Pay from your wallet, track delivery and request revisions." },
+      { property: "og:title", content: "Submit Tasks · Expert Work on Demand" },
+      { property: "og:description", content: "Order writing, translation, design, research, audio and video work. Wallet-first checkout, fixed delivery windows and one free revision." },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://submit-joyful-tasks.lovable.app/" },
+    ],
+    links: [{ rel: "canonical", href: "https://submit-joyful-tasks.lovable.app/" }],
+  }),
   component: Landing,
 });
 
