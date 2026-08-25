@@ -803,12 +803,6 @@ function FieldInput(props: {
         <p className="mt-1 text-xs text-muted-foreground">Upload a PDF or Word file.</p>
       )}
       {props.uploading && <p className="mt-1 text-xs text-muted-foreground">Uploading…</p>}
-      {showDuration && props.detectedMinutes > 0 && (
-        <p className="mt-1 text-xs text-muted-foreground">Detected duration: {props.detectedMinutes} minute{props.detectedMinutes === 1 ? "" : "s"}.</p>
-      )}
-      {isPdfPagesUpload && props.detectedPages > 0 && (
-        <p className="mt-1 text-xs text-muted-foreground">Detected {props.detectedPages} page{props.detectedPages === 1 ? "" : "s"} in your upload.</p>
-      )}
 
       {hasFile && (
         <ul className="mt-2 space-y-1">
