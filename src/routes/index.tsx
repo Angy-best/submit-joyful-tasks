@@ -58,7 +58,7 @@ function Landing() {
       <section className="mx-auto max-w-6xl px-6 py-24">
         <div className="mx-auto max-w-3xl text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-3 py-1 text-xs text-muted-foreground">
-            <Sparkles className="h-3 w-3" /> Human-crafted work, delivered on time
+            <Sparkles className="h-3 w-3" /> Get quality work from real people, right on time.
           </span>
           <h1 className="mt-6 font-display text-6xl leading-[1.05] tracking-tight md:text-7xl">
             Submit any task. <br />
@@ -83,8 +83,8 @@ function Landing() {
         <div className="mt-10 grid gap-6 md:grid-cols-3">
           {[
             { icon: Wallet, title: "Wallet-first checkout", body: "Top up once, then order services in one click. No forms per checkout." },
-            { icon: Clock, title: "Fixed delivery windows", body: "Every service has a set delivery time you see before you buy." },
-            { icon: CheckCircle2, title: "One free revision", body: "Not quite right? Request a revision on any completed order." },
+            { icon: Clock, title: "Fixed delivery windows", body: "Every service has a set delivery time, which you can see before you buy." },
+            { icon: CheckCircle2, title: "Multiple Revisions Available", body: "Not quite right? Request up to three revisions on any completed order." },
           ].map(({ icon: Icon, title, body }) => (
             <div key={title} className="rounded-2xl border border-border bg-card p-6">
               <Icon className="h-6 w-6 text-accent" />
