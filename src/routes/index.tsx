@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, CheckCircle2, Clock, Wallet, Sparkles, Tag, Star } from "lucide-react";
-import { Logo } from "@/components/Logo";
+import { ArrowRight, CheckCircle2, Clock, Wallet, Tag, Star } from "lucide-react";
+import { Logo, LogoMark } from "@/components/Logo";
+
 import { PricingTableDialog } from "@/components/PricingTableDialog";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -58,8 +59,9 @@ function Landing() {
       <section className="mx-auto max-w-6xl px-6 py-24">
         <div className="mx-auto max-w-3xl text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-3 py-1 text-xs text-muted-foreground">
-            <Sparkles className="h-3 w-3" /> Get quality work from real people, right on time.
+            <LogoMark className="h-3.5 w-3.5 opacity-60" color="var(--foreground)" cutoutColor="var(--secondary)" /> Get quality work from real people, right on time.
           </span>
+
           <h1 className="mt-6 font-display text-6xl leading-[1.05] tracking-tight md:text-7xl">
             Submit any task. <br />
             <em className="text-accent">Get expert work back.</em>

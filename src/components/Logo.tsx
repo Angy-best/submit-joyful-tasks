@@ -1,6 +1,17 @@
-export function LogoMark({ className = "h-8 w-8", inverse = false }: { className?: string; inverse?: boolean }) {
-  const fill = inverse ? "#ffffff" : "#E53935";
-  const cutout = inverse ? "#E53935" : "#ffffff";
+export function LogoMark({
+  className = "h-8 w-8",
+  inverse = false,
+  color,
+  cutoutColor,
+}: {
+  className?: string;
+  inverse?: boolean;
+  color?: string;
+  cutoutColor?: string;
+}) {
+  const fill = color ?? (inverse ? "#ffffff" : "#E53935");
+  const cutout = cutoutColor ?? (inverse ? "#E53935" : "#ffffff");
+
   return (
     <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
       {/* Left leg */}
