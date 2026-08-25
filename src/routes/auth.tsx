@@ -16,6 +16,8 @@ import { Check, X } from "lucide-react";
 import { checkLoginAccess, reportCustomerLoginFailure } from "@/lib/login-security.functions";
 import { AgreeCheckbox, PolicyLink } from "@/components/PolicyLink";
 import { attachReferral } from "@/lib/referrals.functions";
+import { ensureWelcomeMessage } from "@/lib/welcome.functions";
+
 
 
 
