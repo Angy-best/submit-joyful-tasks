@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, CheckCircle2, Clock, Wallet, Sparkles, Tag, Star } from "lucide-react";
-import { Logo } from "@/components/Logo";
+import { ArrowRight, CheckCircle2, Clock, Wallet, Tag, Star } from "lucide-react";
+import { Logo, LogoMark } from "@/components/Logo";
+
 import { PricingTableDialog } from "@/components/PricingTableDialog";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
