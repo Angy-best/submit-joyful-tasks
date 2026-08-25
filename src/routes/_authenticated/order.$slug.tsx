@@ -783,7 +783,7 @@ function FieldInput(props: {
 
   // Upload fields
   const mine = props.attachments.map((a, i) => ({ a, i })).filter(({ a }) => a.field === f);
-  const showDuration = props.model === "per_minute" && (f === "audio_upload" || f === "video_upload");
+  
   const isPdfPagesUpload =
     props.usesUploadedPages && (f === "document_upload" || f === "file_upload" || f === "spreadsheet_upload");
   const accept = isPdfPagesUpload ? ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" : (UPLOAD_ACCEPT[f] ?? "");
