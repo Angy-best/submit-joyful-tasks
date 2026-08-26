@@ -61,6 +61,8 @@ function AuthPage() {
   const navigate = useNavigate();
   const [isSignup, setIsSignup] = useState(mode === "signup" || !!ref);
   const attachRef = useServerFn(attachReferral);
+  const addWelcome = useServerFn(ensureWelcomeMessage);
+
 
   const [busy, setBusy] = useState(false);
   const [country, setCountry] = useState("");
