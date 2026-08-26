@@ -14,6 +14,44 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { toast } from "sonner";
 import { generateReceiptPdf, generateWalletReceiptPdf } from "@/lib/receipt";
 import { preparePdfDownload, saveDownloadUrl } from "@/lib/pdf-download";
+import { WELCOME_CATEGORY, WELCOME_STEPS } from "@/lib/welcome-steps";
+
+function WelcomeWalkthrough() {
+  const [step, setStep] = useState(0);
+  const [done, setDone] = useState(false);
+  const current = WELCOME_STEPS[step]!;
+  const isLast = step === WELCOME_STEPS.length - 1;
+
+  if (done) {
+    return (
+      <div className="text-sm">
+        <p className="font-semibold">You are all set.</p>
+        <p className="mt-1 text-muted-foreground">Head to Order now whenever you are ready to submit your first task.</p>
+        <Button size="sm" variant="outline" className="mt-3" onClick={() => { setStep(0); setDone(false); }}>
+          Replay walkthrough
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="text-sm">
+      <p className="text-xs text-muted-foreground">Step {step + 1} of {WELCOME_STEPS.length}</p>
+      <p className="mt-1 font-semibold">{current.title}</p>
+      <p className="mt-1 text-muted-foreground whitespace-pre-wrap break-words">{current.body}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button size="sm" onClick={() => (isLast ? setDone(true) : setStep(step + 1))}>
+          {isLast ? "Finish" : "Continue"}
+        </Button>
+        {step > 0 && (
+          <Button size="sm" variant="outline" onClick={() => setStep(step - 1)}>Back</Button>
+        )}
+        <Button size="sm" variant="ghost" onClick={() => setDone(true)}>Skip</Button>
+      </div>
+    </div>
+  );
+}
+
 
 export const Route = createFileRoute("/_authenticated/messages")({
   head: () => ({ meta: [{ title: "Messages · Submit Tasks" }] }),
@@ -190,7 +228,12 @@ function MessagesPage() {
                 </button>
               {isOpen && (
                 <div className="border-t border-border bg-secondary/20 p-4">
+                  {m.category === WELCOME_CATEGORY ? (
+                    <WelcomeWalkthrough />
+                  ) : (
                   <p className="text-sm whitespace-pre-wrap break-words">{m.body}</p>
+                  )}
+
                   {Array.isArray(m.admin_files) && m.admin_files.length > 0 && (
                     <ul className="mt-3 space-y-1">
                       {m.admin_files.map((f: any, i: number) => (

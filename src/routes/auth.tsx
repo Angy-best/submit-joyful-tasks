@@ -61,6 +61,8 @@ function AuthPage() {
   const navigate = useNavigate();
   const [isSignup, setIsSignup] = useState(mode === "signup" || !!ref);
   const attachRef = useServerFn(attachReferral);
+  const addWelcome = useServerFn(ensureWelcomeMessage);
+
 
   const [busy, setBusy] = useState(false);
   const [country, setCountry] = useState("");
@@ -159,7 +161,9 @@ function AuthPage() {
     if (error) { toast.error(error.message); setBusy(false); return; }
     // Credit the member whose referral link brought this signup.
     if (ref) { try { await attachRef({ data: { code: ref } }); } catch { /* referral is optional */ } }
+    try { await addWelcome(); } catch { /* onboarding message is optional */ }
     toast.success("Welcome! Your account is ready.");
+
 
     navigate({ to: "/dashboard", replace: true });
   }
