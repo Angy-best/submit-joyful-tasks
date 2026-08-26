@@ -161,7 +161,9 @@ function AuthPage() {
     if (error) { toast.error(error.message); setBusy(false); return; }
     // Credit the member whose referral link brought this signup.
     if (ref) { try { await attachRef({ data: { code: ref } }); } catch { /* referral is optional */ } }
+    try { await addWelcome(); } catch { /* onboarding message is optional */ }
     toast.success("Welcome! Your account is ready.");
+
 
     navigate({ to: "/dashboard", replace: true });
   }
