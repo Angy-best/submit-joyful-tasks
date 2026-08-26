@@ -190,7 +190,12 @@ function MessagesPage() {
                 </button>
               {isOpen && (
                 <div className="border-t border-border bg-secondary/20 p-4">
+                  {m.category === WELCOME_CATEGORY ? (
+                    <WelcomeWalkthrough />
+                  ) : (
                   <p className="text-sm whitespace-pre-wrap break-words">{m.body}</p>
+                  )}
+
                   {Array.isArray(m.admin_files) && m.admin_files.length > 0 && (
                     <ul className="mt-3 space-y-1">
                       {m.admin_files.map((f: any, i: number) => (
