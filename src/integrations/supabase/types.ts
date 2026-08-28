@@ -1197,6 +1197,81 @@ export type Database = {
         }
         Relationships: []
       }
+      wallet_topups: {
+        Row: {
+          amount: number
+          amount_paid: number | null
+          balance_after: number | null
+          created_at: string
+          credited_at: string | null
+          currency: string
+          currency_paid: string | null
+          customer_email: string | null
+          customer_name: string | null
+          funding_id: string
+          id: string
+          payment_type: string | null
+          provider: string
+          provider_ref: string | null
+          provider_tx_id: string | null
+          raw: Json | null
+          resolved_at: string | null
+          resolved_by: string | null
+          review_reason: string | null
+          status: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          amount: number
+          amount_paid?: number | null
+          balance_after?: number | null
+          created_at?: string
+          credited_at?: string | null
+          currency?: string
+          currency_paid?: string | null
+          customer_email?: string | null
+          customer_name?: string | null
+          funding_id: string
+          id?: string
+          payment_type?: string | null
+          provider?: string
+          provider_ref?: string | null
+          provider_tx_id?: string | null
+          raw?: Json | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          review_reason?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          amount?: number
+          amount_paid?: number | null
+          balance_after?: number | null
+          created_at?: string
+          credited_at?: string | null
+          currency?: string
+          currency_paid?: string | null
+          customer_email?: string | null
+          customer_name?: string | null
+          funding_id?: string
+          id?: string
+          payment_type?: string | null
+          provider?: string
+          provider_ref?: string | null
+          provider_tx_id?: string | null
+          raw?: Json | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          review_reason?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       wallet_transactions: {
         Row: {
           amount: number
