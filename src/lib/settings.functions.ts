@@ -30,6 +30,7 @@ const UpdateInput = z.object({
     "wallet_limits",
     "session_expiry_days",
     "email_config",
+    "flutterwave_config",
   ]),
   value: z.any(),
 });
