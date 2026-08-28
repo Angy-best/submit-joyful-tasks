@@ -19,16 +19,16 @@ export const Route = createFileRoute("/_authenticated/wallet")({
   component: WalletPage,
 });
 
-const METHODS = ["PayPal", "Stripe", "Paystack", "Flutterwave", "Moniepoint", "Bank Transfer"];
-
 function WalletPage() {
   const { data: profile } = useProfile();
   const qc = useQueryClient();
-  const add = useServerFn(addFunds);
-  const [amount, setAmount] = useState<string>("");
-  const [method, setMethod] = useState<string>("PayPal");
+  const loadOptions = useServerFn(getTopupOptions);
+  const begin = useServerFn(startTopup);
+  const [selected, setSelected] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [agreeWallet, setAgreeWallet] = useState(false);
+
+  const { data: topupOptions } = useQuery({ queryKey: ["topup-options"], queryFn: () => loadOptions() });
 
   const { data: txs } = useQuery({
     queryKey: ["wallet-txs"],
@@ -38,26 +38,31 @@ function WalletPage() {
     },
   });
 
-  const MIN_ADD = 5;
-  const MAX_ADD = 7000;
-
   async function handleAdd() {
-    const amt = Number(amount);
-    if (!Number.isFinite(amt) || amt <= 0) { toast.error("Enter an amount"); return; }
-    if (amt < MIN_ADD) { toast.error(`Minimum amount to add is ${formatUsd(MIN_ADD)}`); return; }
-    if (amt > MAX_ADD) { toast.error(`Maximum amount to add is ${formatUsd(MAX_ADD)}`); return; }
+    if (!selected) { toast.error("Select an amount"); return; }
     if (!agreeWallet) { toast.error("Please agree to the Wallet Terms and Payment Terms"); return; }
-    // clamp to 2 decimal places
-    const rounded = Math.round(amt * 100) / 100;
     setBusy(true);
     try {
-      await add({ data: { amount: rounded, method } });
-      toast.success(`Added ${formatUsd(rounded)} via ${method}`);
-      setAmount("");
+      const res = await begin({ data: { amount: selected } });
+      window.open(res.url, "_blank", "noopener,noreferrer");
+      toast.success("Complete your payment in the new tab. Your wallet is credited once the payment is confirmed.");
       qc.invalidateQueries();
-    } catch (e: any) { toast.error(e?.message ?? "Payment failed"); }
-    finally { setBusy(false); }
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not start this payment");
+    } finally { setBusy(false); }
   }
+
+  const form = (
+    <AddFundsForm
+      options={topupOptions?.options ?? []}
+      selected={selected}
+      setSelected={setSelected}
+      busy={busy}
+      handleAdd={handleAdd}
+      agree={agreeWallet}
+      setAgree={setAgreeWallet}
+    />
+  );
 
   return (
     <AppShell>
@@ -69,9 +74,7 @@ function WalletPage() {
             <p className="mt-2 font-display text-5xl">{formatUsd(Number(profile?.wallet_balance ?? 0))}</p>
           </Card>
 
-          <Card className="mt-6 p-5 lg:hidden">
-            <AddFundsForm amount={amount} setAmount={setAmount} method={method} setMethod={setMethod} busy={busy} handleAdd={handleAdd} agree={agreeWallet} setAgree={setAgreeWallet} />
-          </Card>
+          <Card className="mt-6 p-5 lg:hidden">{form}</Card>
 
           <h2 className="mt-8 font-display text-2xl">Transaction History</h2>
           <TransactionsList txs={txs ?? []} />
@@ -79,56 +82,57 @@ function WalletPage() {
         </div>
 
         <aside className="hidden lg:block">
-          <Card className="p-5">
-            <AddFundsForm amount={amount} setAmount={setAmount} method={method} setMethod={setMethod} busy={busy} handleAdd={handleAdd} agree={agreeWallet} setAgree={setAgreeWallet} />
-          </Card>
+          <Card className="p-5">{form}</Card>
         </aside>
       </div>
     </AppShell>
   );
 }
 
-function AddFundsForm({ amount, setAmount, method, setMethod, busy, handleAdd, agree, setAgree }: {
-  amount: string; setAmount: (v: string) => void;
-  method: string; setMethod: (v: string) => void;
+function AddFundsForm({ options, selected, setSelected, busy, handleAdd, agree, setAgree }: {
+  options: { amount: number; available: boolean }[];
+  selected: number | null; setSelected: (v: number) => void;
   busy: boolean; handleAdd: () => void;
   agree: boolean; setAgree: (v: boolean) => void;
 }) {
   return (
     <>
-      <h3 className="font-display text-xl">Add Funds</h3>
+      <h3 className="font-display text-xl">Add Money</h3>
       <div className="mt-4 space-y-3">
         <div>
-          <Label htmlFor="amt">Amount (USD)</Label>
-          <Input
-            id="amt"
-            type="number"
-            inputMode="decimal"
-            step="0.01"
-            min={5}
-            max={7000}
-            placeholder="e.g. 100.50"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-          />
-        </div>
-        <div>
-          <Label>Payment method</Label>
-          <div className="mt-1 grid grid-cols-2 gap-2">
-            {METHODS.map(m => (
-              <button key={m} type="button" onClick={() => setMethod(m)}
-                className={`rounded-md border px-3 py-2 text-sm ${method === m ? "border-accent bg-accent/10" : "border-border hover:bg-secondary"}`}>
-                {m}
+          <Label>Choose an amount (USD)</Label>
+          <div className="mt-2 -mx-1 flex gap-2 overflow-x-auto px-1 pb-2">
+            {options.map(o => (
+              <button
+                key={o.amount}
+                type="button"
+                onClick={() => setSelected(o.amount)}
+                className={`shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition ${
+                  selected === o.amount ? "border-accent bg-accent/10 text-foreground" : "border-border hover:bg-secondary"
+                }`}
+              >
+                {formatUsd(o.amount)}
               </button>
             ))}
           </div>
         </div>
-        <AgreeCheckbox id={`agree-wallet-${method}`} checked={agree} onChange={setAgree}>
+
+        {selected ? (
+          <div className="rounded-md border border-border bg-secondary/50 p-3">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">Selected amount</p>
+            <p className="font-display text-2xl">{formatUsd(selected)}</p>
+          </div>
+        ) : null}
+
+        <AgreeCheckbox id="agree-wallet" checked={agree} onChange={setAgree}>
           I understand and agree to the <PolicyLink slug="wallet-terms" label="Wallet Terms & Conditions and Payment Terms" />.
         </AgreeCheckbox>
-        <Button className="w-full" onClick={handleAdd} disabled={busy || !agree || !Number(amount) || Number(amount) <= 0}>
-          {busy ? "Processing…" : `Add ${Number(amount) > 0 ? formatUsd(Number(amount)) : "Funds"}`}
+        <Button className="w-full" onClick={handleAdd} disabled={busy || !agree || !selected}>
+          {busy ? "Opening payment…" : `Add Money${selected ? ` ${formatUsd(selected)}` : ""}`}
         </Button>
+        <p className="text-xs text-muted-foreground">
+          Your wallet is credited only after the payment is confirmed. This can take a moment after you finish paying.
+        </p>
       </div>
     </>
   );
