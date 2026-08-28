@@ -40,6 +40,7 @@ import { Route as AuthenticatedAdminNotificationsRouteImport } from './routes/_a
 import { Route as AuthenticatedAdminBroadcastRouteImport } from './routes/_authenticated/admin.broadcast'
 import { Route as AuthenticatedAdminAdminsRouteImport } from './routes/_authenticated/admin.admins'
 import { Route as ApiPublicHooksOverdueOrdersRouteImport } from './routes/api/public/hooks/overdue-orders'
+import { Route as ApiPublicHooksFlutterwaveRouteImport } from './routes/api/public/hooks/flutterwave'
 import { Route as AuthenticatedAdminUsersIdRouteImport } from './routes/_authenticated/admin.users_.$id'
 import { Route as AuthenticatedAdminOrdersIdRouteImport } from './routes/_authenticated/admin.orders_.$id'
 
@@ -209,6 +210,12 @@ const ApiPublicHooksOverdueOrdersRoute =
     path: '/api/public/hooks/overdue-orders',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksFlutterwaveRoute =
+  ApiPublicHooksFlutterwaveRouteImport.update({
+    id: '/api/public/hooks/flutterwave',
+    path: '/api/public/hooks/flutterwave',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AuthenticatedAdminUsersIdRoute =
   AuthenticatedAdminUsersIdRouteImport.update({
     id: '/users_/$id',
@@ -254,6 +261,7 @@ export interface FileRoutesByFullPath {
   '/orders/': typeof AuthenticatedOrdersIndexRoute
   '/admin/orders/$id': typeof AuthenticatedAdminOrdersIdRoute
   '/admin/users/$id': typeof AuthenticatedAdminUsersIdRoute
+  '/api/public/hooks/flutterwave': typeof ApiPublicHooksFlutterwaveRoute
   '/api/public/hooks/overdue-orders': typeof ApiPublicHooksOverdueOrdersRoute
 }
 export interface FileRoutesByTo {
@@ -287,6 +295,7 @@ export interface FileRoutesByTo {
   '/orders': typeof AuthenticatedOrdersIndexRoute
   '/admin/orders/$id': typeof AuthenticatedAdminOrdersIdRoute
   '/admin/users/$id': typeof AuthenticatedAdminUsersIdRoute
+  '/api/public/hooks/flutterwave': typeof ApiPublicHooksFlutterwaveRoute
   '/api/public/hooks/overdue-orders': typeof ApiPublicHooksOverdueOrdersRoute
 }
 export interface FileRoutesById {
@@ -323,6 +332,7 @@ export interface FileRoutesById {
   '/_authenticated/orders/': typeof AuthenticatedOrdersIndexRoute
   '/_authenticated/admin/orders_/$id': typeof AuthenticatedAdminOrdersIdRoute
   '/_authenticated/admin/users_/$id': typeof AuthenticatedAdminUsersIdRoute
+  '/api/public/hooks/flutterwave': typeof ApiPublicHooksFlutterwaveRoute
   '/api/public/hooks/overdue-orders': typeof ApiPublicHooksOverdueOrdersRoute
 }
 export interface FileRouteTypes {
@@ -359,6 +369,7 @@ export interface FileRouteTypes {
     | '/orders/'
     | '/admin/orders/$id'
     | '/admin/users/$id'
+    | '/api/public/hooks/flutterwave'
     | '/api/public/hooks/overdue-orders'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -392,6 +403,7 @@ export interface FileRouteTypes {
     | '/orders'
     | '/admin/orders/$id'
     | '/admin/users/$id'
+    | '/api/public/hooks/flutterwave'
     | '/api/public/hooks/overdue-orders'
   id:
     | '__root__'
@@ -427,6 +439,7 @@ export interface FileRouteTypes {
     | '/_authenticated/orders/'
     | '/_authenticated/admin/orders_/$id'
     | '/_authenticated/admin/users_/$id'
+    | '/api/public/hooks/flutterwave'
     | '/api/public/hooks/overdue-orders'
   fileRoutesById: FileRoutesById
 }
@@ -439,6 +452,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SuspendedRoute: typeof SuspendedRoute
   LegalDocRoute: typeof LegalDocRoute
+  ApiPublicHooksFlutterwaveRoute: typeof ApiPublicHooksFlutterwaveRoute
   ApiPublicHooksOverdueOrdersRoute: typeof ApiPublicHooksOverdueOrdersRoute
 }
 
@@ -661,6 +675,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksOverdueOrdersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/flutterwave': {
+      id: '/api/public/hooks/flutterwave'
+      path: '/api/public/hooks/flutterwave'
+      fullPath: '/api/public/hooks/flutterwave'
+      preLoaderRoute: typeof ApiPublicHooksFlutterwaveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/admin/users_/$id': {
       id: '/_authenticated/admin/users_/$id'
       path: '/users/$id'
@@ -753,6 +774,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SuspendedRoute: SuspendedRoute,
   LegalDocRoute: LegalDocRoute,
+  ApiPublicHooksFlutterwaveRoute: ApiPublicHooksFlutterwaveRoute,
   ApiPublicHooksOverdueOrdersRoute: ApiPublicHooksOverdueOrdersRoute,
 }
 export const routeTree = rootRouteImport
