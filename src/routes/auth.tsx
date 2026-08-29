@@ -236,7 +236,10 @@ function AuthPage() {
             <div>
               <Label htmlFor="password">Password</Label>
               <PasswordInput id="password" name="password" required
-                value={password} onChange={(e) => setPassword(e.target.value)} />
+                value={password}
+                onChange={(e) => { setPassword(e.target.value); setPwError(""); }}
+                aria-invalid={Boolean(pwError) || undefined}
+              />
               <ul className="mt-2 space-y-1 text-xs">
                 <PwRow ok={pwChecks.length} text="At least 8 characters" />
                 <PwRow ok={pwChecks.upper} text="At least one uppercase letter" />
@@ -244,8 +247,13 @@ function AuthPage() {
                 <PwRow ok={pwChecks.number} text="At least one number" />
                 <PwRow ok={pwChecks.special} text="At least one special character" />
               </ul>
+              {pwError && <p className="mt-2 text-xs font-medium text-destructive">{pwError}</p>}
             </div>
-            <div><Label htmlFor="confirm">Confirm password</Label><PasswordInput id="confirm" name="confirm" required /></div>
+            <div>
+              <Label htmlFor="confirm">Confirm password</Label>
+              <PasswordInput id="confirm" name="confirm" required onChange={() => setConfirmError("")} aria-invalid={Boolean(confirmError) || undefined} />
+              {confirmError && <p className="mt-2 text-xs font-medium text-destructive">{confirmError}</p>}
+            </div>
 
             <div className="mt-2 space-y-2">
               <AgreeCheckbox id="agree-terms" checked={agreeTerms} onChange={setAgreeTerms}>
