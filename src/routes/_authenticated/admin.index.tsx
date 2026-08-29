@@ -97,13 +97,15 @@ function AdminOverview() {
   const { data } = useQuery({ queryKey: ["admin-stats", range.from, range.to], queryFn: () => stats({ data: range }) });
 
   const isAll = preset === "all";
+  const [panel, setPanel] = useState<null | "deposits" | "orders">(null);
   const totals = [
     {
       l: "Total wallet deposited (all-time)",
       v: formatUsd(data?.depositsAllTime ?? data?.deposits ?? 0),
       i: Wallet,
+      onClick: () => setPanel("deposits"),
     },
-    { l: "Total order balance", v: formatUsd((data as any)?.orderBalance ?? 0), i: Wallet },
+    { l: "Total order balance", v: formatUsd((data as any)?.orderBalance ?? 0), i: Wallet, onClick: () => setPanel("orders") },
     { l: "Total users", v: (isAll ? data?.totalUsers : data?.userCount) ?? 0, i: Users },
     { l: "Total orders", v: data?.orderCount ?? 0, i: ShoppingBag },
   ];
