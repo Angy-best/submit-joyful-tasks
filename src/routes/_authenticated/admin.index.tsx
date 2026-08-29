@@ -1,4 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { MoreVertical } from "lucide-react";
+import { adminListTopups, adminResolveTopup, adminOrderBalances } from "@/lib/topups.functions";
+import { downloadTopupPdf } from "@/lib/topup-receipt";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { adminStats } from "@/lib/admin.functions";
@@ -97,13 +104,15 @@ function AdminOverview() {
   const { data } = useQuery({ queryKey: ["admin-stats", range.from, range.to], queryFn: () => stats({ data: range }) });
 
   const isAll = preset === "all";
+  const [panel, setPanel] = useState<null | "deposits" | "orders">(null);
   const totals = [
     {
       l: "Total wallet deposited (all-time)",
       v: formatUsd(data?.depositsAllTime ?? data?.deposits ?? 0),
       i: Wallet,
+      onClick: () => setPanel("deposits"),
     },
-    { l: "Total order balance", v: formatUsd((data as any)?.orderBalance ?? 0), i: Wallet },
+    { l: "Total order balance", v: formatUsd((data as any)?.orderBalance ?? 0), i: Wallet, onClick: () => setPanel("orders") },
     { l: "Total users", v: (isAll ? data?.totalUsers : data?.userCount) ?? 0, i: Users },
     { l: "Total orders", v: data?.orderCount ?? 0, i: ShoppingBag },
   ];
@@ -132,16 +141,24 @@ function AdminOverview() {
       </Card>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {totals.map(({ l, v, i: Icon }) => (
-          <Card key={l} className="p-5">
+        {totals.map(({ l, v, i: Icon, onClick }: any) => (
+          <Card
+            key={l}
+            onClick={onClick}
+            className={`p-5 ${onClick ? "cursor-pointer transition hover:border-destructive/50 hover:shadow-sm" : ""}`}
+          >
             <div className="flex items-center justify-between">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">{l}</p>
               <Icon className="h-4 w-4 text-muted-foreground" />
             </div>
             <p className="mt-2 font-display text-3xl">{v}</p>
+            {onClick && <p className="mt-1 text-xs text-destructive">Tap to view breakdown</p>}
           </Card>
         ))}
       </div>
+
+      <DepositsDialog open={panel === "deposits"} onClose={() => setPanel(null)} />
+      <OrderBalanceDialog open={panel === "orders"} onClose={() => setPanel(null)} />
 
       {/* Overview counts */}
       <Section title="Overview (Number of)">
@@ -227,5 +244,175 @@ function AdminOverview() {
         <CollapsibleRankList items={data?.top10PaymentMethods ?? []} valueLabel="deposits" />
       </Section>
     </div>
+  );
+}
+
+// ============ Wallet deposits breakdown ============
+
+function statusTone(status: string) {
+  if (status === "credited") return "bg-success/15 text-success";
+  if (status === "review") return "bg-orange-500/15 text-orange-500";
+  if (status === "rejected") return "bg-destructive/15 text-destructive";
+  return "bg-muted text-muted-foreground";
+}
+
+function Row({ k, v }: { k: string; v: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-[150px_1fr] gap-3 border-b border-border py-2 text-sm last:border-0">
+      <span className="text-muted-foreground">{k}</span>
+      <span className="break-all font-medium">{v}</span>
+    </div>
+  );
+}
+
+function DepositsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const qc = useQueryClient();
+  const listFn = useServerFn(adminListTopups);
+  const resolveFn = useServerFn(adminResolveTopup);
+  const [active, setActive] = useState<any>(null);
+  const { data: rows } = useQuery({ queryKey: ["admin-topups"], queryFn: () => listFn(), enabled: open });
+
+  async function resolve(id: string, action: "release" | "reject") {
+    try {
+      await resolveFn({ data: { id, action } });
+      toast.success(action === "release" ? "Amount released to the wallet" : "Payment marked as rejected");
+      setActive(null);
+      qc.invalidateQueries();
+    } catch (e: any) { toast.error(e?.message ?? "Could not update this payment"); }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) { setActive(null); onClose(); } }}>
+      <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{active ? "Wallet transaction" : "Wallet deposits"}</DialogTitle>
+        </DialogHeader>
+
+        {!active ? (
+          <div className="divide-y divide-border">
+            {(rows ?? []).length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No wallet payments yet.</p>}
+            {(rows ?? []).map((t: any, i: number) => (
+              <button key={t.id} onClick={() => setActive(t)} className="flex w-full items-center justify-between gap-3 py-3 text-left hover:bg-secondary/60">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="w-6 shrink-0 font-mono text-xs text-muted-foreground">{i + 1}</span>
+                  <div className="min-w-0">
+                    <p className="font-display text-xl">{formatUsd(Number(t.amount))}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {(t.profile?.first_name ?? "") + " " + (t.profile?.last_name ?? "")} · {t.profile?.email ?? t.customer_email ?? "Unmatched"}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">{new Date(t.created_at).toLocaleString()}</p>
+                  </div>
+                </div>
+                <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] ${statusTone(t.status)}`}>{t.status}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div>
+            <div className="flex items-center justify-between">
+              <Button variant="outline" size="sm" onClick={() => setActive(null)}>Back</Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" aria-label="More actions"><MoreVertical className="h-4 w-4" /></Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => downloadTopupPdf(active)}>Download details (PDF)</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+            <p className="mt-3 font-display text-3xl">{formatUsd(Number(active.amount))}</p>
+            <div className="mt-3">
+              <Row k="Funding ID" v={active.funding_id} />
+              <Row k="Selected amount" v={`${formatUsd(Number(active.amount))} ${active.currency ?? "USD"}`} />
+              <Row k="Amount received" v={active.amount_paid != null ? `${active.amount_paid} ${active.currency_paid ?? ""}` : "Not received yet"} />
+              <Row k="Payment status" v={active.status} />
+              <Row k="Payment type" v={active.payment_type ?? "N/A"} />
+              <Row k="FWID ID" v={active.provider_tx_id ?? "N/A"} />
+              <Row k="Transaction reference" v={active.provider_ref ?? "N/A"} />
+              <Row k="Customer" v={`${active.profile?.first_name ?? ""} ${active.profile?.last_name ?? ""}`.trim() || active.customer_name || "Unmatched"} />
+              <Row k="Email" v={active.profile?.email ?? active.customer_email ?? "N/A"} />
+              <Row k="Wallet ID" v={active.profile?.user_code ?? "N/A"} />
+              <Row k="Balance after" v={active.balance_after != null ? formatUsd(Number(active.balance_after)) : "N/A"} />
+              <Row k="Created" v={new Date(active.created_at).toLocaleString()} />
+              <Row k="Credited" v={active.credited_at ? new Date(active.credited_at).toLocaleString() : "Not credited"} />
+              {active.review_reason && <Row k="Review note" v={active.review_reason} />}
+            </div>
+            {active.status === "review" && (
+              <div className="mt-4 flex gap-2">
+                <Button size="sm" onClick={() => resolve(active.id, "release")} disabled={!active.user_id}>Resolved, release amount</Button>
+                <Button size="sm" variant="outline" className="border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => resolve(active.id, "reject")}>
+                  Reject payment
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ============ Order balance breakdown ============
+
+function OrderBalanceDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const listFn = useServerFn(adminOrderBalances);
+  const [active, setActive] = useState<any>(null);
+  const { data: rows } = useQuery({ queryKey: ["admin-order-balances"], queryFn: () => listFn(), enabled: open });
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) { setActive(null); onClose(); } }}>
+      <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{active ? "Order record" : "Order balance"}</DialogTitle>
+        </DialogHeader>
+
+        {!active ? (
+          <div className="divide-y divide-border">
+            {(rows ?? []).length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No orders yet.</p>}
+            {(rows ?? []).map((o: any, i: number) => (
+              <button key={o.id} onClick={() => setActive(o)} className="flex w-full items-center justify-between gap-3 py-3 text-left hover:bg-secondary/60">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="w-6 shrink-0 font-mono text-xs text-muted-foreground">{i + 1}</span>
+                  <div className="min-w-0">
+                    <p className="font-display text-xl">{formatUsd(Number(o.price))}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {o.service_name} · {(o.profile?.first_name ?? "") + " " + (o.profile?.last_name ?? "")} · {o.profile?.email ?? "N/A"}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">{new Date(o.created_at).toLocaleString()}</p>
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-[11px] text-muted-foreground">{o.status}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div>
+            <Button variant="outline" size="sm" onClick={() => setActive(null)}>Back</Button>
+            <p className="mt-3 font-display text-3xl">{formatUsd(Number(active.price))}</p>
+            <div className="mt-3">
+              <Row k="Order code" v={active.order_code} />
+              <Row k="Task" v={active.title} />
+              <Row k="Service" v={active.service_name} />
+              <Row k="Status" v={active.status} />
+              <Row k="Subtotal" v={active.subtotal != null ? formatUsd(Number(active.subtotal)) : "N/A"} />
+              <Row k="Discount" v={formatUsd(Number(active.discount_amount ?? 0))} />
+              <Row k="Coupon" v={active.coupon_code ?? "None"} />
+              <Row k="Tax" v={formatUsd(Number(active.tax_amount ?? 0))} />
+              <Row k="Total paid" v={formatUsd(Number(active.price))} />
+              <Row k="Customer" v={`${active.profile?.first_name ?? ""} ${active.profile?.last_name ?? ""}`.trim() || "N/A"} />
+              <Row k="Email" v={active.profile?.email ?? "N/A"} />
+              <Row k="Wallet ID" v={active.profile?.user_code ?? "N/A"} />
+              <Row k="Ordered" v={new Date(active.created_at).toLocaleString()} />
+              <Row k="Expected delivery" v={new Date(active.expected_delivery).toLocaleString()} />
+            </div>
+            <div className="mt-4">
+              <Button asChild size="sm">
+                <Link to="/admin/orders/$id" params={{ id: active.id }}>Show task information</Link>
+              </Button>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
