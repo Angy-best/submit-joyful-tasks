@@ -7,10 +7,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { AppShell, useProfile } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatUsd } from "@/lib/pricing";
-import { addFunds } from "@/lib/orders.functions";
+import { getTopupOptions, startTopup } from "@/lib/topups.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { AgreeCheckbox, PolicyLink } from "@/components/PolicyLink";
 
