@@ -134,16 +134,24 @@ function AdminOverview() {
       </Card>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {totals.map(({ l, v, i: Icon }) => (
-          <Card key={l} className="p-5">
+        {totals.map(({ l, v, i: Icon, onClick }: any) => (
+          <Card
+            key={l}
+            onClick={onClick}
+            className={`p-5 ${onClick ? "cursor-pointer transition hover:border-destructive/50 hover:shadow-sm" : ""}`}
+          >
             <div className="flex items-center justify-between">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">{l}</p>
               <Icon className="h-4 w-4 text-muted-foreground" />
             </div>
             <p className="mt-2 font-display text-3xl">{v}</p>
+            {onClick && <p className="mt-1 text-xs text-destructive">Tap to view breakdown</p>}
           </Card>
         ))}
       </div>
+
+      <DepositsDialog open={panel === "deposits"} onClose={() => setPanel(null)} />
+      <OrderBalanceDialog open={panel === "orders"} onClose={() => setPanel(null)} />
 
       {/* Overview counts */}
       <Section title="Overview (Number of)">
