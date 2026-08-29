@@ -39,6 +39,8 @@ import { adminListUsers } from "@/lib/admin.functions";
 import { COUNTRIES } from "@/lib/countries";
 import { cn } from "@/lib/utils";
 import { AdminReferralCard } from "@/components/AdminReferralCard";
+import { TOPUP_AMOUNTS } from "@/lib/topups";
+import { formatUsd } from "@/lib/pricing";
 
 
 export const Route = createFileRoute("/_authenticated/admin/settings")({
@@ -67,6 +69,7 @@ function AdminSettings() {
       <FilesCard />
       <WalletCreditCodesCard />
       <CouponsCard />
+      <PaymentLinksCard settings={settings} save={save} qc={qc} />
       <TaxCard settings={settings} save={save} qc={qc} />
       <AdminReferralCard />
 
@@ -1476,6 +1479,58 @@ function FilesCard() {
           </Button>
         </div>
       )}
+    </Card>
+  );
+}
+
+// Fixed Flutterwave payment links, one per selectable top-up amount.
+function PaymentLinksCard({ settings, save, qc }: any) {
+  const cfg = settings?.flutterwave_config ?? {};
+  const [links, setLinks] = useState<Record<string, string>>({});
+  const [secret, setSecret] = useState("");
+  const [dirty, setDirty] = useState(false);
+
+  useEffect(() => {
+    if (dirty) return;
+    setLinks((cfg.links ?? {}) as Record<string, string>);
+    setSecret(cfg.secret_hash ?? "");
+  }, [settings]);
+
+  async function persist() {
+    await save({ data: { key: "flutterwave_config", value: { links, secret_hash: secret } } });
+    setDirty(false);
+    qc.invalidateQueries();
+    toast.success("Payment links saved");
+  }
+
+  return (
+    <Card className="p-5 space-y-4">
+      <div>
+        <h2 className="font-display text-xl">Wallet payment links</h2>
+        <p className="text-sm text-muted-foreground">
+          Paste the pre-created fixed payment link for each amount. Amounts without a link stay unavailable to customers.
+        </p>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        {TOPUP_AMOUNTS.map((a) => (
+          <div key={a}>
+            <Label className="text-xs">{formatUsd(a)} link</Label>
+            <Input
+              value={links[String(a)] ?? ""}
+              placeholder="https://"
+              onChange={(e) => { setDirty(true); setLinks({ ...links, [String(a)]: e.target.value.trim() }); }}
+            />
+          </div>
+        ))}
+      </div>
+      <div>
+        <Label className="text-xs">Payment webhook secret hash</Label>
+        <Input value={secret} onChange={(e) => { setDirty(true); setSecret(e.target.value.trim()); }} placeholder="Secret hash used to verify incoming payment notifications" />
+        <p className="mt-1 text-xs text-muted-foreground">
+          Webhook URL: <span className="font-mono break-all">/api/public/hooks/flutterwave</span>
+        </p>
+      </div>
+      <Button onClick={persist}>Save payment links</Button>
     </Card>
   );
 }
