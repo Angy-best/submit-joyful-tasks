@@ -68,6 +68,8 @@ function AuthPage() {
   const [country, setCountry] = useState("");
   const [dial, setDial] = useState("");
   const [password, setPassword] = useState("");
+  const [pwError, setPwError] = useState("");
+  const [confirmError, setConfirmError] = useState("");
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [agreeAge, setAgreeAge] = useState(false);
 
@@ -146,8 +148,20 @@ function AuthPage() {
       return toast.error("Country code must match the selected country");
     }
 
-    if (!pwAllOk(pwChecks)) return toast.error("Password does not meet all requirements");
-    if (password !== confirm) return toast.error("Passwords do not match");
+    setPwError("");
+    setConfirmError("");
+    if (!pwAllOk(pwChecks)) {
+      const missing = [
+        !pwChecks.length && "at least 8 characters",
+        !pwChecks.upper && "one uppercase letter",
+        !pwChecks.lower && "one lowercase letter",
+        !pwChecks.number && "one number",
+        !pwChecks.special && "one special character",
+      ].filter(Boolean) as string[];
+      setPwError(`Your password still needs ${missing.join(", ")}.`);
+      return;
+    }
+    if (password !== confirm) { setConfirmError("Both passwords must match."); return; }
     if (!agreeTerms) return toast.error("Please agree to the Terms & Conditions and Privacy Policy");
     if (!agreeAge) return toast.error("You must confirm that you are above 18 years old");
 
@@ -158,7 +172,12 @@ function AuthPage() {
       email, password,
       options: { emailRedirectTo: window.location.origin, data: { first_name, last_name, country, phone } },
     });
-    if (error) { toast.error(error.message); setBusy(false); return; }
+    if (error) {
+      const msg = error.message ?? "Could not create your account";
+      if (/password/i.test(msg)) setPwError(msg); else toast.error(msg);
+      setBusy(false);
+      return;
+    }
     // Credit the member whose referral link brought this signup.
     if (ref) { try { await attachRef({ data: { code: ref } }); } catch { /* referral is optional */ } }
     try { await addWelcome(); } catch { /* onboarding message is optional */ }
