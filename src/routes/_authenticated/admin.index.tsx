@@ -152,7 +152,7 @@ function AdminOverview() {
               <Icon className="h-4 w-4 text-muted-foreground" />
             </div>
             <p className="mt-2 font-display text-3xl">{v}</p>
-            {onClick && <p className="mt-1 text-xs text-destructive">Tap to view breakdown</p>}
+            
           </Card>
         ))}
       </div>
