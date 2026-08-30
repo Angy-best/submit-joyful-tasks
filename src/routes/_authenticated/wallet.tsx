@@ -12,6 +12,9 @@ import { formatUsd } from "@/lib/pricing";
 import { getTopupOptions, startTopup } from "@/lib/topups.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { AgreeCheckbox, PolicyLink } from "@/components/PolicyLink";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Logo } from "@/components/Logo";
+
 
 export const Route = createFileRoute("/_authenticated/wallet")({
   head: () => ({ meta: [{ title: "Wallet · Submit Tasks" }] }),
@@ -37,14 +40,15 @@ function WalletPage() {
     },
   });
 
+  const [payUrl, setPayUrl] = useState<string | null>(null);
+
   async function handleAdd() {
     if (!selected) { toast.error("Select an amount"); return; }
     if (!agreeWallet) { toast.error("Please agree to the Wallet Terms and Payment Terms"); return; }
     setBusy(true);
     try {
       const res = await begin({ data: { amount: selected } });
-      window.open(res.url, "_blank", "noopener,noreferrer");
-      toast.success("Complete your payment in the new tab. Your wallet is credited once the payment is confirmed.");
+      setPayUrl(res.url);
       qc.invalidateQueries();
     } catch (e: any) {
       toast.error(e?.message ?? "Could not start this payment");
@@ -62,6 +66,7 @@ function WalletPage() {
       setAgree={setAgreeWallet}
     />
   );
+
 
   return (
     <AppShell>
@@ -84,9 +89,49 @@ function WalletPage() {
           <Card className="min-w-0 p-5">{form}</Card>
         </aside>
       </div>
+
+      <CheckoutDialog
+        amount={selected}
+        url={payUrl}
+        onClose={() => setPayUrl(null)}
+      />
     </AppShell>
   );
 }
+
+/** Branded Submit Tasks checkout hand-off shown before the secure payment page opens. */
+function CheckoutDialog({ amount, url, onClose }: { amount: number | null; url: string | null; onClose: () => void }) {
+  return (
+    <Dialog open={Boolean(url)} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-w-md overflow-hidden p-0">
+        <div className="bg-primary px-5 py-4 text-primary-foreground">
+          <Logo inverse />
+          <p className="mt-3 text-xs uppercase tracking-wide opacity-80">Secure wallet top-up</p>
+          <p className="font-display text-3xl">{amount ? formatUsd(amount) : ""}</p>
+        </div>
+        <div className="space-y-3 px-5 py-4">
+          <p className="text-sm text-muted-foreground">
+            On the next screen enter your name, address and card details, then pay. Keep this tab open, your Submit Tasks wallet updates here once the payment is confirmed.
+          </p>
+          <Button
+            className="w-full"
+            onClick={() => {
+              if (url) window.open(url, "_blank", "noopener,noreferrer");
+              onClose();
+            }}
+          >
+            Continue to secure payment
+          </Button>
+          <Button variant="outline" className="w-full" onClick={onClose}>Cancel</Button>
+        </div>
+        <div className="border-t border-border bg-secondary/50 px-5 py-3 text-center text-[11px] text-muted-foreground">
+          Payments for Submit Tasks are processed on an encrypted checkout page.
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 
 function AddFundsForm({ options, selected, setSelected, busy, handleAdd, agree, setAgree }: {
   options: { amount: number; available: boolean }[];
@@ -105,13 +150,15 @@ function AddFundsForm({ options, selected, setSelected, busy, handleAdd, agree, 
               <button
                 key={o.amount}
                 type="button"
+                disabled={!o.available}
                 onClick={() => setSelected(o.amount)}
                 className={`shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition ${
                   selected === o.amount ? "border-accent bg-accent/10 text-foreground" : "border-border hover:bg-secondary"
-                }`}
+                } ${o.available ? "" : "cursor-not-allowed opacity-40"}`}
               >
                 {formatUsd(o.amount)}
               </button>
+
             ))}
           </div>
         </div>
