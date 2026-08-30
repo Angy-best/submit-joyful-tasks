@@ -65,23 +65,23 @@ function WalletPage() {
 
   return (
     <AppShell>
-      <h1 className="font-display text-4xl">Wallet</h1>
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_360px]">
-        <div>
-          <Card className="bg-primary text-primary-foreground p-6">
+      <h1 className="font-display text-3xl sm:text-4xl">Wallet</h1>
+      <div className="mt-6 grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0">
+          <Card className="min-w-0 bg-primary p-5 text-primary-foreground sm:p-6">
             <p className="text-xs uppercase tracking-wide opacity-80">Current balance</p>
-            <p className="mt-2 font-display text-5xl">{formatUsd(Number(profile?.wallet_balance ?? 0))}</p>
+            <p className="mt-2 break-words font-display text-4xl sm:text-5xl">{formatUsd(Number(profile?.wallet_balance ?? 0))}</p>
           </Card>
 
-          <Card className="mt-6 p-5 lg:hidden">{form}</Card>
+          <Card className="mt-6 min-w-0 p-4 sm:p-5 lg:hidden">{form}</Card>
 
           <h2 className="mt-8 font-display text-2xl">Transaction History</h2>
           <TransactionsList txs={txs ?? []} />
 
         </div>
 
-        <aside className="hidden lg:block">
-          <Card className="p-5">{form}</Card>
+        <aside className="hidden min-w-0 lg:block">
+          <Card className="min-w-0 p-5">{form}</Card>
         </aside>
       </div>
     </AppShell>
