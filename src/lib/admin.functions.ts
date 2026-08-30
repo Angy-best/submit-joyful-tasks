@@ -672,6 +672,11 @@ export const adminStats = createServerFn({ method: "POST" })
       if (t.order_id) refundByOrder[t.order_id] = Math.max(refundByOrder[t.order_id] ?? 0, amt);
       else refundNoOrder += amt;
     }
+    // Rejected and cancelled orders are always refunded to the user, so their full
+    // price counts toward Refund Total even if the refund transaction is missing.
+    for (const o of allOrders.filter((o: any) => o.status === "rejected" || o.status === "cancelled")) {
+      if (!(o.id in refundByOrder)) refundByOrder[o.id] = Number(o.price || 0);
+    }
     const refundTotal = Object.values(refundByOrder).reduce((s, v) => s + v, 0) + refundNoOrder;
 
     // ==== Wallet deposit totals ====
