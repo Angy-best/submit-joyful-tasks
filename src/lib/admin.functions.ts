@@ -682,17 +682,19 @@ export const adminStats = createServerFn({ method: "POST" })
     const depositsInRange = txsR.filter((t: any) => t.type === "deposit").reduce((s: number, t: any) => s + Number(t.amount || 0), 0);
     // Current holdings across all user wallets (from profiles table, ground truth).
     const walletBalanceTotal = allUsers.reduce((s: number, u: any) => s + Number(u.wallet_balance || 0), 0);
-    // Total order balance = money users have spent on orders across the platform.
-    // Excludes rejected orders (fully refunded), and subtracts refunds tied to any
-    // remaining order (rejections, cancellations, credit-code revocations, etc.).
-    const countedOrders = allOrders.filter(notRejected);
+    // Total order balance = money users have spent on orders that are still live.
+    // Rejected and cancelled orders were refunded to the user, so they are removed
+    // entirely (their amount is deducted, and they never appear in the breakdown).
+    const isRefundedOrder = (o: any) => o.status === "rejected" || o.status === "cancelled";
+    const countedOrders = allOrders.filter((o: any) => !isRefundedOrder(o));
     const orderSpendAllTime = countedOrders.reduce((s: number, o: any) => s + Number(o.price || 0), 0);
-    // Refunds tied to rejected orders are already excluded above, so only subtract
-    // refunds that belong to orders still counted in the spend total.
+    // Refunds tied to rejected/cancelled orders are already excluded above, so only
+    // subtract refunds that belong to orders still counted in the spend total.
     const countedIds = new Set(countedOrders.map((o: any) => o.id));
     const refundAgainstCounted =
       Object.entries(refundByOrder).reduce((s, [id, v]) => (countedIds.has(id) ? s + v : s), 0) + refundNoOrder;
     const orderBalance = Math.max(0, orderSpendAllTime - refundAgainstCounted);
+
 
     // ==== Rankings — all use filtered range where relevant ====
     // Most ordered task (service_name)
