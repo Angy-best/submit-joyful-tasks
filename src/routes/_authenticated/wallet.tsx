@@ -86,9 +86,49 @@ function WalletPage() {
           <Card className="min-w-0 p-5">{form}</Card>
         </aside>
       </div>
+
+      <CheckoutDialog
+        amount={selected}
+        url={payUrl}
+        onClose={() => setPayUrl(null)}
+      />
     </AppShell>
   );
 }
+
+/** Branded Submit Tasks checkout hand-off shown before the secure payment page opens. */
+function CheckoutDialog({ amount, url, onClose }: { amount: number | null; url: string | null; onClose: () => void }) {
+  return (
+    <Dialog open={Boolean(url)} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-w-md overflow-hidden p-0">
+        <div className="bg-primary px-5 py-4 text-primary-foreground">
+          <Logo inverse />
+          <p className="mt-3 text-xs uppercase tracking-wide opacity-80">Secure wallet top-up</p>
+          <p className="font-display text-3xl">{amount ? formatUsd(amount) : ""}</p>
+        </div>
+        <div className="space-y-3 px-5 py-4">
+          <p className="text-sm text-muted-foreground">
+            On the next screen enter your name, address and card details, then pay. Keep this tab open, your Submit Tasks wallet updates here once the payment is confirmed.
+          </p>
+          <Button
+            className="w-full"
+            onClick={() => {
+              if (url) window.open(url, "_blank", "noopener,noreferrer");
+              onClose();
+            }}
+          >
+            Continue to secure payment
+          </Button>
+          <Button variant="outline" className="w-full" onClick={onClose}>Cancel</Button>
+        </div>
+        <div className="border-t border-border bg-secondary/50 px-5 py-3 text-center text-[11px] text-muted-foreground">
+          Payments for Submit Tasks are processed on an encrypted checkout page.
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 
 function AddFundsForm({ options, selected, setSelected, busy, handleAdd, agree, setAgree }: {
   options: { amount: number; available: boolean }[];
