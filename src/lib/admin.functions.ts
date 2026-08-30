@@ -685,8 +685,14 @@ export const adminStats = createServerFn({ method: "POST" })
     // Total order balance = money users have spent on orders across the platform.
     // Excludes rejected orders (fully refunded), and subtracts refunds tied to any
     // remaining order (rejections, cancellations, credit-code revocations, etc.).
-    const orderSpendAllTime = allOrders.filter(notRejected).reduce((s: number, o: any) => s + Number(o.price || 0), 0);
-    const orderBalance = Math.max(0, orderSpendAllTime - refundTotal);
+    const countedOrders = allOrders.filter(notRejected);
+    const orderSpendAllTime = countedOrders.reduce((s: number, o: any) => s + Number(o.price || 0), 0);
+    // Refunds tied to rejected orders are already excluded above, so only subtract
+    // refunds that belong to orders still counted in the spend total.
+    const countedIds = new Set(countedOrders.map((o: any) => o.id));
+    const refundAgainstCounted =
+      Object.entries(refundByOrder).reduce((s, [id, v]) => (countedIds.has(id) ? s + v : s), 0) + refundNoOrder;
+    const orderBalance = Math.max(0, orderSpendAllTime - refundAgainstCounted);
 
     // ==== Rankings — all use filtered range where relevant ====
     // Most ordered task (service_name)
