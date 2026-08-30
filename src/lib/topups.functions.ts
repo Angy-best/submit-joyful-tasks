@@ -137,12 +137,15 @@ export const adminOrderBalances = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows } = await supabaseAdmin
+    const { data: allRows } = await supabaseAdmin
       .from("orders")
       .select("id, order_code, user_id, service_name, category, title, price, subtotal, discount_amount, tax_amount, coupon_code, status, created_at, expected_delivery, quantity, unit_price, pricing_model, delivery_days")
       .order("created_at", { ascending: false })
       .limit(1000);
+    // Rejected and cancelled orders were refunded, so they are not part of the balance.
+    const rows = (allRows ?? []).filter((r: any) => r.status !== "rejected" && r.status !== "cancelled");
     const ids = Array.from(new Set((rows ?? []).map((r: any) => r.user_id).filter(Boolean)));
+
     let profiles: any[] = [];
     if (ids.length) {
       const { data } = await supabaseAdmin
