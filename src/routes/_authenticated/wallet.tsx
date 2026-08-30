@@ -129,9 +129,6 @@ function AddFundsForm({ options, selected, setSelected, busy, handleAdd, agree, 
         <Button className="w-full" onClick={handleAdd} disabled={busy || !agree || !selected}>
           {busy ? "Opening payment…" : `Add Money${selected ? ` ${formatUsd(selected)}` : ""}`}
         </Button>
-        <p className="text-xs text-muted-foreground">
-          Your wallet is credited only after the payment is confirmed. This can take a moment after you finish paying.
-        </p>
       </div>
     </>
   );
