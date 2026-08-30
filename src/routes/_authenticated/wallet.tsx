@@ -12,6 +12,9 @@ import { formatUsd } from "@/lib/pricing";
 import { getTopupOptions, startTopup } from "@/lib/topups.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { AgreeCheckbox, PolicyLink } from "@/components/PolicyLink";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Logo } from "@/components/Logo";
+
 
 export const Route = createFileRoute("/_authenticated/wallet")({
   head: () => ({ meta: [{ title: "Wallet · Submit Tasks" }] }),
