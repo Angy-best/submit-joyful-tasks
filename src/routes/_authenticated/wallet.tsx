@@ -37,14 +37,15 @@ function WalletPage() {
     },
   });
 
+  const [payUrl, setPayUrl] = useState<string | null>(null);
+
   async function handleAdd() {
     if (!selected) { toast.error("Select an amount"); return; }
     if (!agreeWallet) { toast.error("Please agree to the Wallet Terms and Payment Terms"); return; }
     setBusy(true);
     try {
       const res = await begin({ data: { amount: selected } });
-      window.open(res.url, "_blank", "noopener,noreferrer");
-      toast.success("Complete your payment in the new tab. Your wallet is credited once the payment is confirmed.");
+      setPayUrl(res.url);
       qc.invalidateQueries();
     } catch (e: any) {
       toast.error(e?.message ?? "Could not start this payment");
@@ -62,6 +63,7 @@ function WalletPage() {
       setAgree={setAgreeWallet}
     />
   );
+
 
   return (
     <AppShell>
