@@ -150,13 +150,15 @@ function AddFundsForm({ options, selected, setSelected, busy, handleAdd, agree, 
               <button
                 key={o.amount}
                 type="button"
+                disabled={!o.available}
                 onClick={() => setSelected(o.amount)}
                 className={`shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition ${
                   selected === o.amount ? "border-accent bg-accent/10 text-foreground" : "border-border hover:bg-secondary"
-                }`}
+                } ${o.available ? "" : "cursor-not-allowed opacity-40"}`}
               >
                 {formatUsd(o.amount)}
               </button>
+
             ))}
           </div>
         </div>
