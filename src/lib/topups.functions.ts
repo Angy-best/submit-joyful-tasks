@@ -157,3 +157,97 @@ export const adminOrderBalances = createServerFn({ method: "GET" })
     const map = new Map(profiles.map((p) => [p.id, p]));
     return (rows ?? []).map((r: any) => ({ ...r, profile: r.user_id ? map.get(r.user_id) ?? null : null }));
   });
+
+/** Admin: every amount that makes up the Refund Total, grouped once per order. */
+export const adminRefundBreakdown = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const [{ data: txs }, { data: refundedOrders }] = await Promise.all([
+      supabaseAdmin
+        .from("wallet_transactions")
+        .select("id, amount, description, user_id, order_id, balance_after, created_at")
+        .eq("type", "refund")
+        .order("created_at", { ascending: false })
+        .limit(5000),
+      supabaseAdmin
+        .from("orders")
+        .select("id, order_code, user_id, service_name, category, title, price, status, created_at, expected_delivery, rejected_at")
+        .in("status", ["rejected", "cancelled"])
+        .order("created_at", { ascending: false })
+        .limit(5000),
+    ]);
+
+    // Money clawed back with a revoked wallet credit code never left the platform,
+    // so those rows are not refunds.
+    const refunds = (txs ?? []).filter(
+      (t: any) => !String(t?.description ?? "").toLowerCase().includes("wallet credit code"),
+    );
+    const orderIds = Array.from(new Set(refunds.map((t: any) => t.order_id).filter(Boolean)));
+    let refundOrders: any[] = [];
+    if (orderIds.length) {
+      const { data } = await supabaseAdmin
+        .from("orders")
+        .select("id, order_code, user_id, service_name, category, title, price, status, created_at, expected_delivery, rejected_at")
+        .in("id", orderIds);
+      refundOrders = data ?? [];
+    }
+    const orderMap = new Map([...(refundOrders ?? []), ...(refundedOrders ?? [])].map((o: any) => [o.id, o]));
+
+    const byOrder = new Map<string, any>();
+    const noOrder: any[] = [];
+    for (const t of refunds as any[]) {
+      if (!t.order_id) {
+        noOrder.push(t);
+        continue;
+      }
+      const existing = byOrder.get(t.order_id);
+      const amount = Number(t.amount || 0);
+      // One refunded order contributes once, at its largest recorded refund amount.
+      if (!existing || amount > Number(existing.amount || 0)) {
+        byOrder.set(t.order_id, { ...t, order: orderMap.get(t.order_id) ?? null });
+      } else if (existing && !existing.order) {
+        existing.order = orderMap.get(t.order_id) ?? null;
+      }
+    }
+
+    // Rejected and cancelled orders are always refunded to the user. Include them even
+    // when the matching wallet transaction is missing so this breakdown matches the total.
+    for (const o of (refundedOrders ?? []) as any[]) {
+      if (!byOrder.has(o.id)) {
+        byOrder.set(o.id, {
+          id: `order-${o.id}`,
+          amount: Number(o.price || 0),
+          description: `Order ${o.status}: ${o.order_code}`,
+          user_id: o.user_id,
+          order_id: o.id,
+          balance_after: null,
+          created_at: o.rejected_at ?? o.created_at,
+          order: o,
+        });
+      }
+    }
+
+    const allRows = [...Array.from(byOrder.values()), ...noOrder.map((t: any) => ({ ...t, order: null }))]
+      .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+    const userIds = Array.from(new Set(allRows.map((r: any) => r.user_id ?? r.order?.user_id).filter(Boolean)));
+    let profiles: any[] = [];
+    if (userIds.length) {
+      const { data } = await supabaseAdmin
+        .from("profiles")
+        .select("id, first_name, last_name, email, user_code, country, phone")
+        .in("id", userIds);
+      profiles = data ?? [];
+    }
+    const profileMap = new Map(profiles.map((p) => [p.id, p]));
+    const rows = allRows.map((r: any) => ({
+      ...r,
+      profile: profileMap.get(r.user_id ?? r.order?.user_id) ?? null,
+      user_id: r.user_id ?? r.order?.user_id ?? null,
+    }));
+    const total = rows.reduce((s: number, r: any) => s + Number(r.amount || 0), 0);
+    return { total, rows };
+  });
