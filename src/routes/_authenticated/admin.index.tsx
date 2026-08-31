@@ -374,9 +374,9 @@ function RefundsDialog({ open, onClose }: { open: boolean; onClose: () => void }
 
         {!active ? (
           <>
-            <div className="border-b border-border pb-4 text-center">
-              <p className="font-display text-4xl">{formatUsd(Number(data?.total ?? 0))}</p>
-              <p className="mt-1 text-xs uppercase tracking-wide text-muted-foreground">Total refunded</p>
+            <div className="border-b border-border pb-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Total refunded</p>
+              <p className="mt-1 font-display text-4xl">{formatUsd(Number(data?.total ?? 0))}</p>
             </div>
             <div className="divide-y divide-border">
               {rows.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No refunds yet.</p>}
@@ -385,7 +385,7 @@ function RefundsDialog({ open, onClose }: { open: boolean; onClose: () => void }
                   <div className="flex min-w-0 items-center gap-3">
                     <span className="w-6 shrink-0 font-mono text-xs text-muted-foreground">{i + 1}</span>
                     <div className="min-w-0">
-                      <p className="text-center font-display text-xl">{formatUsd(Number(r.amount))}</p>
+                      <p className="font-display text-xl">{formatUsd(Number(r.amount))}</p>
                       <p className="truncate text-xs text-muted-foreground">
                         {r.order?.service_name ?? r.description ?? "Wallet refund"} · {(r.profile?.first_name ?? "") + " " + (r.profile?.last_name ?? "")} · {r.profile?.email ?? "N/A"}
                       </p>
@@ -402,9 +402,9 @@ function RefundsDialog({ open, onClose }: { open: boolean; onClose: () => void }
         ) : (
           <div>
             <Button variant="outline" size="sm" onClick={() => setActive(null)}>Back</Button>
-            <div className="mt-4 text-center">
-              <p className="font-display text-4xl">{formatUsd(Number(active.amount))}</p>
-              <p className="mt-1 text-xs uppercase tracking-wide text-muted-foreground">Refunded amount</p>
+            <div className="mt-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Refunded amount</p>
+              <p className="mt-1 font-display text-4xl">{formatUsd(Number(active.amount))}</p>
             </div>
             <div className="mt-4">
               <Row k="Service" v={active.order?.service_name ?? "Wallet refund"} />

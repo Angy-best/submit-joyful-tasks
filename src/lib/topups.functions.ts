@@ -73,7 +73,7 @@ export const myTopups = createServerFn({ method: "GET" })
     return data ?? [];
   });
 
-/** Admin: every wallet deposit record, newest first. */
+/** Admin: successful wallet deposit records, newest first. */
 export const adminListTopups = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -82,6 +82,7 @@ export const adminListTopups = createServerFn({ method: "GET" })
     const { data: rows } = await supabaseAdmin
       .from("wallet_topups")
       .select("*")
+      .eq("status", "credited")
       .order("created_at", { ascending: false })
       .limit(1000);
     const ids = Array.from(new Set((rows ?? []).map((r: any) => r.user_id).filter(Boolean)));
