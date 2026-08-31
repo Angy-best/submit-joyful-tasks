@@ -104,7 +104,7 @@ function AdminOverview() {
   const { data } = useQuery({ queryKey: ["admin-stats", range.from, range.to], queryFn: () => stats({ data: range }) });
 
   const isAll = preset === "all";
-  const [panel, setPanel] = useState<null | "deposits" | "orders">(null);
+  const [panel, setPanel] = useState<null | "deposits" | "orders" | "refunds">(null);
   const totals = [
     {
       l: "Total wallet deposited (all-time)",
@@ -159,6 +159,7 @@ function AdminOverview() {
 
       <DepositsDialog open={panel === "deposits"} onClose={() => setPanel(null)} />
       <OrderBalanceDialog open={panel === "orders"} onClose={() => setPanel(null)} />
+      <RefundsDialog open={panel === "refunds"} onClose={() => setPanel(null)} />
 
       {/* Overview counts */}
       <Section title="Overview (Number of)">
@@ -171,9 +172,13 @@ function AdminOverview() {
             { l: "Rejected orders", v: ov?.rejected ?? 0 },
             { l: "Overdue orders", v: ov?.overdue ?? 0 },
             { l: "Total files uploaded", v: ov?.totalFilesUploaded ?? 0 },
-            { l: "Refund total", v: formatUsd(ov?.refundTotal ?? 0) },
+            { l: "Refund total", v: formatUsd(ov?.refundTotal ?? 0), onClick: () => setPanel("refunds") },
           ].map((c) => (
-            <Card key={c.l} className="p-4">
+            <Card
+              key={c.l}
+              onClick={c.onClick}
+              className={`p-4 ${c.onClick ? "cursor-pointer transition hover:border-destructive/50 hover:shadow-sm" : ""}`}
+            >
               <p className="text-xs uppercase tracking-wide text-muted-foreground">{c.l}</p>
               <p className="mt-1 font-display text-xl">{c.v}</p>
             </Card>
