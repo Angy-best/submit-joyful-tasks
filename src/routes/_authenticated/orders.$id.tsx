@@ -210,7 +210,7 @@ function OrderDetail() {
                           {nextIsFree ? "First revision is free." : `${MAX - used} paid revision${MAX - used === 1 ? "" : "s"} left.`}
                         </p>
                       </div>
-                      <Button size="sm" variant="outline" onClick={() => setRevisionOpen(!revisionOpen)}>
+                      <Button size="sm" variant="outline" className="border-orange-300 bg-orange-500/10 text-orange-700 hover:bg-orange-500/20 hover:text-orange-700 dark:text-orange-300" onClick={() => setRevisionOpen(!revisionOpen)}>
                         <RefreshCcw className="mr-1 h-4 w-4" /> {revisionOpen ? "Cancel" : "Request"}
                       </Button>
                     </div>
@@ -338,9 +338,9 @@ function OrderDetail() {
                           <p className="overflow-wrap-anywhere text-xs text-muted-foreground">{f.mime ?? "file"}{f.size ? ` · ${(f.size / 1024).toFixed(0)} KB` : ""}</p>
                       </div>
                     </div>
-                      <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => downloadFile(f.path, f.name)}>
-                      <Download className="h-4 w-4 mr-1" /> Download
-                    </Button>
+                      <Button size="sm" className="justify-self-start bg-red-600 text-white hover:bg-red-700 sm:justify-self-end" onClick={() => downloadFile(f.path, f.name)}>
+                       <Download className="h-4 w-4 mr-1" /> Download
+                     </Button>
                   </li>
                 ))}
               </ul>
@@ -365,7 +365,7 @@ function OrderDetail() {
                       : `${MAX - used} paid revision${MAX - used === 1 ? "" : "s"} left.`}
                   </p>
                 </div>
-                <Button variant="outline" onClick={() => setRevisionOpen(!revisionOpen)}><RefreshCcw className="mr-1 h-4 w-4" /> Request</Button>
+                <Button variant="outline" className="border-orange-300 bg-orange-500/10 text-orange-700 hover:bg-orange-500/20 hover:text-orange-700 dark:text-orange-300" onClick={() => setRevisionOpen(!revisionOpen)}><RefreshCcw className="mr-1 h-4 w-4" /> Request</Button>
               </div>
               {revisionOpen && (
                 <div className="mt-4 space-y-3">
