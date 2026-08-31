@@ -357,6 +357,85 @@ function DepositsDialog({ open, onClose }: { open: boolean; onClose: () => void 
   );
 }
 
+// ============ Refund total breakdown ============
+
+function RefundsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const listFn = useServerFn(adminRefundBreakdown);
+  const [active, setActive] = useState<any>(null);
+  const { data } = useQuery({ queryKey: ["admin-refund-breakdown"], queryFn: () => listFn(), enabled: open });
+  const rows = data?.rows ?? [];
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) { setActive(null); onClose(); } }}>
+      <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{active ? "Refund details" : "Refund total"}</DialogTitle>
+        </DialogHeader>
+
+        {!active ? (
+          <>
+            <div className="border-b border-border pb-4 text-center">
+              <p className="font-display text-4xl">{formatUsd(Number(data?.total ?? 0))}</p>
+              <p className="mt-1 text-xs uppercase tracking-wide text-muted-foreground">Total refunded</p>
+            </div>
+            <div className="divide-y divide-border">
+              {rows.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No refunds yet.</p>}
+              {rows.map((r: any, i: number) => (
+                <button key={r.id} onClick={() => setActive(r)} className="flex w-full items-center justify-between gap-3 py-3 text-left hover:bg-secondary/60">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="w-6 shrink-0 font-mono text-xs text-muted-foreground">{i + 1}</span>
+                    <div className="min-w-0">
+                      <p className="text-center font-display text-xl">{formatUsd(Number(r.amount))}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {r.order?.service_name ?? r.description ?? "Wallet refund"} · {(r.profile?.first_name ?? "") + " " + (r.profile?.last_name ?? "")} · {r.profile?.email ?? "N/A"}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">{new Date(r.created_at).toLocaleString()}</p>
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-destructive/15 px-2 py-1 text-[11px] text-destructive">
+                    {r.order?.status ?? "refund"}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <div>
+            <Button variant="outline" size="sm" onClick={() => setActive(null)}>Back</Button>
+            <div className="mt-4 text-center">
+              <p className="font-display text-4xl">{formatUsd(Number(active.amount))}</p>
+              <p className="mt-1 text-xs uppercase tracking-wide text-muted-foreground">Refunded amount</p>
+            </div>
+            <div className="mt-4">
+              <Row k="Service" v={active.order?.service_name ?? "Wallet refund"} />
+              <Row k="Task" v={active.order?.title ?? "N/A"} />
+              <Row k="Order code" v={active.order?.order_code ?? "N/A"} />
+              <Row k="Category" v={active.order?.category ?? "N/A"} />
+              <Row k="Order status" v={active.order?.status ?? "N/A"} />
+              <Row k="Customer" v={`${active.profile?.first_name ?? ""} ${active.profile?.last_name ?? ""}`.trim() || "N/A"} />
+              <Row k="Email" v={active.profile?.email ?? "N/A"} />
+              <Row k="Wallet ID" v={active.profile?.user_code ?? "N/A"} />
+              <Row k="Country" v={active.profile?.country ?? "N/A"} />
+              <Row k="Phone" v={active.profile?.phone ?? "N/A"} />
+              <Row k="Refund reference" v={active.description ?? "N/A"} />
+              <Row k="Balance after refund" v={active.balance_after != null ? formatUsd(Number(active.balance_after)) : "N/A"} />
+              <Row k="Refunded" v={new Date(active.created_at).toLocaleString()} />
+              {active.order && <Row k="Expected delivery" v={new Date(active.order.expected_delivery).toLocaleString()} />}
+            </div>
+            {active.order && (
+              <div className="mt-4">
+                <Button asChild size="sm">
+                  <Link to="/admin/orders/$id" params={{ id: active.order.id }}>Show task information</Link>
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // ============ Order balance breakdown ============
 
 function OrderBalanceDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
