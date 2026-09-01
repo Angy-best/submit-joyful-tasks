@@ -8,58 +8,90 @@ async function assertAdmin(supabase: any, userId: string) {
   if (!data) throw new Error("Forbidden");
 }
 
-/** Amounts plus whether each one currently has a payment link configured. */
+/** Fixed amounts plus the publishable Flutterwave key used by the inline checkout. */
 export const getTopupOptions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { data } = await context.supabase
-      .from("app_settings")
-      .select("value")
-      .eq("key", "flutterwave_config")
-      .maybeSingle();
-    const links = ((data as any)?.value?.links ?? {}) as Record<string, string>;
+  .handler(async () => {
+    const publicKey = process.env["FLUTTERWAVE_PUBLIC_KEY"] ?? "";
     return {
       currency: TOPUP_CURRENCY,
-      options: TOPUP_AMOUNTS.map((a) => ({ amount: a, available: Boolean(links[String(a)]) })),
+      publicKey,
+      configured: Boolean(publicKey),
+      options: TOPUP_AMOUNTS.map((a) => ({ amount: a, available: Boolean(publicKey) })),
     };
   });
 
-/** Record the intent and hand back the pre-created payment link for that amount. */
+/** Record the intent and hand back everything the inline checkout needs. */
 export const startTopup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ amount: z.number() }).parse(i))
   .handler(async ({ data, context }) => {
     if (!(TOPUP_AMOUNTS as readonly number[]).includes(data.amount)) throw new Error("Unsupported amount");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const publicKey = process.env["FLUTTERWAVE_PUBLIC_KEY"];
+    if (!publicKey) throw new Error("Payments are not configured yet. Please contact support.");
 
-    const { data: cfg } = await supabaseAdmin
-      .from("app_settings")
-      .select("value")
-      .eq("key", "flutterwave_config")
-      .maybeSingle();
-    const url = ((cfg as any)?.value?.links ?? {})[String(data.amount)];
-    if (!url) throw new Error("This amount is not available yet. Please try another amount.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: profile } = await supabaseAdmin
       .from("profiles")
-      .select("email, first_name, last_name")
+      .select("email, first_name, last_name, phone")
       .eq("id", context.userId)
       .maybeSingle();
 
     const funding_id = makeFundingId();
+    const name = `${(profile as any)?.first_name ?? ""} ${(profile as any)?.last_name ?? ""}`.trim() || null;
     const { error } = await supabaseAdmin.from("wallet_topups").insert({
       funding_id,
       user_id: context.userId,
       amount: data.amount,
       currency: TOPUP_CURRENCY,
       status: "pending",
+      provider: "flutterwave",
+      provider_ref: funding_id,
       customer_email: (profile as any)?.email ?? null,
-      customer_name: `${(profile as any)?.first_name ?? ""} ${(profile as any)?.last_name ?? ""}`.trim() || null,
+      customer_name: name,
     });
     if (error) throw new Error(error.message);
 
-    return { funding_id, url };
+    return {
+      funding_id,
+      publicKey,
+      amount: data.amount,
+      currency: TOPUP_CURRENCY,
+      customer: {
+        email: (profile as any)?.email ?? "",
+        name: name ?? "",
+        phone_number: (profile as any)?.phone ?? "",
+      },
+    };
   });
+
+/**
+ * Verify a finished inline payment server-side with the Flutterwave secret key
+ * and credit the wallet only when status, amount and currency all match.
+ */
+export const verifyTopup = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ funding_id: z.string().min(3) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const secret = process.env["FLUTTERWAVE_SECRET_KEY"];
+    if (!secret) throw new Error("Payments are not configured yet. Please contact support.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { verifyByReference, settleTopup } = await import("@/lib/flutterwave.server");
+
+    const { data: topup } = await supabaseAdmin
+      .from("wallet_topups")
+      .select("*")
+      .eq("funding_id", data.funding_id)
+      .maybeSingle();
+    if (!topup) throw new Error("Top-up not found");
+    if ((topup as any).user_id !== context.userId) throw new Error("Forbidden");
+    if ((topup as any).status === "credited") return { status: "credited" as const };
+
+    const payment = await verifyByReference(secret, data.funding_id);
+    return await settleTopup(supabaseAdmin, topup, payment);
+  });
+
 
 /** The signed-in user's own top-up attempts. */
 export const myTopups = createServerFn({ method: "GET" })
