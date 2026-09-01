@@ -39,7 +39,7 @@ function WalletPage() {
     },
   });
 
-  const [payUrl, setPayUrl] = useState<string | null>(null);
+  const confirm = useServerFn(verifyTopup);
 
   async function handleAdd() {
     if (!selected) { toast.error("Select an amount"); return; }
@@ -47,8 +47,39 @@ function WalletPage() {
     setBusy(true);
     try {
       const res = await begin({ data: { amount: selected } });
-      setPayUrl(res.url);
-      qc.invalidateQueries();
+      await loadFlutterwaveInline();
+      const checkout = (window as any).FlutterwaveCheckout;
+      if (typeof checkout !== "function") throw new Error("Payment window could not load. Please try again.");
+
+      checkout({
+        public_key: res.publicKey,
+        tx_ref: res.funding_id,
+        amount: res.amount,
+        currency: res.currency,
+        payment_options: "card,banktransfer,ussd",
+        customer: res.customer,
+        customizations: {
+          title: "Submit Tasks",
+          description: `Wallet top-up ${formatUsd(res.amount)}`,
+        },
+        callback: async (payload: any) => {
+          try { (window as any).FlutterwaveCheckout?.close?.(); } catch { /* ignore */ }
+          try { payload?.close?.(); } catch { /* ignore */ }
+          setBusy(true);
+          try {
+            const out = await confirm({ data: { funding_id: res.funding_id } });
+            if (out.status === "credited") toast.success("Wallet funded successfully");
+            else if (out.status === "review") toast.message("Payment received, our team is reviewing it.");
+            else toast.message("This payment was already recorded.");
+          } catch (e: any) {
+            toast.error(e?.message ?? "We could not confirm this payment yet.");
+          } finally {
+            setBusy(false);
+            qc.invalidateQueries();
+          }
+        },
+        onclose: () => setBusy(false),
+      });
     } catch (e: any) {
       toast.error(e?.message ?? "Could not start this payment");
     } finally { setBusy(false); }
@@ -88,48 +119,31 @@ function WalletPage() {
           <Card className="min-w-0 p-5">{form}</Card>
         </aside>
       </div>
-
-      <CheckoutDialog
-        amount={selected}
-        url={payUrl}
-        onClose={() => setPayUrl(null)}
-      />
     </AppShell>
   );
 }
 
-/** Branded Submit Tasks checkout hand-off shown before the secure payment page opens. */
-function CheckoutDialog({ amount, url, onClose }: { amount: number | null; url: string | null; onClose: () => void }) {
-  return (
-    <Dialog open={Boolean(url)} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-md overflow-hidden p-0">
-        <div className="bg-primary px-5 py-4 text-primary-foreground">
-          <Logo inverse />
-          <p className="mt-3 text-xs uppercase tracking-wide opacity-80">Secure wallet top-up</p>
-          <p className="font-display text-3xl">{amount ? formatUsd(amount) : ""}</p>
-        </div>
-        <div className="space-y-3 px-5 py-4">
-          <p className="text-sm text-muted-foreground">
-            On the next screen enter your name, address and card details, then pay. Keep this tab open, your Submit Tasks wallet updates here once the payment is confirmed.
-          </p>
-          <Button
-            className="w-full"
-            onClick={() => {
-              if (url) window.open(url, "_blank", "noopener,noreferrer");
-              onClose();
-            }}
-          >
-            Continue to secure payment
-          </Button>
-          <Button variant="outline" className="w-full" onClick={onClose}>Cancel</Button>
-        </div>
-        <div className="border-t border-border bg-secondary/50 px-5 py-3 text-center text-[11px] text-muted-foreground">
-          Payments for Submit Tasks are processed on an encrypted checkout page.
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
+/** Load the Flutterwave inline checkout script once, on demand. */
+function loadFlutterwaveInline(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (typeof window === "undefined") return reject(new Error("Unavailable"));
+    if ((window as any).FlutterwaveCheckout) return resolve();
+    const existing = document.querySelector<HTMLScriptElement>('script[data-flw-inline="1"]');
+    if (existing) {
+      existing.addEventListener("load", () => resolve());
+      existing.addEventListener("error", () => reject(new Error("Payment window could not load.")));
+      return;
+    }
+    const s = document.createElement("script");
+    s.src = "https://checkout.flutterwave.com/v3.js";
+    s.async = true;
+    s.dataset["flwInline"] = "1";
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error("Payment window could not load."));
+    document.body.appendChild(s);
+  });
 }
+
 
 
 function AddFundsForm({ options, selected, setSelected, busy, handleAdd, agree, setAgree }: {
