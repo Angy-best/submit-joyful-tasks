@@ -9,11 +9,10 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { formatUsd } from "@/lib/pricing";
-import { getTopupOptions, startTopup } from "@/lib/topups.functions";
+import { getTopupOptions, startTopup, verifyTopup } from "@/lib/topups.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { AgreeCheckbox, PolicyLink } from "@/components/PolicyLink";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Logo } from "@/components/Logo";
+
 
 
 export const Route = createFileRoute("/_authenticated/wallet")({
