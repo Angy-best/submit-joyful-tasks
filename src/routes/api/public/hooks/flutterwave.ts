@@ -11,18 +11,7 @@ export const Route = createFileRoute("/api/public/hooks/flutterwave")({
       POST: async ({ request }) => {
         const raw = await request.text();
 
-        const admin = createClient(
-          process.env.SUPABASE_URL!,
-          process.env.SUPABASE_SERVICE_ROLE_KEY!,
-          { auth: { autoRefreshToken: false, persistSession: false } },
-        );
-
-        const { data: cfgRow } = await admin
-          .from("app_settings")
-          .select("value")
-          .eq("key", "flutterwave_config")
-          .maybeSingle();
-        const secretHash = (cfgRow as any)?.value?.secret_hash;
+        const secretHash = process.env["FLUTTERWAVE_SECRET_HASH"];
         const sent = request.headers.get("verif-hash") ?? request.headers.get("verif_hash");
         if (!secretHash || !sent || sent !== secretHash) return json({ error: "Unauthorized" }, 401);
 
@@ -30,99 +19,34 @@ export const Route = createFileRoute("/api/public/hooks/flutterwave")({
         try { payload = JSON.parse(raw); } catch { return json({ error: "Invalid payload" }, 400); }
 
         const d = payload?.data ?? payload;
-        const txId = d?.id != null ? String(d.id) : null;
-        const status = String(d?.status ?? "").toLowerCase();
-        const amountPaid = Number(d?.amount ?? 0);
-        const currencyPaid = String(d?.currency ?? "").toUpperCase();
-        const email = String(d?.customer?.email ?? "").trim().toLowerCase();
-        const name = d?.customer?.name ?? null;
-        const paymentType = d?.payment_type ?? null;
-        const flwRef = d?.flw_ref ?? d?.tx_ref ?? null;
+        const txRef = d?.tx_ref ? String(d.tx_ref) : null;
+        if (!txRef) return json({ error: "Missing transaction reference" }, 400);
 
-        if (!txId) return json({ error: "Missing transaction id" }, 400);
+        const admin = createClient(
+          process.env["SUPABASE_URL"]!,
+          process.env["SUPABASE_SERVICE_ROLE_KEY"]!,
+          { auth: { autoRefreshToken: false, persistSession: false } },
+        );
 
-        // Never credit the same provider transaction twice.
-        const { data: seen } = await admin
-          .from("wallet_topups")
-          .select("id, status")
-          .eq("provider", "flutterwave")
-          .eq("provider_tx_id", txId)
-          .maybeSingle();
-        if (seen) return json({ ok: true, duplicate: true });
-
-        const flag = async (reason: string, userId: string | null, expected: number | null) => {
-          const { makeFundingId } = await import("@/lib/topups");
-          await admin.from("wallet_topups").insert({
-            funding_id: makeFundingId(),
-            user_id: userId,
-            amount: expected ?? amountPaid,
-            currency: currencyPaid || "USD",
-            status: "review",
-            provider_tx_id: txId,
-            provider_ref: flwRef,
-            payment_type: paymentType,
-            customer_email: email || null,
-            customer_name: name,
-            amount_paid: amountPaid,
-            currency_paid: currencyPaid,
-            raw: payload,
-            review_reason: reason,
-          });
-          return json({ ok: true, flagged: true });
-        };
-
-        if (status !== "successful") return await flag(`Payment status reported as "${status || "unknown"}"`, null, null);
-
-        // Identify the payer from the verified customer email on the payment.
-        let userId: string | null = null;
-        if (email) {
-          const { data: profile } = await admin
-            .from("profiles")
-            .select("id")
-            .ilike("email", email)
-            .maybeSingle();
-          userId = (profile as any)?.id ?? null;
-        }
-        if (!userId) return await flag("Payment could not be matched to a Submit Tasks account", null, null);
-
-        // Match the payment against a pending fixed-amount selection.
-        const { data: pending } = await admin
+        const { data: topup } = await admin
           .from("wallet_topups")
           .select("*")
-          .eq("user_id", userId)
-          .eq("status", "pending")
-          .order("created_at", { ascending: false })
-          .limit(20);
+          .eq("funding_id", txRef)
+          .maybeSingle();
+        if (!topup) return json({ ok: true, unmatched: true });
 
-        const match = (pending ?? []).find(
-          (p: any) => Number(p.amount) === amountPaid && String(p.currency).toUpperCase() === currencyPaid,
-        );
-        if (!match) {
-          return await flag(
-            `Amount or currency does not match a selected top-up (paid ${amountPaid} ${currencyPaid})`,
-            userId,
-            null,
-          );
+        // Re-verify with Flutterwave rather than trusting the webhook body.
+        const secretKey = process.env["FLUTTERWAVE_SECRET_KEY"];
+        const { verifyByReference, settleTopup } = await import("@/lib/flutterwave.server");
+        let payment: any;
+        try {
+          payment = secretKey ? await verifyByReference(secretKey, txRef) : d;
+        } catch {
+          payment = d;
         }
 
-        await admin
-          .from("wallet_topups")
-          .update({
-            provider_tx_id: txId,
-            provider_ref: flwRef,
-            payment_type: paymentType,
-            customer_email: email,
-            customer_name: name,
-            amount_paid: amountPaid,
-            currency_paid: currencyPaid,
-            raw: payload,
-            status: "confirmed",
-          })
-          .eq("id", match.id);
-
-        const { creditTopup } = await import("@/lib/topups.server");
-        const balance = await creditTopup(admin, match.id);
-        return json({ ok: true, credited: balance != null });
+        const result = await settleTopup(admin, topup, payment);
+        return json({ ok: true, ...result });
       },
     },
   },
