@@ -58,6 +58,7 @@ function WalletPage() {
         currency: res.currency,
         payment_options: "card,banktransfer,ussd",
         customer: res.customer,
+        meta: res.meta,
         customizations: {
           title: "Submit Tasks",
           description: `Wallet top-up ${formatUsd(res.amount)}`,
