@@ -7,6 +7,7 @@ import { deliveryDaysFor, maxSizeError } from "@/lib/delivery";
 const REVISION_PRICE = 5;
 const FREE_REVISIONS = 1;
 const MAX_REVISIONS = 3;
+const REVISION_WINDOW_DAYS = 7;
 const ADMIN_INBOX = "thehoneywriter1@gmail.com";
 
 async function notifyAdmin(subject: string, html: string) {
