@@ -455,6 +455,10 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
       if ((order.status as string) !== "completed" && (order.status as string) !== "rejected") {
         patch.status = "completed";
       }
+      // The revision window is measured from the latest delivery.
+      if ((order.status as string) !== "rejected") {
+        patch.completed_at = new Date().toISOString();
+      }
       const { error } = await supabaseAdmin.from("orders").update(patch).eq("id", order.id);
       if (error) throw new Error(error.message);
 
