@@ -315,6 +315,7 @@ export type Database = {
           attachments: Json
           brief: string | null
           category: string | null
+          completed_at: string | null
           completed_files: Json
           coupon_code: string | null
           coupon_id: string | null
@@ -352,6 +353,7 @@ export type Database = {
           attachments?: Json
           brief?: string | null
           category?: string | null
+          completed_at?: string | null
           completed_files?: Json
           coupon_code?: string | null
           coupon_id?: string | null
@@ -389,6 +391,7 @@ export type Database = {
           attachments?: Json
           brief?: string | null
           category?: string | null
+          completed_at?: string | null
           completed_files?: Json
           coupon_code?: string | null
           coupon_id?: string | null
