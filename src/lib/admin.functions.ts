@@ -531,7 +531,7 @@ export const adminSubmitRevision = createServerFn({ method: "POST" })
     } as any).eq("id", data.revisionId);
     if (uErr) throw new Error(uErr.message);
     // Return order to completed
-    const { error: oErr } = await supabaseAdmin.from("orders").update({ status: "completed" as any, updated_at: new Date().toISOString() }).eq("id", (rev as any).order_id);
+    const { error: oErr } = await supabaseAdmin.from("orders").update({ status: "completed" as any, updated_at: new Date().toISOString(), completed_at: new Date().toISOString() } as any).eq("id", (rev as any).order_id);
     if (oErr) throw new Error(oErr.message);
     // Notify user that their revision has been delivered.
     const { data: orderRow } = await supabaseAdmin.from("orders").select("id, order_code, service_name, user_id").eq("id", (rev as any).order_id).maybeSingle();
