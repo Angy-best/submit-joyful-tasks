@@ -31,6 +31,7 @@ function OrderDetail() {
   const signDeliverable = useServerFn(signOrderDeliverable);
   const listRevisions = useServerFn(listOrderRevisions);
   const [revisionOpen, setRevisionOpen] = useState(false);
+  const [windowNotice, setWindowNotice] = useState(false);
   const [notes, setNotes] = useState("");
   const [revFiles, setRevFiles] = useState<Attach[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -228,7 +229,7 @@ function OrderDetail() {
                           {nextIsFree ? "First revision is free." : `${MAX - used} paid revision${MAX - used === 1 ? "" : "s"} left.`}
                         </p>
                       </div>
-                      <Button size="sm" variant="outline" className="border-orange-300 bg-orange-500/10 text-orange-700 hover:bg-orange-500/20 hover:text-orange-700 dark:text-orange-300" onClick={() => setRevisionOpen(!revisionOpen)}>
+                      <Button size="sm" variant="outline" className="border-orange-300 bg-orange-500/10 text-orange-700 hover:bg-orange-500/20 hover:text-orange-700 dark:text-orange-300" onClick={toggleRevision}>
                         <RefreshCcw className="mr-1 h-4 w-4" /> {revisionOpen ? "Cancel" : "Request"}
                       </Button>
                     </div>
@@ -383,7 +384,7 @@ function OrderDetail() {
                       : `${MAX - used} paid revision${MAX - used === 1 ? "" : "s"} left.`}
                   </p>
                 </div>
-                <Button variant="outline" className="border-orange-300 bg-orange-500/10 text-orange-700 hover:bg-orange-500/20 hover:text-orange-700 dark:text-orange-300" onClick={() => setRevisionOpen(!revisionOpen)}><RefreshCcw className="mr-1 h-4 w-4" /> Request</Button>
+                <Button variant="outline" className="border-orange-300 bg-orange-500/10 text-orange-700 hover:bg-orange-500/20 hover:text-orange-700 dark:text-orange-300" onClick={toggleRevision}><RefreshCcw className="mr-1 h-4 w-4" /> Request</Button>
               </div>
               {revisionOpen && (
                 <div className="mt-4 space-y-3">
