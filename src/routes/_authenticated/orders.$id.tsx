@@ -233,6 +233,7 @@ function OrderDetail() {
                         <RefreshCcw className="mr-1 h-4 w-4" /> {revisionOpen ? "Cancel" : "Request"}
                       </Button>
                     </div>
+                    {windowNoticeBlock}
                     {revisionOpen && (
                       <div className="mt-3 space-y-3">
                         <div>
@@ -386,6 +387,7 @@ function OrderDetail() {
                 </div>
                 <Button variant="outline" className="border-orange-300 bg-orange-500/10 text-orange-700 hover:bg-orange-500/20 hover:text-orange-700 dark:text-orange-300" onClick={toggleRevision}><RefreshCcw className="mr-1 h-4 w-4" /> Request</Button>
               </div>
+              {windowNoticeBlock}
               {revisionOpen && (
                 <div className="mt-4 space-y-3">
                   <div>
