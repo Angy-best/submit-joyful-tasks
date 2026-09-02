@@ -170,7 +170,7 @@ function AddFundsForm({ options, selected, setSelected, busy, handleAdd, agree, 
                   selected === o.amount ? "border-accent bg-accent/10 text-foreground" : "border-border hover:bg-secondary"
                 } ${o.available ? "" : "cursor-not-allowed opacity-40"}`}
               >
-                {formatUsd(o.amount)}
+                {formatUsd(o.amount)}{o.amount === TOPUP_TEST_AMOUNT ? " (test)" : ""}
               </button>
 
             ))}
