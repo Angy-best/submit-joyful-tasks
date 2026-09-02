@@ -7,6 +7,7 @@ import { deliveryDaysFor, maxSizeError } from "@/lib/delivery";
 const REVISION_PRICE = 5;
 const FREE_REVISIONS = 1;
 const MAX_REVISIONS = 3;
+const REVISION_WINDOW_DAYS = 7;
 const ADMIN_INBOX = "thehoneywriter1@gmail.com";
 
 async function notifyAdmin(subject: string, html: string) {
@@ -303,6 +304,12 @@ export const requestRevision = createServerFn({ method: "POST" })
     if (order.status !== "completed") throw new Error("Only completed orders can be revised");
     const used = order.revision_count ?? 0;
     if (used >= MAX_REVISIONS) throw new Error(`You have used all ${MAX_REVISIONS} allowed revisions on this order.`);
+
+    // Revisions close 7 days after the most recent delivery, free or paid.
+    const deliveredAt = (order as any).completed_at ?? (order as any).updated_at;
+    if (deliveredAt && Date.now() - new Date(deliveredAt).getTime() > REVISION_WINDOW_DAYS * 86400000) {
+      throw new Error(`Revisions can no longer be requested. The ${REVISION_WINDOW_DAYS} day revision window for this task has closed.`);
+    }
 
     const isFree = used < FREE_REVISIONS;
     const fee = isFree ? 0 : REVISION_PRICE;

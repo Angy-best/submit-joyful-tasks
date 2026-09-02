@@ -34,7 +34,7 @@ export const startTopup = createServerFn({ method: "POST" })
 
     const { data: profile } = await supabaseAdmin
       .from("profiles")
-      .select("email, first_name, last_name, phone")
+      .select("email, first_name, last_name, user_code")
       .eq("id", context.userId)
       .maybeSingle();
 
@@ -53,6 +53,7 @@ export const startTopup = createServerFn({ method: "POST" })
     });
     if (error) throw new Error(error.message);
 
+    // Exactly the details Flutterwave should receive, nothing more.
     return {
       funding_id,
       publicKey,
@@ -61,7 +62,18 @@ export const startTopup = createServerFn({ method: "POST" })
       customer: {
         email: (profile as any)?.email ?? "",
         name: name ?? "",
-        phone_number: (profile as any)?.phone ?? "",
+      },
+      meta: {
+        full_name: name ?? "",
+        email: (profile as any)?.email ?? "",
+        amount: data.amount,
+        currency: TOPUP_CURRENCY,
+        funding_id,
+        purpose: "Wallet Funding for creative, digital and professional services.",
+        user_id: context.userId,
+        wallet_id: (profile as any)?.user_code ?? "",
+        platform: "Signal Connect Africa",
+        timestamp: new Date().toISOString(),
       },
     };
   });

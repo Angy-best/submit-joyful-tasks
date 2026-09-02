@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { formatUsd } from "@/lib/pricing";
 import { getTopupOptions, startTopup, verifyTopup } from "@/lib/topups.functions";
+import { TOPUP_TEST_AMOUNT } from "@/lib/topups";
 import { useServerFn } from "@tanstack/react-start";
 import { AgreeCheckbox, PolicyLink } from "@/components/PolicyLink";
 
@@ -58,6 +59,7 @@ function WalletPage() {
         currency: res.currency,
         payment_options: "card,banktransfer,ussd",
         customer: res.customer,
+        meta: res.meta,
         customizations: {
           title: "Submit Tasks",
           description: `Wallet top-up ${formatUsd(res.amount)}`,
@@ -169,7 +171,7 @@ function AddFundsForm({ options, selected, setSelected, busy, handleAdd, agree, 
                   selected === o.amount ? "border-accent bg-accent/10 text-foreground" : "border-border hover:bg-secondary"
                 } ${o.available ? "" : "cursor-not-allowed opacity-40"}`}
               >
-                {formatUsd(o.amount)}
+                {formatUsd(o.amount)}{o.amount === TOPUP_TEST_AMOUNT ? " (test)" : ""}
               </button>
 
             ))}

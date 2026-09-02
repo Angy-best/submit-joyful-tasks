@@ -31,6 +31,7 @@ function OrderDetail() {
   const signDeliverable = useServerFn(signOrderDeliverable);
   const listRevisions = useServerFn(listOrderRevisions);
   const [revisionOpen, setRevisionOpen] = useState(false);
+  const [windowNotice, setWindowNotice] = useState(false);
   const [notes, setNotes] = useState("");
   const [revFiles, setRevFiles] = useState<Attach[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -114,11 +115,29 @@ function OrderDetail() {
   const deliverables: any[] = Array.isArray((order as any).completed_files) ? (order as any).completed_files : [];
   const revs = revisions ?? [];
   const used = order.revision_count ?? 0;
-  const MAX = 3, FREE = 1;
+  const MAX = 3, FREE = 1, WINDOW_DAYS = 7;
   const orderStatus = order.status as string;
   const canRequest = orderStatus === "completed" && used < MAX;
   const nextIsFree = used < FREE;
   const fee = nextIsFree ? 0 : 5;
+  const deliveredAt = (order as any).completed_at ?? (order as any).updated_at;
+  const windowClosed = Boolean(
+    deliveredAt && Date.now() - new Date(deliveredAt).getTime() > WINDOW_DAYS * 86400000,
+  );
+  function toggleRevision() {
+    if (windowClosed) {
+      setRevisionOpen(false);
+      setWindowNotice(true);
+      toast.error(`Revisions can no longer be requested. The ${WINDOW_DAYS} day revision window for this task has closed.`);
+      return;
+    }
+    setRevisionOpen(!revisionOpen);
+  }
+  const windowNoticeBlock = windowNotice ? (
+    <p className="mt-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+      This task was delivered more than {WINDOW_DAYS} days ago, so no further revisions can be requested, free or paid.
+    </p>
+  ) : null;
 
   return (
     <AppShell>
@@ -210,10 +229,11 @@ function OrderDetail() {
                           {nextIsFree ? "First revision is free." : `${MAX - used} paid revision${MAX - used === 1 ? "" : "s"} left.`}
                         </p>
                       </div>
-                      <Button size="sm" variant="outline" className="border-orange-300 bg-orange-500/10 text-orange-700 hover:bg-orange-500/20 hover:text-orange-700 dark:text-orange-300" onClick={() => setRevisionOpen(!revisionOpen)}>
+                      <Button size="sm" variant="outline" className="border-orange-300 bg-orange-500/10 text-orange-700 hover:bg-orange-500/20 hover:text-orange-700 dark:text-orange-300" onClick={toggleRevision}>
                         <RefreshCcw className="mr-1 h-4 w-4" /> {revisionOpen ? "Cancel" : "Request"}
                       </Button>
                     </div>
+                    {windowNoticeBlock}
                     {revisionOpen && (
                       <div className="mt-3 space-y-3">
                         <div>
@@ -365,8 +385,9 @@ function OrderDetail() {
                       : `${MAX - used} paid revision${MAX - used === 1 ? "" : "s"} left.`}
                   </p>
                 </div>
-                <Button variant="outline" className="border-orange-300 bg-orange-500/10 text-orange-700 hover:bg-orange-500/20 hover:text-orange-700 dark:text-orange-300" onClick={() => setRevisionOpen(!revisionOpen)}><RefreshCcw className="mr-1 h-4 w-4" /> Request</Button>
+                <Button variant="outline" className="border-orange-300 bg-orange-500/10 text-orange-700 hover:bg-orange-500/20 hover:text-orange-700 dark:text-orange-300" onClick={toggleRevision}><RefreshCcw className="mr-1 h-4 w-4" /> Request</Button>
               </div>
+              {windowNoticeBlock}
               {revisionOpen && (
                 <div className="mt-4 space-y-3">
                   <div>
