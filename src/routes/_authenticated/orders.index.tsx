@@ -7,6 +7,7 @@ import { AppShell } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { extensionDates, originalExpected } from "@/lib/delivery";
 import { formatUsd } from "@/lib/pricing";
 import { extendOrderDelivery, cancelOrderRefund, notifyOverdueIfNeeded } from "@/lib/orders.functions";
 import { FileText, Download, RefreshCcw, Lock, CheckCircle2, Clock, AlertCircle, XCircle, PencilLine, Trash2, Search } from "lucide-react";

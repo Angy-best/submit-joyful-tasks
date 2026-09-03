@@ -69,7 +69,6 @@ function AdminSettings() {
       <FilesCard />
       <WalletCreditCodesCard />
       <CouponsCard />
-      <PaymentLinksCard settings={settings} save={save} qc={qc} />
       <TaxCard settings={settings} save={save} qc={qc} />
       <AdminReferralCard />
 
@@ -1483,8 +1482,7 @@ function FilesCard() {
   );
 }
 
-// Fixed Flutterwave payment links, one per selectable top-up amount.
-function PaymentLinksCard({ settings, save, qc }: any) {
+ any) {
   const cfg = settings?.flutterwave_config ?? {};
   const [links, setLinks] = useState<Record<string, string>>({});
   const [secret, setSecret] = useState("");
