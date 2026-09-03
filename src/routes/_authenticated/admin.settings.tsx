@@ -39,7 +39,6 @@ import { adminListUsers } from "@/lib/admin.functions";
 import { COUNTRIES } from "@/lib/countries";
 import { cn } from "@/lib/utils";
 import { AdminReferralCard } from "@/components/AdminReferralCard";
-import { TOPUP_AMOUNTS } from "@/lib/topups";
 import { formatUsd } from "@/lib/pricing";
 
 
@@ -1482,4 +1481,3 @@ function FilesCard() {
   );
 }
 
-}
