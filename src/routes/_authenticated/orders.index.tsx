@@ -7,6 +7,7 @@ import { AppShell } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { extensionDates, originalExpected } from "@/lib/delivery";
 import { formatUsd } from "@/lib/pricing";
 import { extendOrderDelivery, cancelOrderRefund, notifyOverdueIfNeeded } from "@/lib/orders.functions";
 import { FileText, Download, RefreshCcw, Lock, CheckCircle2, Clock, AlertCircle, XCircle, PencilLine, Trash2, Search } from "lucide-react";
@@ -247,7 +248,7 @@ function OrdersList() {
                       )}
                     </div>
                     <p className="text-sm text-muted-foreground shrink-0">
-                      {new Date(o.updated_at ?? o.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                      {new Date(o.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
                     </p>
                   </div>
 
@@ -256,10 +257,18 @@ function OrdersList() {
                       <Stat label={quantityLabel(o.pricing_model)} value={Number(o.quantity).toLocaleString()} />
                     )}
                     <Stat label="Price" value={formatUsd(Number(o.price))} />
-                    <Stat
-                      label={o.status === "completed" ? "Delivered On" : "Expected"}
-                      value={new Date(o.expected_delivery).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
-                    />
+                    {(() => {
+                      const shortDate = (d: Date) => d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+                      const exts = extensionDates(o as any);
+                      if (o.status === "completed") {
+                        const delivered = (o as any).completed_at ?? o.updated_at ?? o.created_at;
+                        return <Stat label="Delivered" value={shortDate(new Date(delivered))} />;
+                      }
+                      if (exts.length > 0) {
+                        return <Stat label={exts.length > 1 ? `Extended (${exts.length})` : "Extended"} value={shortDate(exts[exts.length - 1])} />;
+                      }
+                      return <Stat label="Expected" value={shortDate(originalExpected(o as any))} />;
+                    })()}
                   </div>
 
                   {overdue && (

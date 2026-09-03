@@ -377,9 +377,11 @@ export const extendOrderDelivery = createServerFn({ method: "POST" })
     if (new Date(order.expected_delivery).getTime() > Date.now()) throw new Error("This order is not overdue yet");
     const extendedAt = new Date().toISOString();
     const next = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
+    const history = Array.isArray((order as any).extensions) ? ((order as any).extensions as any[]) : [];
     const { error } = await supabase.from("orders").update({
       expected_delivery: next,
       extended_at: extendedAt,
+      extensions: [...history, { at: extendedAt, until: next }],
       overdue_notified_at: null,
       updated_at: extendedAt,
     } as any).eq("id", order.id);

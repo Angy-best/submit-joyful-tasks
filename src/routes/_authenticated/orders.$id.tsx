@@ -7,6 +7,7 @@ import { AppShell } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { extensionDates, originalExpected } from "@/lib/delivery";
 import { formatUsd, formatLongDate, PRICING_LABEL, type PricingModel } from "@/lib/pricing";
 import { useServerFn } from "@tanstack/react-start";
 import { requestRevision } from "@/lib/orders.functions";
@@ -135,7 +136,7 @@ function OrderDetail() {
   }
   const windowNoticeBlock = windowNotice ? (
     <p className="mt-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-      This task was delivered more than {WINDOW_DAYS} days ago, so no further revisions can be requested, free or paid.
+      Revisions can no longer be requested. The {WINDOW_DAYS} day revision window for this task has closed.
     </p>
   ) : null;
 
@@ -233,7 +234,6 @@ function OrderDetail() {
                         <RefreshCcw className="mr-1 h-4 w-4" /> {revisionOpen ? "Cancel" : "Request"}
                       </Button>
                     </div>
-                    {windowNoticeBlock}
                     {revisionOpen && (
                       <div className="mt-3 space-y-3">
                         <div>
@@ -438,7 +438,13 @@ function OrderDetail() {
             <Row k="Pricing" v={`${formatUsd(Number(order.unit_price))} ${PRICING_LABEL[model]}`} />
             {model !== "per_project" && <Row k="Quantity" v={Number(order.quantity).toLocaleString()} />}
             <Row k="Delivery" v={`${order.delivery_days} days`} />
-            <Row k="Expected" v={formatLongDate(new Date(order.expected_delivery))} />
+            <Row k="Expected" v={formatLongDate(originalExpected(order as any))} />
+            {extensionDates(order as any).map((d, i, arr) => (
+              <Row key={i} k={arr.length > 1 ? `Extended (${i + 1})` : "Extended"} v={formatLongDate(d)} />
+            ))}
+            {orderStatus === "completed" && (
+              <Row k="Delivered" v={formatLongDate(new Date((order as any).completed_at ?? (order as any).updated_at ?? order.created_at))} />
+            )}
             <Row k="Placed" v={new Date(order.created_at).toLocaleString()} />
             <Row k="Revisions used" v={`${used} / ${MAX}`} />
           </Card>
