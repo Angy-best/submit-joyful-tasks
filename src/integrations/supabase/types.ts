@@ -325,6 +325,7 @@ export type Database = {
           discount_amount: number
           expected_delivery: string
           extended_at: string | null
+          extensions: Json
           id: string
           input_text: string | null
           order_code: string
@@ -363,6 +364,7 @@ export type Database = {
           discount_amount?: number
           expected_delivery: string
           extended_at?: string | null
+          extensions?: Json
           id?: string
           input_text?: string | null
           order_code: string
@@ -401,6 +403,7 @@ export type Database = {
           discount_amount?: number
           expected_delivery?: string
           extended_at?: string | null
+          extensions?: Json
           id?: string
           input_text?: string | null
           order_code?: string
