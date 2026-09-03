@@ -119,3 +119,21 @@ export function maxSizeError(slug: string, quantity: number): string | null {
   }
   return null;
 }
+
+/** The delivery date promised at checkout. Never changes, even after extensions. */
+export function originalExpected(order: { created_at: string; delivery_days: number | null }): Date {
+  const d = new Date(order.created_at);
+  d.setDate(d.getDate() + Number(order.delivery_days ?? 0));
+  return d;
+}
+
+/** Every extension recorded on an order, oldest first. */
+export function extensionDates(order: { extensions?: unknown; extended_at?: string | null }): Date[] {
+  const raw = Array.isArray((order as any).extensions) ? ((order as any).extensions as any[]) : [];
+  const list = raw
+    .map((e) => (e && typeof e === "object" ? e.until ?? e.at : e))
+    .filter(Boolean)
+    .map((v: string) => new Date(v));
+  if (list.length === 0 && order.extended_at) list.push(new Date(order.extended_at));
+  return list;
+}
