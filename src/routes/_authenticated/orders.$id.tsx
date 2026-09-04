@@ -149,8 +149,54 @@ function OrderDetail() {
           <h1 className="font-display text-4xl">{order.service_name}</h1>
           <p className="text-sm text-muted-foreground font-mono">{order.order_code}</p>
         </div>
-        <span className={`rounded-full px-3 py-1 text-xs capitalize ${orderStatus === "rejected" ? "bg-red-500/15 text-red-600 dark:text-red-400" : "bg-secondary"}`}>{orderStatus.replaceAll("_", " ")}</span>
+        <div className="flex items-center gap-2">
+          <span className={`rounded-full px-3 py-1 text-xs capitalize ${statusTone(orderStatus)}`}>{orderStatus.replaceAll("_", " ")}</span>
+          {orderStatus === "completed" && (
+            <Button size="sm" className="bg-red-600 text-white hover:bg-red-700" onClick={() => setReviewOpen(true)}>
+              <Star className="mr-1 h-4 w-4" /> Review this task
+            </Button>
+          )}
+        </div>
       </div>
+
+      <Dialog open={reviewOpen} onOpenChange={(o) => { setReviewOpen(o); if (!o) setReviewText(""); }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Review this task</DialogTitle>
+            <DialogDescription>
+              Tell us how satisfied you are with this task delivered and what you liked or disliked about the completed task.
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            rows={6}
+            value={reviewText}
+            onChange={(e) => setReviewText(e.target.value)}
+            placeholder="Write your review here."
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setReviewOpen(false)}>Cancel</Button>
+            <Button
+              className="bg-red-600 text-white hover:bg-red-700"
+              disabled={sendingReview || reviewText.trim().length < 3}
+              onClick={async () => {
+                setSendingReview(true);
+                try {
+                  await sendReview({ data: { orderId: id, body: reviewText.trim() } });
+                  toast.success("Sent successful. Thank you for your feedback.");
+                  setReviewOpen(false);
+                  setReviewText("");
+                } catch (e: any) {
+                  toast.error(e?.message ?? "Could not send your review");
+                } finally {
+                  setSendingReview(false);
+                }
+              }}
+            >
+              {sendingReview ? "Sending…" : "Send review"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-4">
