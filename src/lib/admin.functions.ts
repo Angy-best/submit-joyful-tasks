@@ -919,6 +919,16 @@ export const adminListNotifications = createServerFn({ method: "GET" })
     for (const t of tickets) notifications.push({ key: `ticket-${t.id}`, kind: "support", title: `Support: ${t.subject}`, body: t.body?.slice(0, 140) ?? "", at: t.updated_at ?? t.created_at, href: `/admin/support` });
     for (const r of replies) notifications.push({ key: `reply-${r.id}`, kind: "bug_report", title: "Ticket reply from user", body: r.body?.slice(0, 140) ?? "", at: r.created_at, href: `/admin/support` });
     for (const m of msgs) notifications.push({ key: `msg-${m.id}`, kind: "order_message", title: "Order message from user", body: m.body?.slice(0, 140) ?? "", at: m.created_at, href: `/admin/orders/${m.order_id}` });
+    const taskReviews = await safe((context.supabase as any).from("task_reviews").select("id, user_id, body, created_at").order("created_at", { ascending: false }).limit(100));
+    for (const r of taskReviews) notifications.push({
+      key: `task-review-${r.id}`,
+      kind: "task_review",
+      title: "New task review",
+      body: String(r.body ?? "").slice(0, 140),
+      at: r.created_at,
+      href: "/admin/support",
+      search: { review: r.user_id },
+    });
     notifications.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
     return notifications.slice(0, 200);
   });
