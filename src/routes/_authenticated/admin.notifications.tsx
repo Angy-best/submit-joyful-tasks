@@ -5,6 +5,7 @@ import { adminListNotifications } from "@/lib/admin.functions";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Star, Bell, Bug, MessageSquare, ShoppingCart, RefreshCcw, LifeBuoy, Clock3, ShieldAlert } from "lucide-react";
+
 import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { StatusTag as StatusBadge } from "./admin.orders";
@@ -33,6 +34,7 @@ const ICONS: Record<string, any> = {
   order_message: MessageSquare,
   extended: Clock3,
   security: ShieldAlert,
+  task_review: Star,
 };
 
 function AdminNotificationsPage() {
@@ -89,7 +91,7 @@ function AdminNotificationsPage() {
             <div key={n.key} className={cn("flex items-start gap-3 p-4", isNew && "bg-red-500/5")}>
               <Link
                 to={n.href}
-                search={{ from: "notifications" } as any}
+                search={{ from: "notifications", ...(n.search ?? {}) } as any}
                 onClick={() => markSeen(n.key)}
                 className="flex flex-1 items-start gap-3 min-w-0 cursor-pointer"
               >

@@ -8,6 +8,7 @@ import { AppShell, useProfile } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatUsd } from "@/lib/pricing";
 import { getTopupOptions, startTopup, verifyTopup } from "@/lib/topups.functions";
 import { TOPUP_TEST_AMOUNT } from "@/lib/topups";
@@ -108,6 +109,9 @@ function WalletPage() {
           <Card className="min-w-0 bg-primary p-5 text-primary-foreground sm:p-6">
             <p className="text-xs uppercase tracking-wide opacity-80">Current balance</p>
             <p className="mt-2 break-words font-display text-4xl sm:text-5xl">{formatUsd(Number(profile?.wallet_balance ?? 0))}</p>
+            {profile?.user_code && (
+              <p className="mt-1 break-all text-xs text-primary-foreground/60">Wallet ID: {profile.user_code}</p>
+            )}
           </Card>
 
           <Card className="mt-6 min-w-0 p-4 sm:p-5 lg:hidden">{form}</Card>
@@ -196,8 +200,61 @@ function AddFundsForm({ options, selected, setSelected, busy, handleAdd, agree, 
   );
 }
 
+function TxDetailDialog({ tx, label, onClose }: { tx: any | null; label: string; onClose: () => void }) {
+  const { data: order } = useQuery({
+    queryKey: ["wallet-tx-order", tx?.order_id],
+    enabled: !!tx?.order_id,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("orders")
+        .select("order_code, service_name, title, status")
+        .eq("id", tx.order_id)
+        .maybeSingle();
+      return data;
+    },
+  });
+  if (!tx) return null;
+  const amt = Number(tx.amount);
+  const after = tx.balance_after != null ? Number(tx.balance_after) : null;
+  const before = after != null ? after - amt : null;
+  const isRefund = tx.type === "refund" && amt > 0;
+  const when = new Date(tx.created_at);
+  return (
+    <Dialog open={!!tx} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>{label}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-2 text-sm">
+          <DRow k="Amount" v={`${amt < 0 ? "-" : "+"}${formatUsd(Math.abs(amt))}`} />
+          {isRefund && <DRow k="Amount refunded" v={formatUsd(Math.abs(amt))} />}
+          <DRow k="Status" v="Completed" />
+          <DRow k="Date" v={when.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })} />
+          <DRow k="Time" v={when.toLocaleTimeString()} />
+          {order?.order_code && <DRow k="Order ID" v={order.order_code} />}
+          {order && <DRow k="Service" v={(order as any).title || order.service_name} />}
+          {tx.description && <DRow k="Details" v={tx.description} />}
+          {before != null && <DRow k="Balance before" v={formatUsd(before)} />}
+          {after != null && <DRow k="Balance after" v={formatUsd(after)} />}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function DRow({ k, v }: { k: string; v: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3">
+      <span className="text-muted-foreground">{k}</span>
+      <span className="min-w-0 break-words text-right font-medium">{v}</span>
+    </div>
+  );
+}
+
 function TransactionsList({ txs }: { txs: any[] }) {
   const [showAll, setShowAll] = useState(false);
+  const [openTx, setOpenTx] = useState<any | null>(null);
+  const [openLabel, setOpenLabel] = useState("");
   if (!txs || txs.length === 0) {
     return <Card className="mt-3"><div className="p-10 text-center text-sm text-muted-foreground">No transactions yet.</div></Card>;
   }
@@ -224,7 +281,12 @@ function TransactionsList({ txs }: { txs: any[] }) {
           const tone = isRefund ? "text-orange-500" : isCredit ? "text-success" : "text-destructive";
           const bg = isRefund ? "bg-orange-500/15 text-orange-500" : isCredit ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive";
           return (
-            <div key={t.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4">
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => { setOpenTx(t); setOpenLabel(label); }}
+              className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 text-left transition hover:bg-secondary/50"
+            >
               <div className="flex min-w-0 items-start gap-3">
                 <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${bg}`}>
                   {isCredit ? <Plus size={18} strokeWidth={3} /> : <Minus size={18} strokeWidth={3} />}
@@ -239,7 +301,7 @@ function TransactionsList({ txs }: { txs: any[] }) {
                 {isCredit ? <Plus size={14} strokeWidth={3} /> : <Minus size={14} strokeWidth={3} />}
                 {formatUsd(Math.abs(amt))}
               </div>
-            </div>
+            </button>
           );
         })}
       </Card>
@@ -250,6 +312,7 @@ function TransactionsList({ txs }: { txs: any[] }) {
           </Button>
         </div>
       )}
+      <TxDetailDialog tx={openTx} label={openLabel} onClose={() => setOpenTx(null)} />
     </>
   );
 }

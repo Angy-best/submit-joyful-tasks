@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -10,7 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Plus, Trash2, Eye, EyeOff } from "lucide-react";
+import { Plus, Trash2, Eye, EyeOff, ChevronDown } from "lucide-react";
+import { adminListTaskReviews } from "@/lib/task-reviews.functions";
 import {
   adminListTickets,
   getTicketThread,
@@ -23,14 +24,90 @@ import { adminListFaqs, adminCreateFaq, adminUpdateFaq, adminDeleteFaq } from "@
 
 export const Route = createFileRoute("/_authenticated/admin/support")({
   head: () => ({ meta: [{ title: "Admin · Support" }, { name: "robots", content: "noindex" }] }),
+  validateSearch: (s: Record<string, unknown>) => ({
+    review: typeof s["review"] === "string" ? (s["review"] as string) : undefined,
+  }),
   component: AdminSupportPage,
 });
 
-function AdminSupportPage() {
+function Section({ title, subtitle, defaultOpen, children }: { title: string; subtitle?: string; defaultOpen?: boolean; children: React.ReactNode }) {
+  const [open, setOpen] = useState(!!defaultOpen);
   return (
-    <div className="space-y-8">
-      <TicketsCard />
-      <FaqCard />
+    <Card className="p-4 sm:p-6">
+      <button type="button" className="flex w-full items-start justify-between gap-3 text-left" onClick={() => setOpen((v) => !v)}>
+        <div className="min-w-0">
+          <h2 className="font-display text-2xl">{title}</h2>
+          {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
+        </div>
+        <ChevronDown className={`mt-1 h-5 w-5 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && <div className="mt-5">{children}</div>}
+    </Card>
+  );
+}
+
+function AdminSupportPage() {
+  const search = Route.useSearch();
+  return (
+    <div className="space-y-6">
+      <Section title="Support tickets" subtitle="Messages and tickets sent by customers." defaultOpen>
+        <TicketsCard />
+      </Section>
+      <Section title="Task reviews" subtitle="Feedback customers sent about delivered tasks." defaultOpen={!!search.review}>
+        <TaskReviewsCard highlightUser={search.review} />
+      </Section>
+      <Section title="FAQs" subtitle="Visible FAQs appear on the landing page below reviews.">
+        <FaqCard />
+      </Section>
+    </div>
+  );
+}
+
+function TaskReviewsCard({ highlightUser }: { highlightUser?: string | undefined }) {
+  const listFn = useServerFn(adminListTaskReviews);
+  const { data } = useQuery({ queryKey: ["admin-task-reviews"], queryFn: () => listFn() });
+  const [openUser, setOpenUser] = useState<string | null>(highlightUser ?? null);
+  const groups = (data ?? []) as any[];
+
+  if (groups.length === 0) return <p className="text-sm text-muted-foreground">No task reviews yet.</p>;
+
+  return (
+    <div className="divide-y divide-border rounded-md border border-border">
+      {groups.map((g: any) => {
+        const isOpen = openUser === g.user_id;
+        return (
+          <div key={g.user_id} className={highlightUser === g.user_id ? "bg-red-500/5" : ""}>
+            <button
+              type="button"
+              className="flex w-full items-center justify-between gap-3 p-4 text-left"
+              onClick={() => setOpenUser(isOpen ? null : g.user_id)}
+            >
+              <div className="min-w-0">
+                <p className="truncate font-medium">{g.name}</p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {g.email ?? ""}{g.user_code ? ` · ${g.user_code}` : ""} · {g.reviews.length} review{g.reviews.length === 1 ? "" : "s"}
+                </p>
+              </div>
+              <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+            </button>
+            {isOpen && (
+              <ul className="space-y-3 px-4 pb-4">
+                {g.reviews.map((r: any) => (
+                  <li key={r.id} className="rounded-md border border-border p-3">
+                    <p className="text-xs text-muted-foreground">
+                      {new Date(r.created_at).toLocaleString()}{r.order_code ? ` · ${r.order_code}` : ""}{r.service_name ? ` · ${r.service_name}` : ""}
+                    </p>
+                    <p className="mt-2 whitespace-pre-wrap break-words text-sm">{r.body}</p>
+                    <Link to="/admin/orders/$id" params={{ id: r.order_id }} className="mt-3 inline-block">
+                      <Button size="sm" variant="outline">Open this task</Button>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -59,9 +136,7 @@ function TicketsCard() {
 
   return (
     <div>
-      <h2 className="font-display text-2xl">Support tickets</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Reviews come in here. Toggle "Share on landing page" to publish the customer's feedback publicly.</p>
-      <div className="mt-4 grid gap-3">
+      <div className="grid gap-3">
         {(tickets ?? []).length === 0 && <p className="text-sm text-muted-foreground">No tickets yet.</p>}
         {(tickets ?? []).map((t: any) => {
           const isShared = sharedSet.has(t.id);
@@ -247,12 +322,9 @@ function FaqCard() {
   }
 
   return (
-    <Card className="p-6">
+    <div>
       <div className="flex items-center justify-between gap-2">
-        <div>
-          <h2 className="font-display text-2xl">FAQs</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Visible FAQs appear on the landing page below reviews.</p>
-        </div>
+        <div />
         <Button size="sm" onClick={() => setShowForm((s) => !s)}>
           <Plus className="h-4 w-4 mr-1" /> {showForm ? "Cancel" : "Add FAQ"}
         </Button>
@@ -307,6 +379,6 @@ function FaqCard() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Card>
+    </div>
   );
 }
