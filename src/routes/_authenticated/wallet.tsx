@@ -8,6 +8,7 @@ import { AppShell, useProfile } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatUsd } from "@/lib/pricing";
 import { getTopupOptions, startTopup, verifyTopup } from "@/lib/topups.functions";
 import { TOPUP_TEST_AMOUNT } from "@/lib/topups";
