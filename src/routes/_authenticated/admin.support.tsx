@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -10,7 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Plus, Trash2, Eye, EyeOff } from "lucide-react";
+import { Plus, Trash2, Eye, EyeOff, ChevronDown } from "lucide-react";
+import { adminListTaskReviews } from "@/lib/task-reviews.functions";
 import {
   adminListTickets,
   getTicketThread,
@@ -135,9 +136,7 @@ function TicketsCard() {
 
   return (
     <div>
-      <h2 className="font-display text-2xl">Support tickets</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Reviews come in here. Toggle "Share on landing page" to publish the customer's feedback publicly.</p>
-      <div className="mt-4 grid gap-3">
+      <div className="grid gap-3">
         {(tickets ?? []).length === 0 && <p className="text-sm text-muted-foreground">No tickets yet.</p>}
         {(tickets ?? []).map((t: any) => {
           const isShared = sharedSet.has(t.id);
@@ -323,12 +322,9 @@ function FaqCard() {
   }
 
   return (
-    <Card className="p-6">
+    <div>
       <div className="flex items-center justify-between gap-2">
-        <div>
-          <h2 className="font-display text-2xl">FAQs</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Visible FAQs appear on the landing page below reviews.</p>
-        </div>
+        <div />
         <Button size="sm" onClick={() => setShowForm((s) => !s)}>
           <Plus className="h-4 w-4 mr-1" /> {showForm ? "Cancel" : "Add FAQ"}
         </Button>
