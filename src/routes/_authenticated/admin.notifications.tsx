@@ -34,6 +34,7 @@ const ICONS: Record<string, any> = {
   order_message: MessageSquare,
   extended: Clock3,
   security: ShieldAlert,
+  task_review: Star,
 };
 
 function AdminNotificationsPage() {
