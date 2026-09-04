@@ -280,7 +280,12 @@ function TransactionsList({ txs }: { txs: any[] }) {
           const tone = isRefund ? "text-orange-500" : isCredit ? "text-success" : "text-destructive";
           const bg = isRefund ? "bg-orange-500/15 text-orange-500" : isCredit ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive";
           return (
-            <div key={t.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4">
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => { setOpenTx(t); setOpenLabel(label); }}
+              className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 text-left transition hover:bg-secondary/50"
+            >
               <div className="flex min-w-0 items-start gap-3">
                 <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${bg}`}>
                   {isCredit ? <Plus size={18} strokeWidth={3} /> : <Minus size={18} strokeWidth={3} />}
