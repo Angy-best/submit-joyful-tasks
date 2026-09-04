@@ -15,7 +15,16 @@ import { signOrderDeliverable, listOrderRevisions } from "@/lib/admin.functions"
 import { RichTextView } from "@/components/RichTextEditor";
 import { generateDeliverablePdf } from "@/lib/deliverable";
 import { preparePdfDownload, saveDownloadUrl } from "@/lib/pdf-download";
-import { ArrowLeft, RefreshCcw, Download, File as FileIcon, Paperclip, Trash2, AlertTriangle } from "lucide-react";
+import { ArrowLeft, RefreshCcw, Download, File as FileIcon, Paperclip, Trash2, AlertTriangle, Star } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { submitTaskReview } from "@/lib/task-reviews.functions";
+
+function statusTone(status: string) {
+  if (status === "completed") return "bg-green-500/15 text-green-600 dark:text-green-400";
+  if (status === "revision_requested" || status === "revision_in_progress") return "bg-orange-500/15 text-orange-600 dark:text-orange-400";
+  if (status === "rejected" || status === "cancelled") return "bg-red-500/15 text-red-600 dark:text-red-400";
+  return "bg-secondary";
+}
 
 
 export const Route = createFileRoute("/_authenticated/orders/$id")({
@@ -38,6 +47,10 @@ function OrderDetail() {
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [downloadingDelivery, setDownloadingDelivery] = useState(false);
+  const sendReview = useServerFn(submitTaskReview);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewText, setReviewText] = useState("");
+  const [sendingReview, setSendingReview] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const { data: order } = useQuery({
