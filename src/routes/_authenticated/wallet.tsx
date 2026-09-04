@@ -108,6 +108,9 @@ function WalletPage() {
           <Card className="min-w-0 bg-primary p-5 text-primary-foreground sm:p-6">
             <p className="text-xs uppercase tracking-wide opacity-80">Current balance</p>
             <p className="mt-2 break-words font-display text-4xl sm:text-5xl">{formatUsd(Number(profile?.wallet_balance ?? 0))}</p>
+            {profile?.user_code && (
+              <p className="mt-1 break-all text-xs text-primary-foreground/60">Wallet ID: {profile.user_code}</p>
+            )}
           </Card>
 
           <Card className="mt-6 min-w-0 p-4 sm:p-5 lg:hidden">{form}</Card>
