@@ -300,7 +300,7 @@ function TransactionsList({ txs }: { txs: any[] }) {
                 {isCredit ? <Plus size={14} strokeWidth={3} /> : <Minus size={14} strokeWidth={3} />}
                 {formatUsd(Math.abs(amt))}
               </div>
-            </div>
+            </button>
           );
         })}
       </Card>
@@ -311,6 +311,7 @@ function TransactionsList({ txs }: { txs: any[] }) {
           </Button>
         </div>
       )}
+      <TxDetailDialog tx={openTx} label={openLabel} onClose={() => setOpenTx(null)} />
     </>
   );
 }
