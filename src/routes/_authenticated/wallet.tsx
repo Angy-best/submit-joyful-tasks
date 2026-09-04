@@ -199,8 +199,61 @@ function AddFundsForm({ options, selected, setSelected, busy, handleAdd, agree, 
   );
 }
 
+function TxDetailDialog({ tx, label, onClose }: { tx: any | null; label: string; onClose: () => void }) {
+  const { data: order } = useQuery({
+    queryKey: ["wallet-tx-order", tx?.order_id],
+    enabled: !!tx?.order_id,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("orders")
+        .select("order_code, service_name, title, status")
+        .eq("id", tx.order_id)
+        .maybeSingle();
+      return data;
+    },
+  });
+  if (!tx) return null;
+  const amt = Number(tx.amount);
+  const after = tx.balance_after != null ? Number(tx.balance_after) : null;
+  const before = after != null ? after - amt : null;
+  const isRefund = tx.type === "refund" && amt > 0;
+  const when = new Date(tx.created_at);
+  return (
+    <Dialog open={!!tx} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>{label}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-2 text-sm">
+          <DRow k="Amount" v={`${amt < 0 ? "-" : "+"}${formatUsd(Math.abs(amt))}`} />
+          {isRefund && <DRow k="Amount refunded" v={formatUsd(Math.abs(amt))} />}
+          <DRow k="Status" v="Completed" />
+          <DRow k="Date" v={when.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })} />
+          <DRow k="Time" v={when.toLocaleTimeString()} />
+          {order?.order_code && <DRow k="Order ID" v={order.order_code} />}
+          {order && <DRow k="Service" v={(order as any).title || order.service_name} />}
+          {tx.description && <DRow k="Details" v={tx.description} />}
+          {before != null && <DRow k="Balance before" v={formatUsd(before)} />}
+          {after != null && <DRow k="Balance after" v={formatUsd(after)} />}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function DRow({ k, v }: { k: string; v: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3">
+      <span className="text-muted-foreground">{k}</span>
+      <span className="min-w-0 break-words text-right font-medium">{v}</span>
+    </div>
+  );
+}
+
 function TransactionsList({ txs }: { txs: any[] }) {
   const [showAll, setShowAll] = useState(false);
+  const [openTx, setOpenTx] = useState<any | null>(null);
+  const [openLabel, setOpenLabel] = useState("");
   if (!txs || txs.length === 0) {
     return <Card className="mt-3"><div className="p-10 text-center text-sm text-muted-foreground">No transactions yet.</div></Card>;
   }
