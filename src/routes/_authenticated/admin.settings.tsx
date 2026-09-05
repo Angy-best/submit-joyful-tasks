@@ -140,7 +140,17 @@ function MultiSelectDropdown({
   );
 }
 
+function CouponDetail({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="flex gap-1.5">
+      <dt className="shrink-0">{k}:</dt>
+      <dd className="min-w-0 break-words font-medium text-foreground">{v}</dd>
+    </div>
+  );
+}
+
 function CouponsCard() {
+
   const qc = useQueryClient();
   const list = useServerFn(adminListCoupons);
   const create = useServerFn(adminCreateCoupon);
