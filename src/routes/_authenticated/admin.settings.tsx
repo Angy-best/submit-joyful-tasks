@@ -140,7 +140,17 @@ function MultiSelectDropdown({
   );
 }
 
+function CouponDetail({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="flex gap-1.5">
+      <dt className="shrink-0">{k}:</dt>
+      <dd className="min-w-0 break-words font-medium text-foreground">{v}</dd>
+    </div>
+  );
+}
+
 function CouponsCard() {
+
   const qc = useQueryClient();
   const list = useServerFn(adminListCoupons);
   const create = useServerFn(adminCreateCoupon);
@@ -291,16 +301,34 @@ function CouponsCard() {
         {coupons.length === 0 && <p className="p-5 text-center text-sm text-muted-foreground">No coupons yet.</p>}
         {coupons.map((c: any) => {
           const expired = c.expires_at && new Date(c.expires_at).getTime() < Date.now();
+          const audienceLabel: Record<string, string> = {
+            all: "All users", new_users: "New users", ordered: "Ordered users",
+            non_ordered: "Non ordered users", specific_users: "Specific users",
+          };
+          const serviceNames = c.applies_to_all_services
+            ? "All services"
+            : ((c.service_ids ?? []) as string[])
+                .map((id) => (services ?? []).find((s: any) => s.id === id)?.name)
+                .filter(Boolean)
+                .join(", ") || "No services selected";
+          const fmtDate = (v: string) => new Date(v).toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
           return (
-            <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
-              <div className="min-w-0">
+            <div key={c.id} className="flex flex-wrap items-start justify-between gap-3 p-3">
+              <div className="min-w-0 flex-1 space-y-1">
                 <p className="font-mono font-medium">{c.code}</p>
-                <p className="text-xs text-muted-foreground">
-                  {c.discount_type === "percent" ? `${c.discount_value}%` : `$${c.discount_value}`} off ·
-                  {" "}{c.audience.replaceAll("_", " ")} ·
-                  {" "}used {usage[c.id] ?? 0}x
-                  {c.expires_at ? ` · expires ${new Date(c.expires_at).toLocaleDateString()}` : ""}
-                </p>
+                <dl className="grid gap-x-4 gap-y-0.5 text-xs text-muted-foreground sm:grid-cols-2">
+                  <CouponDetail k="Discount" v={c.discount_type === "percent" ? `${c.discount_value}% off` : `$${Number(c.discount_value).toFixed(2)} off`} />
+                  <CouponDetail k="Audience" v={audienceLabel[c.audience] ?? c.audience.replaceAll("_", " ")} />
+                  {c.audience === "specific_users" && (
+                    <CouponDetail k="Selected customers" v={`${(c.user_ids ?? []).length}`} />
+                  )}
+                  <CouponDetail k="Services" v={serviceNames} />
+                  <CouponDetail k="Minimum order" v={Number(c.min_order_amount) > 0 ? `$${Number(c.min_order_amount).toFixed(2)}` : "None"} />
+                  <CouponDetail k="Uses per customer" v={`${c.max_uses_per_user}`} />
+                  <CouponDetail k="Times used" v={`${usage[c.id] ?? 0}`} />
+                  <CouponDetail k="Starts" v={c.starts_at ? fmtDate(c.starts_at) : "Immediately"} />
+                  <CouponDetail k="Expires" v={c.expires_at ? fmtDate(c.expires_at) : "No expiry"} />
+                </dl>
               </div>
               <div className="flex items-center gap-2">
                 <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
@@ -314,6 +342,7 @@ function CouponsCard() {
             </div>
           );
         })}
+
       </div>
 
       <AlertDialog open={!!confirmStop} onOpenChange={(o) => !o && setConfirmStop(null)}>
