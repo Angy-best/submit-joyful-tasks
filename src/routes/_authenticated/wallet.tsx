@@ -216,8 +216,11 @@ function TxDetailDialog({ tx, label, onClose }: { tx: any | null; label: string;
   if (!tx) return null;
   const amt = Number(tx.amount);
   const after = tx.balance_after != null ? Number(tx.balance_after) : null;
-  const before = after != null ? after - amt : null;
+  // A revoked credit can be recovered partly from the wallet and partly from
+  // cancelled orders, so the wallet movement is not the full amount shown.
+  const before = after != null && tx.type !== "credit_expired" ? after - amt : null;
   const isRefund = tx.type === "refund" && amt > 0;
+
   const when = new Date(tx.created_at);
   return (
     <Dialog open={!!tx} onOpenChange={(o) => !o && onClose()}>
