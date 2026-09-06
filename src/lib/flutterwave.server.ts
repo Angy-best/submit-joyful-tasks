@@ -1,6 +1,29 @@
 // Server-only Flutterwave helpers. Never imported by client code.
 import { creditTopup } from "@/lib/topups.server";
 
+/**
+ * Which Flutterwave credentials to use. Test mode runs on the sandbox keys so
+ * payments can be walked through end to end without real money moving.
+ */
+export async function getFlutterwaveKeys(admin: any) {
+  const { data } = await admin
+    .from("app_settings")
+    .select("value")
+    .eq("key", "payments_test_mode")
+    .maybeSingle();
+  const wanted = Boolean((data as any)?.value?.enabled);
+  const testPublic = process.env["FLUTTERWAVE_TEST_PUBLIC_KEY"] ?? "";
+  const testSecret = process.env["FLUTTERWAVE_TEST_SECRET_KEY"] ?? "";
+  const testMode = wanted && Boolean(testPublic && testSecret);
+  return {
+    testMode,
+    testRequested: wanted,
+    publicKey: testMode ? testPublic : process.env["FLUTTERWAVE_PUBLIC_KEY"] ?? "",
+    secretKey: testMode ? testSecret : process.env["FLUTTERWAVE_SECRET_KEY"] ?? "",
+  };
+}
+
+
 export type FlwPayment = {
   id?: number | string;
   tx_ref?: string;
