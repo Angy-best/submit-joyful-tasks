@@ -12,10 +12,13 @@ async function assertAdmin(supabase: any, userId: string) {
 export const getTopupOptions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async () => {
-    const publicKey = process.env["FLUTTERWAVE_PUBLIC_KEY"] ?? "";
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { getFlutterwaveKeys } = await import("@/lib/flutterwave.server");
+    const { publicKey, testMode } = await getFlutterwaveKeys(supabaseAdmin);
     return {
       currency: TOPUP_CURRENCY,
       publicKey,
+      testMode,
       configured: Boolean(publicKey),
       options: TOPUP_AMOUNTS.map((a) => ({ amount: a, available: Boolean(publicKey) })),
     };
@@ -27,10 +30,12 @@ export const startTopup = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => z.object({ amount: z.number() }).parse(i))
   .handler(async ({ data, context }) => {
     if (!(TOPUP_AMOUNTS as readonly number[]).includes(data.amount)) throw new Error("Unsupported amount");
-    const publicKey = process.env["FLUTTERWAVE_PUBLIC_KEY"];
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { getFlutterwaveKeys } = await import("@/lib/flutterwave.server");
+    const { publicKey, testMode } = await getFlutterwaveKeys(supabaseAdmin);
     if (!publicKey) throw new Error("Payments are not configured yet. Please contact support.");
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
 
     const { data: profile } = await supabaseAdmin
       .from("profiles")
@@ -57,6 +62,7 @@ export const startTopup = createServerFn({ method: "POST" })
     return {
       funding_id,
       publicKey,
+      testMode,
       amount: data.amount,
       currency: TOPUP_CURRENCY,
       customer: {
@@ -86,10 +92,11 @@ export const verifyTopup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ funding_id: z.string().min(3) }).parse(i))
   .handler(async ({ data, context }) => {
-    const secret = process.env["FLUTTERWAVE_SECRET_KEY"];
-    if (!secret) throw new Error("Payments are not configured yet. Please contact support.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { verifyByReference, settleTopup } = await import("@/lib/flutterwave.server");
+    const { verifyByReference, settleTopup, getFlutterwaveKeys } = await import("@/lib/flutterwave.server");
+    const { secretKey: secret } = await getFlutterwaveKeys(supabaseAdmin);
+    if (!secret) throw new Error("Payments are not configured yet. Please contact support.");
+
 
     const { data: topup } = await supabaseAdmin
       .from("wallet_topups")

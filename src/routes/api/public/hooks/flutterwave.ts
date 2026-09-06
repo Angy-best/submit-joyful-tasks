@@ -36,14 +36,15 @@ export const Route = createFileRoute("/api/public/hooks/flutterwave")({
         if (!topup) return json({ ok: true, unmatched: true });
 
         // Re-verify with Flutterwave rather than trusting the webhook body.
-        const secretKey = process.env["FLUTTERWAVE_SECRET_KEY"];
-        const { verifyByReference, settleTopup } = await import("@/lib/flutterwave.server");
+        const { verifyByReference, settleTopup, getFlutterwaveKeys } = await import("@/lib/flutterwave.server");
+        const { secretKey } = await getFlutterwaveKeys(admin);
         let payment: any;
         try {
           payment = secretKey ? await verifyByReference(secretKey, txRef) : d;
         } catch {
           payment = d;
         }
+
 
         const result = await settleTopup(admin, topup, payment);
         return json({ ok: true, ...result });

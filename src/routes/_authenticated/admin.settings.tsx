@@ -62,7 +62,9 @@ function AdminSettings() {
       <RevisionSettingsCard settings={settings} save={save} qc={qc} />
       <WalletLimitsCard settings={settings} save={save} qc={qc} />
       <SessionExpiryCard settings={settings} save={save} qc={qc} />
+      <PaymentsTestModeCard settings={settings} save={save} qc={qc} />
       <EmailConnectCard settings={settings} save={save} qc={qc} />
+
       <UploadLimitsCard settings={settings} save={save} qc={qc} />
       <NotificationSoundsCard settings={settings} save={save} qc={qc} />
       <FilesCard />
@@ -790,7 +792,38 @@ function SessionExpiryCard({ settings, save, qc }: any) {
   );
 }
 
+// ============ Payments test mode ============
+
+function PaymentsTestModeCard({ settings, save, qc }: any) {
+  const enabled = Boolean(settings?.payments_test_mode?.enabled);
+
+  async function toggle(next: boolean) {
+    try {
+      await save({ data: { key: "payments_test_mode", value: { enabled: next } } });
+      toast.success(next ? "Test mode on" : "Test mode off");
+      qc.invalidateQueries({ queryKey: ["app-settings"] });
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+
+  return (
+    <Card className="p-5 space-y-4">
+      <div>
+        <h2 className="font-display text-xl">Payments test mode</h2>
+        <p className="text-sm text-muted-foreground">
+          Run wallet top-ups on the payment sandbox so you can walk through the whole flow without real money moving.
+          Wallets are still credited, so use it for checks only. Turn it off before customers pay for real.
+        </p>
+      </div>
+      <label className="flex items-center gap-3 text-sm">
+        <input type="checkbox" checked={enabled} onChange={(e) => toggle(e.target.checked)} className="h-4 w-4 accent-current" />
+        Use test payments
+      </label>
+    </Card>
+  );
+}
+
 // ============ Email connection ============
+
 
 function EmailConnectCard({ settings, save, qc }: any) {
   const cur = settings?.email_config ?? {};
