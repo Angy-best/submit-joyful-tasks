@@ -315,10 +315,21 @@ function CouponsCard() {
                 .join(", ") || "No services selected";
           const fmtDate = (v: string) => new Date(v).toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
           return (
-            <div key={c.id} className="flex flex-wrap items-start justify-between gap-3 p-3">
-              <div className="min-w-0 flex-1 space-y-1">
-                <p className="font-mono font-medium">{c.code}</p>
-                <dl className="grid gap-x-4 gap-y-0.5 text-xs text-muted-foreground sm:grid-cols-2">
+            <div key={c.id} className="p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="font-mono text-base font-semibold">{c.code}</p>
+                <div className="flex items-center gap-2">
+                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                    !c.active ? "bg-secondary" : expired ? "bg-orange-500/15 text-orange-600" : "bg-green-500/15 text-green-600"
+                  }`}>{!c.active ? "Inactive" : expired ? "Expired" : "Active"}</span>
+                  {c.active && !expired && (
+                    <Button size="sm" variant="outline" onClick={() => setConfirmStop(c)}><Ban className="h-4 w-4 mr-1" /> Stop</Button>
+                  )}
+                  <Button size="sm" variant="ghost" onClick={() => setConfirmDel(c.id)}><Trash2 className="h-4 w-4" /></Button>
+                </div>
+              </div>
+              <div className="min-w-0">
+                <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
                   <CouponDetail k="Discount" v={c.discount_type === "percent" ? `${c.discount_value}% off` : `$${Number(c.discount_value).toFixed(2)} off`} />
                   <CouponDetail k="Audience" v={audienceLabel[c.audience] ?? c.audience.replaceAll("_", " ")} />
                   {c.audience === "specific_users" && (
