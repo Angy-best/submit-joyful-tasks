@@ -36,7 +36,6 @@ export const startTopup = createServerFn({ method: "POST" })
     if (!publicKey) throw new Error("Payments are not configured yet. Please contact support.");
 
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: profile } = await supabaseAdmin
       .from("profiles")
