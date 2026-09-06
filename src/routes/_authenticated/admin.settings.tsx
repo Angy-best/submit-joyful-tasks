@@ -343,15 +343,6 @@ function CouponsCard() {
                   <CouponDetail k="Expires" v={c.expires_at ? fmtDate(c.expires_at) : "No expiry"} />
                 </dl>
               </div>
-              <div className="flex items-center gap-2">
-                <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                  !c.active ? "bg-secondary" : expired ? "bg-orange-500/15 text-orange-600" : "bg-green-500/15 text-green-600"
-                }`}>{!c.active ? "Inactive" : expired ? "Expired" : "Active"}</span>
-                {c.active && !expired && (
-                  <Button size="sm" variant="outline" onClick={() => setConfirmStop(c)}><Ban className="h-4 w-4 mr-1" /> Stop</Button>
-                )}
-                <Button size="sm" variant="ghost" onClick={() => setConfirmDel(c.id)}><Trash2 className="h-4 w-4" /></Button>
-              </div>
             </div>
           );
         })}
