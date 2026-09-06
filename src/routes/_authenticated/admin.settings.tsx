@@ -62,7 +62,9 @@ function AdminSettings() {
       <RevisionSettingsCard settings={settings} save={save} qc={qc} />
       <WalletLimitsCard settings={settings} save={save} qc={qc} />
       <SessionExpiryCard settings={settings} save={save} qc={qc} />
+      <PaymentsTestModeCard settings={settings} save={save} qc={qc} />
       <EmailConnectCard settings={settings} save={save} qc={qc} />
+
       <UploadLimitsCard settings={settings} save={save} qc={qc} />
       <NotificationSoundsCard settings={settings} save={save} qc={qc} />
       <FilesCard />
