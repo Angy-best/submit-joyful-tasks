@@ -62,6 +62,7 @@ export const startTopup = createServerFn({ method: "POST" })
     return {
       funding_id,
       publicKey,
+      testMode,
       amount: data.amount,
       currency: TOPUP_CURRENCY,
       customer: {
@@ -91,10 +92,11 @@ export const verifyTopup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ funding_id: z.string().min(3) }).parse(i))
   .handler(async ({ data, context }) => {
-    const secret = process.env["FLUTTERWAVE_SECRET_KEY"];
-    if (!secret) throw new Error("Payments are not configured yet. Please contact support.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { verifyByReference, settleTopup } = await import("@/lib/flutterwave.server");
+    const { verifyByReference, settleTopup, getFlutterwaveKeys } = await import("@/lib/flutterwave.server");
+    const { secretKey: secret } = await getFlutterwaveKeys(supabaseAdmin);
+    if (!secret) throw new Error("Payments are not configured yet. Please contact support.");
+
 
     const { data: topup } = await supabaseAdmin
       .from("wallet_topups")
