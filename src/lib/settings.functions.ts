@@ -31,6 +31,8 @@ const UpdateInput = z.object({
     "session_expiry_days",
     "email_config",
     "flutterwave_config",
+    "payments_test_mode",
+
   ]),
   value: z.any(),
 });
