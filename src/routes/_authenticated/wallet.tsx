@@ -11,7 +11,6 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatUsd } from "@/lib/pricing";
 import { getTopupOptions, startTopup, verifyTopup } from "@/lib/topups.functions";
-import { TOPUP_TEST_AMOUNT } from "@/lib/topups";
 import { useServerFn } from "@tanstack/react-start";
 import { AgreeCheckbox, PolicyLink } from "@/components/PolicyLink";
 
@@ -90,6 +89,7 @@ function WalletPage() {
 
   const form = (
     <AddFundsForm
+      testMode={Boolean(topupOptions?.testMode)}
       options={topupOptions?.options ?? []}
       selected={selected}
       setSelected={setSelected}
@@ -152,15 +152,23 @@ function loadFlutterwaveInline(): Promise<void> {
 
 
 
-function AddFundsForm({ options, selected, setSelected, busy, handleAdd, agree, setAgree }: {
+function AddFundsForm({ options, testMode, selected, setSelected, busy, handleAdd, agree, setAgree }: {
   options: { amount: number; available: boolean }[];
+  testMode?: boolean;
   selected: number | null; setSelected: (v: number) => void;
   busy: boolean; handleAdd: () => void;
   agree: boolean; setAgree: (v: boolean) => void;
 }) {
   return (
     <>
-      <h3 className="font-display text-xl">Add Money</h3>
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="font-display text-xl">Add Money</h3>
+        {testMode ? (
+          <span className="rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-[11px] font-medium text-accent">
+            Test mode
+          </span>
+        ) : null}
+      </div>
       <div className="mt-4 space-y-3">
         <div>
           <Label>Choose an amount (USD)</Label>
@@ -175,7 +183,7 @@ function AddFundsForm({ options, selected, setSelected, busy, handleAdd, agree, 
                   selected === o.amount ? "border-accent bg-accent/10 text-foreground" : "border-border hover:bg-secondary"
                 } ${o.available ? "" : "cursor-not-allowed opacity-40"}`}
               >
-                {formatUsd(o.amount)}{o.amount === TOPUP_TEST_AMOUNT ? " (test)" : ""}
+                {formatUsd(o.amount)}
               </button>
 
             ))}
