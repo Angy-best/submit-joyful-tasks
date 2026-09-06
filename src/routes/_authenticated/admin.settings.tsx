@@ -144,9 +144,9 @@ function MultiSelectDropdown({
 
 function CouponDetail({ k, v }: { k: string; v: string }) {
   return (
-    <div className="flex gap-1.5">
-      <dt className="shrink-0">{k}:</dt>
-      <dd className="min-w-0 break-words font-medium text-foreground">{v}</dd>
+    <div className="min-w-0 rounded-md bg-secondary/40 px-3 py-2">
+      <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">{k}</dt>
+      <dd className="mt-0.5 break-words text-sm font-medium text-foreground">{v}</dd>
     </div>
   );
 }
