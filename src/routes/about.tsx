@@ -165,7 +165,7 @@ function AboutPage() {
           <div className="mt-10 grid gap-6 md:grid-cols-3">
             {STEPS.map((s) => (
               <div key={s.n} className="rounded-2xl border border-border bg-card p-6">
-                <span className="font-display text-3xl text-accent">{s.n}</span>
+                <span className="font-display text-3xl text-primary">{s.n}</span>
                 <h3 className="mt-3 font-display text-2xl">{s.t}</h3>
                 <p className="mt-2 text-sm text-muted-foreground">{s.b}</p>
               </div>
@@ -226,7 +226,7 @@ function AboutPage() {
             {ROLES.map((r) => (
               <div key={r.t} className="rounded-2xl border border-border bg-card p-6">
                 <h3 className="font-display text-2xl">{r.t}</h3>
-                <p className="mt-1 text-sm font-medium text-accent">{r.s}</p>
+                <p className="mt-1 text-sm font-medium text-primary">{r.s}</p>
                 <p className="mt-2 text-sm text-muted-foreground">{r.b}</p>
               </div>
             ))}
