@@ -1,13 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, CheckCircle2, Clock, Wallet, Tag, Star } from "lucide-react";
-import { Logo, LogoMark } from "@/components/Logo";
+import { ArrowRight, CheckCircle2, Clock, Wallet, Star } from "lucide-react";
+import { LogoMark } from "@/components/Logo";
 
-import { PricingTableDialog } from "@/components/PricingTableDialog";
+import { PublicNav } from "@/components/PublicNav";
+import { PublicFooter } from "@/components/PublicFooter";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listPublicReviews } from "@/lib/reviews.functions";
 import { listVisibleFaqs } from "@/lib/faqs.functions";
-import { LANDING_LEGAL_ORDER, getLegalDoc } from "@/lib/legal-content";
 
 
 export const Route = createFileRoute("/")({
@@ -33,27 +33,7 @@ function Landing() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b border-border/60">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-          <Link to="/" className="flex items-center gap-2">
-            <Logo />
-          </Link>
-
-          <nav className="flex items-center gap-3 text-sm">
-            <PricingTableDialog
-              trigger={
-                <button className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground">
-                  <Tag className="h-3.5 w-3.5" /> Pricing
-                </button>
-              }
-            />
-            <Link to="/auth" className="text-muted-foreground hover:text-foreground">Sign in</Link>
-            <Link to="/auth" search={{ mode: "signup" }} className="rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground hover:bg-primary/90">
-              Get started
-            </Link>
-          </nav>
-        </div>
-      </header>
+      <PublicNav />
 
 
       <section className="mx-auto max-w-6xl px-6 py-24">
@@ -144,22 +124,7 @@ function Landing() {
         )}
       </section>
 
-      <footer className="border-t border-border/60 py-10">
-        <nav className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-x-6 gap-y-3 px-6 text-sm">
-          {LANDING_LEGAL_ORDER.map((slug) => {
-            const d = getLegalDoc(slug)!;
-            return (
-              <Link key={slug} to="/legal/$doc" params={{ doc: slug }} className="text-muted-foreground underline underline-offset-2 hover:text-foreground">
-                {d.title}
-              </Link>
-            );
-          })}
-          <Link to="/contact" className="text-muted-foreground underline underline-offset-2 hover:text-foreground">
-            Contact Us
-          </Link>
-        </nav>
-        <p className="mt-6 text-center text-sm text-muted-foreground">© {new Date().getFullYear()} Submit Tasks</p>
-      </footer>
+      <PublicFooter />
 
     </div>
   );
