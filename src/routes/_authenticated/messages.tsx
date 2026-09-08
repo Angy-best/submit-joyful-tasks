@@ -16,7 +16,16 @@ import { generateReceiptPdf, generateWalletReceiptPdf } from "@/lib/receipt";
 import { preparePdfDownload, saveDownloadUrl } from "@/lib/pdf-download";
 import { WELCOME_CATEGORY, WELCOME_STEPS } from "@/lib/welcome-steps";
 
+/** Payment gateway IDs are internal, so keep them out of anything a user sees. */
+function cleanBody(body: unknown) {
+  return String(body ?? "")
+    .split("\n")
+    .filter((line) => !/^\s*FWID\b/i.test(line))
+    .join("\n");
+}
+
 function WelcomeWalkthrough() {
+
   const [step, setStep] = useState(0);
   const [done, setDone] = useState(false);
   const current = WELCOME_STEPS[step]!;
@@ -196,8 +205,9 @@ function MessagesPage() {
 
         {messages.map((m: any) => {
           const isOpen = openId === m.id;
-          const preview = (m.body ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
-          const hasMore = (m.body ?? "").length > 120;
+          const preview = cleanBody(m.body).replace(/\s+/g, " ").trim().slice(0, 120);
+          const hasMore = cleanBody(m.body).length > 120;
+
           return (
             <Card key={m.id} className={`overflow-hidden ${!m.read_at ? "border-l-4 border-l-red-600 bg-red-500/10" : ""}`}>
               <button
@@ -233,7 +243,7 @@ function MessagesPage() {
                   {m.category === WELCOME_CATEGORY ? (
                     <WelcomeWalkthrough />
                   ) : (
-                  <p className="text-sm whitespace-pre-wrap break-words">{m.body}</p>
+                  <p className="text-sm whitespace-pre-wrap break-words">{cleanBody(m.body)}</p>
                   )}
 
                   {Array.isArray(m.admin_files) && m.admin_files.length > 0 && (
