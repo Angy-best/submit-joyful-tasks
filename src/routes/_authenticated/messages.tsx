@@ -108,7 +108,9 @@ function MessagesPage() {
         accountName: pick("Account name"),
         email: pick("Email"),
         newBalance: pick("New wallet balance"),
+        reference: pick("Transaction reference"),
         dateIso: m.created_at,
+
       });
     } catch (e: any) { toast.error(e?.message ?? "Failed"); }
   }

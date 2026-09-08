@@ -43,7 +43,7 @@ export async function creditTopup(admin: any, topupId: string) {
     user_id: topup.user_id,
     amount,
     type: "deposit",
-    description: `Wallet top-up, funding ID ${topup.funding_id}${topup.provider_tx_id ? `, FWID ${topup.provider_tx_id}` : ""}`,
+    description: `Wallet top-up, funding ID ${topup.funding_id}`,
     balance_after: newBalance,
   });
 
@@ -61,8 +61,8 @@ export async function creditTopup(admin: any, topupId: string) {
       `Funding ID: ${topup.funding_id}\n` +
       `Amount funded: $${amount.toFixed(2)}\n` +
       `Payment method: ${topup.payment_type ?? "Card"}\n` +
-      `FWID ID: ${topup.provider_tx_id ?? "N/A"}\n` +
       `Transaction reference: ${topup.provider_ref ?? "N/A"}\n` +
+
       `Wallet ID: ${profile.user_code ?? "N/A"}\n` +
       `Account name: ${fullName || "N/A"}\n` +
       `Email: ${profile.email ?? topup.customer_email ?? "N/A"}\n` +
