@@ -111,15 +111,39 @@ function AboutPage() {
             About Submit Tasks
           </h1>
           <p className="mt-6 text-lg text-muted-foreground">
-            Submit Tasks is a platform where you submit the work you need done, see the price before you order and
-            receive it completed by a vetted professional. A full service platform for businesses across the USA, the
-            UK and the rest of the world.
+            Submit Tasks is a professional services platform that makes it easy to get work done. Choose the service
+            you need, see the price upfront, submit your task and receive completed work from a vetted professional.
+            It is a full-service platform serving businesses, individuals, brands, and creators across the USA, the UK,
+            and the rest of the world.
           </p>
           <p className="mt-4 text-muted-foreground">
-            You do not request a booking, pay a booking fee, schedule a discovery call or spend days negotiating a
-            price. You see the service, you see the price, you submit your task, and the work begins.
+            You do not request a booking, pay a booking fee, send inquiries, wait for a quote, schedule a discovery
+            call, or spend days negotiating a price. You see the service, you see the price, you submit your task, and
+            the work begins immediately.
           </p>
         </section>
+
+        {/* Mission and vision */}
+        <section className="mt-20 grid gap-6 md:grid-cols-2">
+          <div className="rounded-3xl border border-border bg-card p-8">
+            <h2 className="font-display text-3xl">Our Mission</h2>
+            <p className="mt-3 text-lg font-medium">To make professional work simple to get.</p>
+            <p className="mt-4 text-muted-foreground">
+              We believe getting something done should not require you to become a recruiter first. You should be able
+              to find the service you need, know the price upfront, submit your task and trust that it is being handled
+              by a vetted professional.
+            </p>
+          </div>
+          <div className="rounded-3xl border border-border bg-card p-8">
+            <h2 className="font-display text-3xl">Our Vision</h2>
+            <p className="mt-3 text-lg font-medium">To become the place people go when something needs to get done.</p>
+            <p className="mt-4 text-muted-foreground">
+              We are building a single platform where professional tasks of all kinds can be submitted, managed and
+              delivered with confidence, making quality work easier to access wherever you are in the world.
+            </p>
+          </div>
+        </section>
+
 
         {/* 2. What is Submit Tasks */}
         <section className="mt-24">
