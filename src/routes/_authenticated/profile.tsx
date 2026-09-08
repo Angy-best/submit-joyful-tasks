@@ -523,8 +523,9 @@ function LanguageCard({ current, save, qc }: { current: string; save: any; qc: a
 
   return (
     <Card className="mt-6 p-6">
-      <h2 className="font-display text-xl">App language</h2>
-      <p className="text-sm text-muted-foreground">Choose a language and every word in the app will translate automatically.</p>
+      <h2 className="font-display text-xl">App Language</h2>
+      <p className="text-sm text-muted-foreground">Choose a language</p>
+
       <div className="mt-4 grid gap-3 md:max-w-md">
         <SearchableSelect
           value={value}
@@ -556,7 +557,7 @@ function PersonalizationCard({ current, save, qc }: { current: string; save: any
   return (
     <Card className="mt-6 p-6">
       <h2 className="font-display text-xl">Personalization</h2>
-      <p className="text-sm text-muted-foreground">Pick your appearance.</p>
+
       <div className="mt-4 grid grid-cols-2 gap-3 md:max-w-md">
         <button type="button" disabled={busy} onClick={() => pick("light")}
           className={cn("flex items-center gap-3 rounded-lg border-2 p-4 text-left transition",
@@ -572,8 +573,8 @@ function PersonalizationCard({ current, save, qc }: { current: string; save: any
             current === "dark" ? "border-primary bg-accent" : "border-border hover:bg-muted")}>
           <Moon className="h-5 w-5" />
           <div>
-            <div className="font-semibold">Dark</div>
-            <div className="text-xs text-muted-foreground">Neutral dark, logo stays red</div>
+            <div className="font-semibold">Neutral dark</div>
+
           </div>
         </button>
       </div>

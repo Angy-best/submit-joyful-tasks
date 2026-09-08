@@ -111,15 +111,39 @@ function AboutPage() {
             About Submit Tasks
           </h1>
           <p className="mt-6 text-lg text-muted-foreground">
-            Submit Tasks is a platform where you submit the work you need done, see the price before you order and
-            receive it completed by a vetted professional. A full service platform for businesses across the USA, the
-            UK and the rest of the world.
+            Submit Tasks is a professional services platform that makes it easy to get work done. Choose the service
+            you need, see the price upfront, submit your task and receive completed work from a vetted professional.
+            It is a full-service platform serving businesses, individuals, brands, and creators across the USA, the UK,
+            and the rest of the world.
           </p>
           <p className="mt-4 text-muted-foreground">
-            You do not request a booking, pay a booking fee, schedule a discovery call or spend days negotiating a
-            price. You see the service, you see the price, you submit your task, and the work begins.
+            You do not request a booking, pay a booking fee, send inquiries, wait for a quote, schedule a discovery
+            call, or spend days negotiating a price. You see the service, you see the price, you submit your task, and
+            the work begins immediately.
           </p>
         </section>
+
+        {/* Mission and vision */}
+        <section className="mt-20 grid gap-6 md:grid-cols-2">
+          <div className="rounded-3xl border border-border bg-card p-8">
+            <h2 className="font-display text-3xl">Our Mission</h2>
+            <p className="mt-3 text-lg font-medium">To make professional work simple to get.</p>
+            <p className="mt-4 text-muted-foreground">
+              We believe getting something done should not require you to become a recruiter first. You should be able
+              to find the service you need, know the price upfront, submit your task and trust that it is being handled
+              by a vetted professional.
+            </p>
+          </div>
+          <div className="rounded-3xl border border-border bg-card p-8">
+            <h2 className="font-display text-3xl">Our Vision</h2>
+            <p className="mt-3 text-lg font-medium">To become the place people go when something needs to get done.</p>
+            <p className="mt-4 text-muted-foreground">
+              We are building a single platform where professional tasks of all kinds can be submitted, managed and
+              delivered with confidence, making quality work easier to access wherever you are in the world.
+            </p>
+          </div>
+        </section>
+
 
         {/* 2. What is Submit Tasks */}
         <section className="mt-24">
@@ -155,7 +179,7 @@ function AboutPage() {
           <p className="mt-4 text-muted-foreground">
             Submit Tasks was built to remove that process. Instead of hiring someone, you submit a task. We take care of
             finding, assigning and managing the professional, so you can go from "I need this done" to "It is being
-            worked on" in a couple of minutes.
+            worked on" in a couple of days.
           </p>
         </section>
 
@@ -222,29 +246,30 @@ function AboutPage() {
             When you submit a task, you are not just buying a service. You are handing over the whole process that
             normally sits around getting work done.
           </p>
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
+          <div className="mt-10 grid items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {ROLES.map((r) => (
-              <div key={r.t} className="rounded-2xl border border-border bg-card p-6">
-                <h3 className="font-display text-2xl">{r.t}</h3>
-                <p className="mt-1 text-sm font-medium text-primary">{r.s}</p>
-                <p className="mt-2 text-sm text-muted-foreground">{r.b}</p>
+              <div key={r.t} className="flex h-full flex-col rounded-2xl border border-border bg-card p-7">
+                <h3 className="font-display text-xl leading-snug">{r.t}</h3>
+                <p className="mt-2 text-sm font-medium text-primary">{r.s}</p>
+                <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{r.b}</p>
               </div>
             ))}
           </div>
         </section>
 
         {/* 7b. Differences */}
-        <section className="mt-16">
+        <section className="mt-20">
           <h2 className="font-display text-3xl">What makes us different</h2>
-          <div className="mt-8 grid gap-6 md:grid-cols-5">
+          <div className="mt-8 grid items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {DIFFERENCES.map((d) => (
-              <div key={d.t} className="rounded-2xl border border-border bg-card p-5">
+              <div key={d.t} className="flex h-full flex-col rounded-2xl border border-border bg-card p-6">
                 <h3 className="font-medium">{d.t}</h3>
-                <p className="mt-2 text-sm text-muted-foreground">{d.b}</p>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{d.b}</p>
               </div>
             ))}
           </div>
         </section>
+
 
         {/* Skip the hiring process */}
         <section className="mt-24 rounded-3xl bg-primary p-8 text-primary-foreground md:p-12">
@@ -283,23 +308,6 @@ function AboutPage() {
           </div>
         </section>
 
-        {/* 9. Mission and vision */}
-        <section className="mt-24 grid gap-6 md:grid-cols-2">
-          <div className="rounded-3xl border border-border bg-card p-8">
-            <h2 className="font-display text-3xl">Our mission</h2>
-            <p className="mt-4 text-muted-foreground">
-              To make professional work simple to get. Anyone should be able to submit a task, know the price upfront
-              and receive quality work on time, without hiring, interviewing or negotiating with anyone.
-            </p>
-          </div>
-          <div className="rounded-3xl border border-border bg-card p-8">
-            <h2 className="font-display text-3xl">Our vision</h2>
-            <p className="mt-4 text-muted-foreground">
-              To become the place people around the world go to when something needs to get done, a single platform
-              where every kind of professional task can be submitted, managed and delivered with confidence.
-            </p>
-          </div>
-        </section>
 
         {/* 10. Final CTA */}
         <section className="mt-24 text-center">
@@ -317,7 +325,7 @@ function AboutPage() {
         {/* 11. Reviews */}
         {(reviews?.length ?? 0) > 0 && (
           <section className="mt-24">
-            <h2 className="font-display text-4xl text-center">What customers are saying</h2>
+            <h2 className="font-display text-4xl text-center">What our users are saying</h2>
             <div className="mt-10 flex snap-x gap-6 overflow-x-auto pb-4">
               {reviews!.map((r: any) => {
                 const rating = Number(r.rating) || 0;

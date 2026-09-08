@@ -78,7 +78,7 @@ function Landing() {
 
         {(reviews?.length ?? 0) > 0 && (
           <div className="mt-24">
-            <h2 className="font-display text-4xl text-center">What customers are saying</h2>
+            <h2 className="font-display text-4xl text-center">What our users are saying</h2>
             <div className="mt-10 grid gap-6 md:grid-cols-3">
               {reviews!.map((r: any) => {
                 const rating = Number(r.rating) || 0;

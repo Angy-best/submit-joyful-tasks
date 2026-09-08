@@ -110,7 +110,9 @@ export type WalletReceipt = {
   email: string;
   newBalance: string;
   dateIso: string;
+  reference?: string;
 };
+
 
 export function generateWalletReceiptPdf(r: WalletReceipt) {
   const doc = new jsPDF({ unit: "pt", format: "letter" });
@@ -136,6 +138,7 @@ export function generateWalletReceiptPdf(r: WalletReceipt) {
 
   const rows: [string, string][] = [
     ["Funding ID", r.fundingId],
+    ["Transaction reference", r.reference || "N/A"],
     ["Date", new Date(r.dateIso).toLocaleString()],
     ["Wallet ID", r.walletId],
     ["Account name", r.accountName],
@@ -145,6 +148,7 @@ export function generateWalletReceiptPdf(r: WalletReceipt) {
     ["Status", "Successful"],
     ["New wallet balance", r.newBalance],
   ];
+
 
   doc.setFontSize(11);
   for (const [k, v] of rows) {
