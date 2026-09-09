@@ -275,7 +275,23 @@ function DepositsDialog({ open, onClose }: { open: boolean; onClose: () => void 
   const listFn = useServerFn(adminListTopups);
   const resolveFn = useServerFn(adminResolveTopup);
   const [active, setActive] = useState<any>(null);
+  const [q, setQ] = useState("");
   const { data: rows } = useQuery({ queryKey: ["admin-topups"], queryFn: () => listFn(), enabled: open });
+
+  // Search across every identifier on a payment: names, emails, wallet ID,
+  // funding ID, transaction reference and the gateway ID.
+  const term = q.trim().toLowerCase();
+  const filtered = (rows ?? []).filter((t: any) => {
+    if (!term) return true;
+    const hay = [
+      t.funding_id, t.provider_ref, t.provider_tx_id, t.status, t.payment_type,
+      t.customer_email, t.customer_name, t.amount, t.currency,
+      t.profile?.user_code, t.profile?.email, t.profile?.first_name, t.profile?.last_name,
+      new Date(t.created_at).toLocaleString(),
+    ].filter(Boolean).join(" ").toLowerCase();
+    return hay.includes(term);
+  });
+
 
   async function resolve(id: string, action: "release" | "reject") {
     try {
@@ -294,9 +310,20 @@ function DepositsDialog({ open, onClose }: { open: boolean; onClose: () => void 
         </DialogHeader>
 
         {!active ? (
+          <>
+          <Input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search name, email, wallet ID, funding ID, reference or FWID"
+          />
           <div className="divide-y divide-border">
-            {(rows ?? []).length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No wallet payments yet.</p>}
-            {(rows ?? []).map((t: any, i: number) => (
+            {filtered.length === 0 && (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                {(rows ?? []).length === 0 ? "No wallet payments yet." : "No payments match this search."}
+              </p>
+            )}
+            {filtered.map((t: any, i: number) => (
+
               <button key={t.id} onClick={() => setActive(t)} className="flex w-full items-center justify-between gap-3 py-3 text-left hover:bg-secondary/60">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="w-6 shrink-0 font-mono text-xs text-muted-foreground">{i + 1}</span>
