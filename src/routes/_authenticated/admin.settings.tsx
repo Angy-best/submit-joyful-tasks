@@ -62,7 +62,6 @@ function AdminSettings() {
       <RevisionSettingsCard settings={settings} save={save} qc={qc} />
       <WalletLimitsCard settings={settings} save={save} qc={qc} />
       <SessionExpiryCard settings={settings} save={save} qc={qc} />
-      <PaymentsTestModeCard settings={settings} save={save} qc={qc} />
       <EmailConnectCard settings={settings} save={save} qc={qc} />
 
       <UploadLimitsCard settings={settings} save={save} qc={qc} />
@@ -72,6 +71,8 @@ function AdminSettings() {
       <CouponsCard />
       <TaxCard settings={settings} save={save} qc={qc} />
       <AdminReferralCard />
+      <PaymentsTestModeCard settings={settings} save={save} qc={qc} />
+
 
     </div>
   );
@@ -798,6 +799,7 @@ function SessionExpiryCard({ settings, save, qc }: any) {
 
 function PaymentsTestModeCard({ settings, save, qc }: any) {
   const enabled = Boolean(settings?.payments_test_mode?.enabled);
+  const [pending, setPending] = useState<boolean | null>(null);
 
   async function toggle(next: boolean) {
     try {
@@ -805,6 +807,7 @@ function PaymentsTestModeCard({ settings, save, qc }: any) {
       toast.success(next ? "Test mode on" : "Test mode off");
       qc.invalidateQueries({ queryKey: ["app-settings"] });
     } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+    finally { setPending(null); }
   }
 
   return (
@@ -813,16 +816,41 @@ function PaymentsTestModeCard({ settings, save, qc }: any) {
         <h2 className="font-display text-xl">Payments test mode</h2>
         <p className="text-sm text-muted-foreground">
           Run wallet top-ups on the payment sandbox so you can walk through the whole flow without real money moving.
-          Wallets are still credited, so use it for checks only. Turn it off before customers pay for real.
+          Wallets are still credited, so use it for checks only. Turn it off before users pay for real.
         </p>
       </div>
       <label className="flex items-center gap-3 text-sm">
-        <input type="checkbox" checked={enabled} onChange={(e) => toggle(e.target.checked)} className="h-4 w-4 accent-current" />
+        <input
+          type="checkbox"
+          checked={enabled}
+          onChange={(e) => setPending(e.target.checked)}
+          className="h-4 w-4 accent-current"
+        />
         Use test payments
       </label>
+
+      <AlertDialog open={pending !== null} onOpenChange={(o) => { if (!o) setPending(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {pending ? "Turn payments test mode on?" : "Turn payments test mode off?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {pending
+                ? "Wallet top-ups will run on the payment sandbox. No real money will be taken, but wallets are still credited."
+                : "Wallet top-ups will go back to live payments and real money will be charged."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => toggle(Boolean(pending))}>Yes, continue</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }
+
 
 // ============ Email connection ============
 
