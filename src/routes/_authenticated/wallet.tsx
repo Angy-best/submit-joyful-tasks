@@ -142,7 +142,7 @@ function WalletPage() {
           <Card className="mt-6 min-w-0 p-4 sm:p-5 lg:hidden">{form}</Card>
 
           <h2 className="mt-8 font-display text-2xl">Transaction History</h2>
-          <TransactionsList txs={txs ?? []} />
+          <TransactionsList txs={visibleTxs} />
 
         </div>
 
