@@ -64,7 +64,7 @@ export function generateReceiptPdf(order: ReceiptOrder, customerName?: string, p
   const rows: [string, string][] = [
     ["Order ID", `#${order.order_code}`],
     ["Date", new Date(order.created_at).toLocaleString()],
-    ["Customer", customerName || "Not set"],
+    ["User", customerName || "Not set"],
     ["Service", order.service_name],
     ["Category", order.category || "Not set"],
     ["Title", order.title],

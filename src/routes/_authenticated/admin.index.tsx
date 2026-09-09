@@ -199,11 +199,11 @@ function AdminOverview() {
         <CollapsibleRankList items={data?.tasksWithMostRevisions ?? []} valueLabel="revisions" />
       </Section>
 
-      <Section title="Customers with Most Orders">
+      <Section title="Users with Most Orders">
         <CollapsibleRankList items={data?.customersByOrders ?? []} valueLabel="orders" />
       </Section>
 
-      <Section title="Highest Spending Customers">
+      <Section title="Highest Spending Users">
         <CollapsibleRankList items={data?.customersBySpend ?? []} valueLabel="" format={(v) => formatUsd(Number(v))} />
       </Section>
 
@@ -223,7 +223,7 @@ function AdminOverview() {
       <Section title="Growth Analytics (month over month)">
         <div className="grid gap-3 md:grid-cols-3 lg:grid-cols-5">
           <GrowthCard label="Monthly growth" value={g?.monthly ?? 0} />
-          <GrowthCard label="Customer growth" value={g?.customers ?? 0} />
+          <GrowthCard label="User growth" value={g?.customers ?? 0} />
           <GrowthCard label="Revenue growth" value={g?.revenue ?? 0} />
           <GrowthCard label="Order growth" value={g?.orders ?? 0} />
           <GrowthCard label="Returning customer growth" value={g?.returning ?? 0} />
@@ -233,10 +233,10 @@ function AdminOverview() {
       {/* Leaderboards */}
       <h2 className="font-display text-2xl">Leaderboards</h2>
 
-      <Section title="Top Customers by Orders">
+      <Section title="Top Users by Orders">
         <CollapsibleRankList items={data?.top10CustomersByOrders ?? []} valueLabel="orders" />
       </Section>
-      <Section title="Top Customers by Spending">
+      <Section title="Top Users by Spending">
         <CollapsibleRankList items={data?.top10CustomersBySpend ?? []} valueLabel="" format={(v) => formatUsd(Number(v))} />
       </Section>
       <Section title="Top Highest Revenue Services">
@@ -363,7 +363,7 @@ function DepositsDialog({ open, onClose }: { open: boolean; onClose: () => void 
               <Row k="Payment type" v={active.payment_type ?? "N/A"} />
               <Row k="FWID ID" v={active.provider_tx_id ?? "N/A"} />
               <Row k="Transaction reference" v={active.provider_ref ?? "N/A"} />
-              <Row k="Customer" v={`${active.profile?.first_name ?? ""} ${active.profile?.last_name ?? ""}`.trim() || active.customer_name || "Unmatched"} />
+              <Row k="User" v={`${active.profile?.first_name ?? ""} ${active.profile?.last_name ?? ""}`.trim() || active.customer_name || "Unmatched"} />
               <Row k="Email" v={active.profile?.email ?? active.customer_email ?? "N/A"} />
               <Row k="Wallet ID" v={active.profile?.user_code ?? "N/A"} />
               <Row k="Balance after" v={active.balance_after != null ? formatUsd(Number(active.balance_after)) : "N/A"} />
@@ -441,7 +441,7 @@ function RefundsDialog({ open, onClose }: { open: boolean; onClose: () => void }
               <Row k="Order code" v={active.order?.order_code ?? "N/A"} />
               <Row k="Category" v={active.order?.category ?? "N/A"} />
               <Row k="Order status" v={active.order?.status ?? "N/A"} />
-              <Row k="Customer" v={`${active.profile?.first_name ?? ""} ${active.profile?.last_name ?? ""}`.trim() || "N/A"} />
+              <Row k="User" v={`${active.profile?.first_name ?? ""} ${active.profile?.last_name ?? ""}`.trim() || "N/A"} />
               <Row k="Email" v={active.profile?.email ?? "N/A"} />
               <Row k="Wallet ID" v={active.profile?.user_code ?? "N/A"} />
               <Row k="Country" v={active.profile?.country ?? "N/A"} />
@@ -512,7 +512,7 @@ function OrderBalanceDialog({ open, onClose }: { open: boolean; onClose: () => v
               <Row k="Coupon" v={active.coupon_code ?? "None"} />
               <Row k="Tax" v={formatUsd(Number(active.tax_amount ?? 0))} />
               <Row k="Total paid" v={formatUsd(Number(active.price))} />
-              <Row k="Customer" v={`${active.profile?.first_name ?? ""} ${active.profile?.last_name ?? ""}`.trim() || "N/A"} />
+              <Row k="User" v={`${active.profile?.first_name ?? ""} ${active.profile?.last_name ?? ""}`.trim() || "N/A"} />
               <Row k="Email" v={active.profile?.email ?? "N/A"} />
               <Row k="Wallet ID" v={active.profile?.user_code ?? "N/A"} />
               <Row k="Ordered" v={new Date(active.created_at).toLocaleString()} />

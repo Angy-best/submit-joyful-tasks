@@ -334,7 +334,7 @@ function CouponsCard() {
                   <CouponDetail k="Discount" v={c.discount_type === "percent" ? `${c.discount_value}% off` : `$${Number(c.discount_value).toFixed(2)} off`} />
                   <CouponDetail k="Audience" v={audienceLabel[c.audience] ?? c.audience.replaceAll("_", " ")} />
                   {c.audience === "specific_users" && (
-                    <CouponDetail k="Selected customers" v={`${(c.user_ids ?? []).length}`} />
+                    <CouponDetail k="Selected users" v={`${(c.user_ids ?? []).length}`} />
                   )}
                   <CouponDetail k="Services" v={serviceNames} />
                   <CouponDetail k="Minimum order" v={Number(c.min_order_amount) > 0 ? `$${Number(c.min_order_amount).toFixed(2)}` : "None"} />
