@@ -77,7 +77,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               name: "Submit Tasks",
               url: "https://submit-joyful-tasks.lovable.app/",
               description:
-                "Submit Tasks connects customers with vetted experts for writing, design, translation, research, audio and video work, paid from a wallet balance.",
+                "Submit Tasks connects users with vetted experts for writing, design, translation, research, audio and video work, paid from a wallet balance.",
             },
             {
               "@type": "WebSite",
