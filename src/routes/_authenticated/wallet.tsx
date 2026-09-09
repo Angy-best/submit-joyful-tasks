@@ -40,6 +40,31 @@ function WalletPage() {
     },
   });
 
+  // Orders cancelled because a wallet credit was revoked were never paid for
+  // with the user's own money, so their payment line is hidden below.
+  const { data: cancelledOrderIds } = useQuery({
+    queryKey: ["wallet-cancelled-orders"],
+    queryFn: async () => {
+      const { data } = await supabase.from("orders").select("id").eq("status", "cancelled");
+      return (data ?? []).map((o: any) => o.id as string);
+    },
+  });
+
+  const visibleTxs = (() => {
+    const list = txs ?? [];
+    const cancelled = new Set(cancelledOrderIds ?? []);
+    const refundedOrders = new Set(
+      list.filter((t: any) => t.type === "refund" && Number(t.amount) > 0 && t.order_id).map((t: any) => t.order_id),
+    );
+    return list.filter((t: any) => {
+      if (!t.order_id) return true;
+      if (Number(t.amount) >= 0) return true;
+      if (t.type !== "payment") return true;
+      return !(cancelled.has(t.order_id) && !refundedOrders.has(t.order_id));
+    });
+  })();
+
+
   const confirm = useServerFn(verifyTopup);
 
   async function handleAdd() {
