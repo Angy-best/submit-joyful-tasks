@@ -574,6 +574,8 @@ function PersonalizationCard({ current, save, qc }: { current: string; save: any
           <Moon className="h-5 w-5" />
           <div>
             <div className="font-semibold">Neutral dark</div>
+            <div className="text-xs text-muted-foreground">Dark theme</div>
+
 
           </div>
         </button>
