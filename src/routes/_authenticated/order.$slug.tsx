@@ -30,9 +30,36 @@ import {
 
 // Per-slug extra selection fields (dropdowns) rendered alongside standard fields.
 type ExtraSpec = { key: string; label: string; required: boolean; options: string[] };
+const TRANSLATION_PAIR: ExtraSpec[] = [
+  { key: "source_language", label: "Translate from", required: true, options: LANGUAGES },
+  { key: "target_language", label: "Translate to", required: true, options: LANGUAGES },
+];
+const VIDEO_LANGUAGES = LANGUAGES.map((l) => `${l} Video`);
+const SUBTITLE_LANGUAGES = LANGUAGES.map((l) => `${l} subtitles`);
+
 const EXTRAS: Record<string, ExtraSpec[]> = {
-  "text-translation": [
-    { key: "target_language", label: "Target language", required: true, options: LANGUAGES },
+  "text-translation": TRANSLATION_PAIR,
+  "translation": TRANSLATION_PAIR,
+  "audio-translation": TRANSLATION_PAIR,
+  "document-translation": TRANSLATION_PAIR,
+  "proofread-translated-document": TRANSLATION_PAIR,
+  "audio-transcription": [
+    { key: "audio_language", label: "Audio language", required: true, options: LANGUAGES },
+  ],
+  "Transcription": [
+    { key: "audio_language", label: "Audio language", required: true, options: LANGUAGES },
+  ],
+  "subtitling": [
+    { key: "video_language", label: "Video language", required: true, options: VIDEO_LANGUAGES },
+    { key: "subtitle_language", label: "Desired subtitled language", required: true, options: SUBTITLE_LANGUAGES },
+  ],
+  "social-caption-hashtags": [
+    { key: "platform_type", label: "Type of platform", required: true, options: ["Instagram","LinkedIn","TikTok","Facebook","X"] },
+    { key: "post_format", label: "Post format", required: true, options: ["Post","Story","Carousel","Reel","Video","Thread"] },
+  ],
+  "social-captions": [
+    { key: "platform_type", label: "Type of platform", required: true, options: ["Instagram","LinkedIn","TikTok","Facebook","X"] },
+    { key: "post_format", label: "Post format", required: true, options: ["Post","Story","Carousel","Reel","Video","Thread"] },
   ],
   "ad-campaign-copy": [
     { key: "ad_platform", label: "Ad platform", required: true, options: ["Meta ads","Instagram ads","Facebook ads","Google ads","TikTok ads"] },
