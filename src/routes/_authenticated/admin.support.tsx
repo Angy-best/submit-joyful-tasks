@@ -50,10 +50,10 @@ function AdminSupportPage() {
   const search = Route.useSearch();
   return (
     <div className="space-y-6">
-      <Section title="Support tickets" subtitle="Messages and tickets sent by customers." defaultOpen>
+      <Section title="Support tickets" subtitle="Messages and tickets sent by users." defaultOpen>
         <TicketsCard />
       </Section>
-      <Section title="Task reviews" subtitle="Feedback customers sent about delivered tasks." defaultOpen={!!search.review}>
+      <Section title="Task reviews" subtitle="Feedback users sent about delivered tasks." defaultOpen={!!search.review}>
         <TaskReviewsCard highlightUser={search.review} />
       </Section>
       <Section title="FAQs" subtitle="Visible FAQs appear on the landing page below reviews.">

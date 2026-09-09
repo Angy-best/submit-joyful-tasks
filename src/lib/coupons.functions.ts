@@ -127,7 +127,7 @@ export async function evaluateCoupon(
     .eq("user_id", args.userId);
   const hasOrdered = (userOrders ?? orderCount ?? 0) > 0;
   if (c.audience === "new_users" && hasOrdered) throw new Error("Coupon is for new users only");
-  if (c.audience === "ordered" && !hasOrdered) throw new Error("Coupon is for existing customers only");
+  if (c.audience === "ordered" && !hasOrdered) throw new Error("Coupon is for existing users only");
   if (c.audience === "non_ordered" && hasOrdered) throw new Error("Coupon is for customers who have never ordered");
   if (c.audience === "specific_users" && !(c.user_ids ?? []).includes(args.userId)) {
     throw new Error("Coupon is not available for your account");
