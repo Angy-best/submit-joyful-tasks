@@ -339,6 +339,8 @@ function DepositsDialog({ open, onClose }: { open: boolean; onClose: () => void 
               </button>
             ))}
           </div>
+          </>
+
         ) : (
           <div>
             <div className="flex items-center justify-between">
