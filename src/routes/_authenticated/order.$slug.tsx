@@ -438,56 +438,88 @@ function OrderPage() {
     } finally { setCouponBusy(false); }
   }
 
+  // Brand assets on the graphic design task is the only field that takes more
+  // than one file. Everywhere else a field holds exactly one file.
+  function maxFilesFor(field: FieldKey) {
+    return service?.slug === "social-graphic-design" && field === "image_upload" ? 5 : 1;
+  }
+
+  async function currentUserId() {
+    if (uidRef.current) return uidRef.current;
+    const { data } = await supabase.auth.getSession();
+    const uid = data.session?.user?.id;
+    if (!uid) throw new Error("Not signed in");
+    uidRef.current = uid;
+    return uid;
+  }
+
   async function upload(field: FieldKey, file: File, replaceIndex?: number) {
     if (!service) return;
-    if (attachments.some((attachment, index) => attachment.field === field && index !== replaceIndex)) {
-      toast.error("Only one file can be uploaded in this field. Replace or delete the current file first.");
+    const limit = maxFilesFor(field);
+
+    // On a replace, drop the old file from the summary immediately so the price
+    // never keeps showing a file the user has already swapped out.
+    let previousPath: string | null = null;
+    if (replaceIndex !== undefined) {
+      previousPath = attachments[replaceIndex]?.path ?? null;
+      setAttachments((current) => current.filter((_, i) => i !== replaceIndex));
+    } else if (attachments.filter((a) => a.field === field).length >= limit) {
+      toast.error(limit === 1
+        ? "Only one file can be uploaded in this field. Replace or delete the current file first."
+        : `You can upload up to ${limit} files here.`);
       return;
     }
-    setUploading(field);
-    try {
-      let durationMinutes: number | undefined;
-      let pageCount: number | undefined;
-      if (field === "audio_upload") durationMinutes = await detectDurationMinutes(file, "audio");
-      else if (field === "video_upload") durationMinutes = await detectDurationMinutes(file, "video");
-      else if (
-        UPLOADED_PAGES_SLUGS.has(service.slug) &&
-        (field === "document_upload" || field === "file_upload" || field === "spreadsheet_upload")
-      ) {
-        pageCount = await detectDocumentPageCount(file);
-      }
 
-      const { data: user } = await supabase.auth.getUser();
-      const uid = user.user?.id;
-      if (!uid) throw new Error("Not signed in");
+    setUploadingFields((current) => [...current, field]);
+    try {
+      const detect = (async () => {
+        if (field === "audio_upload") return { durationMinutes: await detectDurationMinutes(file, "audio") };
+        if (field === "video_upload") return { durationMinutes: await detectDurationMinutes(file, "video") };
+        if (
+          UPLOADED_PAGES_SLUGS.has(service.slug) &&
+          (field === "document_upload" || field === "file_upload" || field === "spreadsheet_upload")
+        ) {
+          return { pageCount: await detectDocumentPageCount(file) };
+        }
+        return {};
+      })();
+
+      const uid = await currentUserId();
       const safe = file.name.replace(/[^\w.\-]+/g, "_");
       const path = `${uid}/${service.slug}/${Date.now()}-${safe}`;
-      const { error } = await supabase.storage.from("order-uploads").upload(path, file, { upsert: false });
-      if (error) throw error;
 
-      const nextAttachment = { field, path, name: file.name, size: file.size, mime: file.type || "", durationMinutes, pageCount };
-      if (replaceIndex === undefined) {
-        setAttachments((current) => [...current, nextAttachment]);
-      } else {
-        const previous = attachments[replaceIndex];
-        setAttachments((current) => current.map((attachment, index) => index === replaceIndex ? nextAttachment : attachment));
-        if (previous?.path) {
-          await supabase.storage.from("order-uploads").remove([previous.path]).catch(() => {});
-        }
-      }
+      // Reading the file and sending it run at the same time, so the price check
+      // never waits for the network and the upload never waits for the check.
+      const [meta] = await Promise.all([
+        detect,
+        supabase.storage
+          .from("order-uploads")
+          .upload(path, file, { upsert: false, cacheControl: "3600", contentType: file.type || undefined })
+          .then(({ error }) => { if (error) throw error; }),
+      ]);
 
+      setAttachments((current) => [
+        ...current,
+        { field, path, name: file.name, size: file.size, mime: file.type || "", ...meta },
+      ]);
     } catch (e: any) {
       toast.error(e?.message ?? "Upload failed");
     } finally {
-      setUploading(null);
+      setUploadingFields((current) => {
+        const next = [...current];
+        const at = next.indexOf(field);
+        if (at >= 0) next.splice(at, 1);
+        return next;
+      });
+      if (previousPath) supabase.storage.from("order-uploads").remove([previousPath]).catch(() => {});
     }
   }
 
   async function removeAttachment(idx: number) {
     const a = attachments[idx];
     if (!a) return;
-    await supabase.storage.from("order-uploads").remove([a.path]).catch(() => {});
     setAttachments((cur) => cur.filter((_, i) => i !== idx));
+    supabase.storage.from("order-uploads").remove([a.path]).catch(() => {});
   }
 
   async function replaceAttachment(idx: number, file: File) {
