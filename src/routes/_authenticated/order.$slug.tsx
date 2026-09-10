@@ -638,30 +638,60 @@ function OrderPage() {
         <Card className="p-6 space-y-5">
           {allFields.map((f) => (
             <div key={f} className="space-y-5">
-            {/* Selection fields sit directly under the brief description. */}
-            {f !== "brief_instructions" && !allFields.includes("brief_instructions") && null}
-            <FieldInput
-              field={f}
-              slug={service.slug}
-              required={isReq(f)}
-              model={model}
-              title={title} setTitle={setTitle}
-              brief={brief} setBrief={setBrief}
-              inputText={inputText} setInputText={setInputText}
-              length={length} setLength={setLength}
-              extras={extras} setExtras={setExtras}
+              <FieldInput
+                field={f}
+                slug={service.slug}
+                required={isReq(f)}
+                model={model}
+                title={title} setTitle={setTitle}
+                brief={brief} setBrief={setBrief}
+                inputText={inputText} setInputText={setInputText}
+                length={length} setLength={setLength}
+                extras={extras} setExtras={setExtras}
 
-              detectedMinutes={detectedMinutes}
-              detectedPages={detectedPages}
-              usesUploadedPages={usesUploadedPages}
-              attachments={attachments}
-              onUpload={upload}
-              onRemove={removeAttachment}
-              onReplace={replaceAttachment}
-              onPreview={previewAttachment}
-              uploading={uploading === f}
-            />
+                detectedMinutes={detectedMinutes}
+                detectedPages={detectedPages}
+                usesUploadedPages={usesUploadedPages}
+                attachments={attachments}
+                maxFiles={maxFilesFor(f)}
+                onUpload={upload}
+                onRemove={removeAttachment}
+                onReplace={replaceAttachment}
+                onPreview={previewAttachment}
+                uploading={uploadingFields.includes(f)}
+              />
+              {/* Selection fields sit directly under the brief description. */}
+              {f === "brief_instructions" && extrasSpec.map((e) => (
+                <div key={e.key}>
+                  <Label htmlFor={`x_${e.key}`}>{e.label}{e.required ? " *" : ""}</Label>
+                  <select
+                    id={`x_${e.key}`}
+                    value={extras[e.key] ?? ""}
+                    onChange={(ev) => setExtras((x) => ({ ...x, [e.key]: ev.target.value }))}
+                    className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  >
+                    <option value="">Select {e.label.toLowerCase()}…</option>
+                    {e.options.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
+                  </select>
+                </div>
+              ))}
+            </div>
           ))}
+          {!allFields.includes("brief_instructions") && extrasSpec.map((e) => (
+            <div key={e.key}>
+              <Label htmlFor={`x_${e.key}`}>{e.label}{e.required ? " *" : ""}</Label>
+              <select
+                id={`x_${e.key}`}
+                value={extras[e.key] ?? ""}
+                onChange={(ev) => setExtras((x) => ({ ...x, [e.key]: ev.target.value }))}
+                className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              >
+                <option value="">Select {e.label.toLowerCase()}…</option>
+                {e.options.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
+              </select>
+            </div>
+          ))}
+
 
         </Card>
 
