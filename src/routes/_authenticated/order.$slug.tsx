@@ -812,6 +812,7 @@ function FieldInput(props: {
   detectedPages: number;
   usesUploadedPages: boolean;
   attachments: Attachment[];
+  maxFiles: number;
   onUpload: (f: FieldKey, file: File) => void;
   onRemove: (idx: number) => void;
   onReplace: (idx: number, file: File) => void;
