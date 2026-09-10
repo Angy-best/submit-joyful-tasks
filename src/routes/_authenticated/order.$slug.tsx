@@ -753,9 +753,28 @@ function OrderPage() {
               <PolicyLink slug="terms" label="Order Policies and Terms" />.
             </AgreeCheckbox>
           </div>
-          <Button className="w-full" onClick={() => setConfirmPay(true)} disabled={busy || price <= 0 || !agreeOrder || !!sizeError}>
-            {busy ? "Placing order…" : `Pay ${formatUsd(price)} & submit`}
+          <Button className="w-full" onClick={() => setConfirmPay(true)} disabled={busy || !readyToPay}>
+            {busy
+              ? "Placing order…"
+              : isUploading
+                ? "Waiting for upload…"
+                : price > 0
+                  ? `Pay ${formatUsd(price)} & submit`
+                  : "Pay & submit"}
           </Button>
+          {!busy && !readyToPay && (
+            <p className="text-xs text-muted-foreground">
+              {isUploading
+                ? "Your file is still uploading. The price will update once it finishes."
+                : missing.length > 0
+                  ? `Still needed: ${missing.join(", ")}.`
+                  : sizeError
+                    ? sizeError
+                    : price <= 0
+                      ? "Add the required details so the price can be worked out."
+                      : "Tick the box above to continue."}
+            </p>
+          )}
           <AlertDialog open={confirmPay} onOpenChange={setConfirmPay}>
             <AlertDialogContent>
               <AlertDialogHeader>
