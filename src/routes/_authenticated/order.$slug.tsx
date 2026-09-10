@@ -257,7 +257,8 @@ function OrderPage() {
   const [length, setLength] = useState<number>(0);
   
   const [attachments, setAttachments] = useState<Attachment[]>([]);
-  const [uploading, setUploading] = useState<FieldKey | null>(null);
+  const [uploadingFields, setUploadingFields] = useState<FieldKey[]>([]);
+  const isUploading = uploadingFields.length > 0;
   const [busy, setBusy] = useState(false);
   const [extras, setExtras] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<PreviewFile | null>(null);
@@ -269,6 +270,7 @@ function OrderPage() {
   const [confirmPay, setConfirmPay] = useState(false);
   const previewCouponFn = useServerFn(previewCoupon);
   const hydrated = useRef(false);
+  const uidRef = useRef<string | null>(null);
   const extrasSpec = EXTRAS[slug] ?? [];
 
   // Load tax config
@@ -351,7 +353,13 @@ function OrderPage() {
   const quantity = useMemo(() => {
     if (!service) return 0;
     if (model === "per_project") return 1;
-    if (model === "per_minute") return detectedMinutes > 0 ? detectedMinutes : (hasLengthField ? Math.max(0, Math.round(length || 0)) : 1);
+    if (model === "per_minute") {
+      // When the task is priced from an uploaded audio or video file, the detected
+      // length is the only source of truth. Deleting the file must clear the price.
+      const uploadDriven = required.some((f) => UPLOAD_FIELDS.has(f)) || attachments.length > 0;
+      if (uploadDriven) return detectedMinutes;
+      return hasLengthField ? Math.max(0, Math.round(length || 0)) : 1;
+    }
     if (usesUploadedPages) return detectedPages;
     if (model === "per_word") {
       // If length is a required field, it is authoritative for pricing.
@@ -366,7 +374,7 @@ function OrderPage() {
     // unit price is charged once as a flat fee.
     if (!hasLengthField) return 1;
     return Math.max(0, Math.round(length || 0));
-  }, [service, model, inputText, length, detectedMinutes, detectedPages, usesUploadedPages, lengthRequired, hasLengthField]);
+  }, [service, model, inputText, length, detectedMinutes, detectedPages, usesUploadedPages, lengthRequired, hasLengthField, attachments, required]);
 
 
 
@@ -404,6 +412,25 @@ function OrderPage() {
   const sizeError = service ? maxSizeError(service.slug, quantity) : null;
   const expected = service ? addBusinessDays(new Date(), deliveryDays) : null;
 
+  // Everything the order still needs before it can be paid for. The pay button
+  // stays inactive while this has entries, while a file is still uploading, or
+  // while the price has not been worked out yet.
+  const missing = useMemo(() => {
+    const out: string[] = [];
+    for (const f of required) {
+      if (f === "task_title" && !title.trim()) out.push(FIELD_LABEL.task_title);
+      if (f === "brief_instructions" && !brief.trim()) out.push(FIELD_LABEL.brief_instructions);
+      if (f === "input_text" && !richTextToPlain(inputText).trim()) out.push(FIELD_LABEL.input_text);
+      if (f === "length" && !(length > 0) && model !== "per_minute" && !usesUploadedPages) out.push("Length");
+      if (f === "dimensions_px" && !(Number(extras.dimension_height) > 0 && Number(extras.dimension_width) > 0)) out.push("Dimensions");
+      if (UPLOAD_FIELDS.has(f) && !attachments.some((a) => a.field === f)) out.push(FIELD_LABEL[f]);
+    }
+    for (const e of extrasSpec) if (e.required && !extras[e.key]) out.push(e.label);
+    return out;
+  }, [required, extrasSpec, title, brief, inputText, length, extras, attachments, model, usesUploadedPages]);
+
+  const readyToPay = missing.length === 0 && !isUploading && price > 0 && !sizeError && agreeOrder;
+
   async function applyCoupon() {
     if (!service || !couponInput.trim()) return;
     setCouponBusy(true);
@@ -431,56 +458,88 @@ function OrderPage() {
     } finally { setCouponBusy(false); }
   }
 
+  // Brand assets on the graphic design task is the only field that takes more
+  // than one file. Everywhere else a field holds exactly one file.
+  function maxFilesFor(field: FieldKey) {
+    return service?.slug === "social-graphic-design" && field === "image_upload" ? 5 : 1;
+  }
+
+  async function currentUserId() {
+    if (uidRef.current) return uidRef.current;
+    const { data } = await supabase.auth.getSession();
+    const uid = data.session?.user?.id;
+    if (!uid) throw new Error("Not signed in");
+    uidRef.current = uid;
+    return uid;
+  }
+
   async function upload(field: FieldKey, file: File, replaceIndex?: number) {
     if (!service) return;
-    if (attachments.some((attachment, index) => attachment.field === field && index !== replaceIndex)) {
-      toast.error("Only one file can be uploaded in this field. Replace or delete the current file first.");
+    const limit = maxFilesFor(field);
+
+    // On a replace, drop the old file from the summary immediately so the price
+    // never keeps showing a file the user has already swapped out.
+    let previousPath: string | null = null;
+    if (replaceIndex !== undefined) {
+      previousPath = attachments[replaceIndex]?.path ?? null;
+      setAttachments((current) => current.filter((_, i) => i !== replaceIndex));
+    } else if (attachments.filter((a) => a.field === field).length >= limit) {
+      toast.error(limit === 1
+        ? "Only one file can be uploaded in this field. Replace or delete the current file first."
+        : `You can upload up to ${limit} files here.`);
       return;
     }
-    setUploading(field);
-    try {
-      let durationMinutes: number | undefined;
-      let pageCount: number | undefined;
-      if (field === "audio_upload") durationMinutes = await detectDurationMinutes(file, "audio");
-      else if (field === "video_upload") durationMinutes = await detectDurationMinutes(file, "video");
-      else if (
-        UPLOADED_PAGES_SLUGS.has(service.slug) &&
-        (field === "document_upload" || field === "file_upload" || field === "spreadsheet_upload")
-      ) {
-        pageCount = await detectDocumentPageCount(file);
-      }
 
-      const { data: user } = await supabase.auth.getUser();
-      const uid = user.user?.id;
-      if (!uid) throw new Error("Not signed in");
+    setUploadingFields((current) => [...current, field]);
+    try {
+      const detect = (async () => {
+        if (field === "audio_upload") return { durationMinutes: await detectDurationMinutes(file, "audio") };
+        if (field === "video_upload") return { durationMinutes: await detectDurationMinutes(file, "video") };
+        if (
+          UPLOADED_PAGES_SLUGS.has(service.slug) &&
+          (field === "document_upload" || field === "file_upload" || field === "spreadsheet_upload")
+        ) {
+          return { pageCount: await detectDocumentPageCount(file) };
+        }
+        return {};
+      })();
+
+      const uid = await currentUserId();
       const safe = file.name.replace(/[^\w.\-]+/g, "_");
       const path = `${uid}/${service.slug}/${Date.now()}-${safe}`;
-      const { error } = await supabase.storage.from("order-uploads").upload(path, file, { upsert: false });
-      if (error) throw error;
 
-      const nextAttachment = { field, path, name: file.name, size: file.size, mime: file.type || "", durationMinutes, pageCount };
-      if (replaceIndex === undefined) {
-        setAttachments((current) => [...current, nextAttachment]);
-      } else {
-        const previous = attachments[replaceIndex];
-        setAttachments((current) => current.map((attachment, index) => index === replaceIndex ? nextAttachment : attachment));
-        if (previous?.path) {
-          await supabase.storage.from("order-uploads").remove([previous.path]).catch(() => {});
-        }
-      }
+      // Reading the file and sending it run at the same time, so the price check
+      // never waits for the network and the upload never waits for the check.
+      const [meta] = await Promise.all([
+        detect,
+        supabase.storage
+          .from("order-uploads")
+          .upload(path, file, { upsert: false, cacheControl: "3600", contentType: file.type || undefined })
+          .then(({ error }) => { if (error) throw error; }),
+      ]);
 
+      setAttachments((current) => [
+        ...current,
+        { field, path, name: file.name, size: file.size, mime: file.type || "", ...meta },
+      ]);
     } catch (e: any) {
       toast.error(e?.message ?? "Upload failed");
     } finally {
-      setUploading(null);
+      setUploadingFields((current) => {
+        const next = [...current];
+        const at = next.indexOf(field);
+        if (at >= 0) next.splice(at, 1);
+        return next;
+      });
+      if (previousPath) supabase.storage.from("order-uploads").remove([previousPath]).catch(() => {});
     }
   }
 
   async function removeAttachment(idx: number) {
     const a = attachments[idx];
     if (!a) return;
-    await supabase.storage.from("order-uploads").remove([a.path]).catch(() => {});
     setAttachments((cur) => cur.filter((_, i) => i !== idx));
+    supabase.storage.from("order-uploads").remove([a.path]).catch(() => {});
   }
 
   async function replaceAttachment(idx: number, file: File) {
@@ -577,7 +636,48 @@ function OrderPage() {
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_320px]">
         <Card className="p-6 space-y-5">
-          {extrasSpec.map((e) => (
+          {allFields.map((f) => (
+            <div key={f} className="space-y-5">
+              <FieldInput
+                field={f}
+                slug={service.slug}
+                required={isReq(f)}
+                model={model}
+                title={title} setTitle={setTitle}
+                brief={brief} setBrief={setBrief}
+                inputText={inputText} setInputText={setInputText}
+                length={length} setLength={setLength}
+                extras={extras} setExtras={setExtras}
+
+                detectedMinutes={detectedMinutes}
+                detectedPages={detectedPages}
+                usesUploadedPages={usesUploadedPages}
+                attachments={attachments}
+                maxFiles={maxFilesFor(f)}
+                onUpload={upload}
+                onRemove={removeAttachment}
+                onReplace={replaceAttachment}
+                onPreview={previewAttachment}
+                uploading={uploadingFields.includes(f)}
+              />
+              {/* Selection fields sit directly under the brief description. */}
+              {f === "brief_instructions" && extrasSpec.map((e) => (
+                <div key={e.key}>
+                  <Label htmlFor={`x_${e.key}`}>{e.label}{e.required ? " *" : ""}</Label>
+                  <select
+                    id={`x_${e.key}`}
+                    value={extras[e.key] ?? ""}
+                    onChange={(ev) => setExtras((x) => ({ ...x, [e.key]: ev.target.value }))}
+                    className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  >
+                    <option value="">Select {e.label.toLowerCase()}…</option>
+                    {e.options.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
+                  </select>
+                </div>
+              ))}
+            </div>
+          ))}
+          {!allFields.includes("brief_instructions") && extrasSpec.map((e) => (
             <div key={e.key}>
               <Label htmlFor={`x_${e.key}`}>{e.label}{e.required ? " *" : ""}</Label>
               <select
@@ -591,30 +691,7 @@ function OrderPage() {
               </select>
             </div>
           ))}
-          {allFields.map((f) => (
-            <FieldInput
-              key={f}
-              field={f}
-              slug={service.slug}
-              required={isReq(f)}
-              model={model}
-              title={title} setTitle={setTitle}
-              brief={brief} setBrief={setBrief}
-              inputText={inputText} setInputText={setInputText}
-              length={length} setLength={setLength}
-              extras={extras} setExtras={setExtras}
 
-              detectedMinutes={detectedMinutes}
-              detectedPages={detectedPages}
-              usesUploadedPages={usesUploadedPages}
-              attachments={attachments}
-              onUpload={upload}
-              onRemove={removeAttachment}
-              onReplace={replaceAttachment}
-              onPreview={previewAttachment}
-              uploading={uploading === f}
-            />
-          ))}
 
         </Card>
 
@@ -653,7 +730,10 @@ function OrderPage() {
               />
             )}
             <div className="border-t border-border pt-3">
-              <div className="flex justify-between pt-2 text-lg font-display"><span>Total</span><span>{formatUsd(price)}</span></div>
+              <div className="flex justify-between pt-2 text-lg font-display">
+                <span>Total</span>
+                <span>{isUploading ? "Calculating…" : price > 0 ? formatUsd(price) : "—"}</span>
+              </div>
             </div>
             {sizeError && <p className="text-xs text-destructive">{sizeError}</p>}
             <div className="text-xs text-muted-foreground">
@@ -673,9 +753,28 @@ function OrderPage() {
               <PolicyLink slug="terms" label="Order Policies and Terms" />.
             </AgreeCheckbox>
           </div>
-          <Button className="w-full" onClick={() => setConfirmPay(true)} disabled={busy || price <= 0 || !agreeOrder || !!sizeError}>
-            {busy ? "Placing order…" : `Pay ${formatUsd(price)} & submit`}
+          <Button className="w-full" onClick={() => setConfirmPay(true)} disabled={busy || !readyToPay}>
+            {busy
+              ? "Placing order…"
+              : isUploading
+                ? "Waiting for upload…"
+                : price > 0
+                  ? `Pay ${formatUsd(price)} & submit`
+                  : "Pay & submit"}
           </Button>
+          {!busy && !readyToPay && (
+            <p className="text-xs text-muted-foreground">
+              {isUploading
+                ? "Your file is still uploading. The price will update once it finishes."
+                : missing.length > 0
+                  ? `Still needed: ${missing.join(", ")}.`
+                  : sizeError
+                    ? sizeError
+                    : price <= 0
+                      ? "Add the required details so the price can be worked out."
+                      : "Tick the box above to continue."}
+            </p>
+          )}
           <AlertDialog open={confirmPay} onOpenChange={setConfirmPay}>
             <AlertDialogContent>
               <AlertDialogHeader>
@@ -713,6 +812,7 @@ function FieldInput(props: {
   detectedPages: number;
   usesUploadedPages: boolean;
   attachments: Attachment[];
+  maxFiles: number;
   onUpload: (f: FieldKey, file: File) => void;
   onRemove: (idx: number) => void;
   onReplace: (idx: number, file: File) => void;
@@ -724,7 +824,7 @@ function FieldInput(props: {
   // Custom labels per (slug, field)
   const customLabel =
     (slug === "social-graphic-design" && f === "image_upload")
-      ? "Please upload your brand assets like logo"
+      ? "Brand assets"
       : (f === "length"
           ? (props.model === "per_slide" ? "Number of slides"
             : props.model === "per_page" ? "Number of pages"
@@ -814,24 +914,45 @@ function FieldInput(props: {
   const isPdfPagesUpload =
     props.usesUploadedPages && (f === "document_upload" || f === "file_upload" || f === "spreadsheet_upload");
   const accept = isPdfPagesUpload ? ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" : (UPLOAD_ACCEPT[f] ?? "");
-  const hasFile = mine.length > 0;
+  const maxFiles = props.maxFiles ?? 1;
+  const isBrandAssets = slug === "social-graphic-design" && f === "image_upload";
+  const canAddMore = mine.length < maxFiles;
   return (
     <div>
-      <Label>{label}</Label>
-      {!hasFile && (
+      <div className="flex flex-wrap items-center gap-2">
+        <Label>{label}</Label>
+        {props.uploading && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+            Uploading
+          </span>
+        )}
+      </div>
+      {isBrandAssets && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          Upload your logo, brand guidelines, fonts, colours, or other assets you would like us to use. Up to {maxFiles} files.
+        </p>
+      )}
+      {canAddMore && (
         <input
           type="file"
           accept={accept}
-          onChange={(e) => { const file = e.target.files?.[0]; if (file) props.onUpload(f, file); e.currentTarget.value = ""; }}
-          className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium"
+          multiple={maxFiles > 1}
+          disabled={props.uploading}
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []).slice(0, maxFiles - mine.length);
+            files.forEach((file) => props.onUpload(f, file));
+            e.currentTarget.value = "";
+          }}
+          className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium disabled:opacity-50"
         />
       )}
-      {isPdfPagesUpload && !hasFile && (
+      {isPdfPagesUpload && canAddMore && (
         <p className="mt-1 text-xs text-muted-foreground">Upload a PDF or Word file.</p>
       )}
-      {props.uploading && <p className="mt-1 text-xs text-muted-foreground">Uploading…</p>}
+      {props.uploading && <p className="mt-1 text-xs text-muted-foreground">Uploading, the price updates when this finishes.</p>}
 
-      {hasFile && (
+
+      {mine.length > 0 && (
         <ul className="mt-2 space-y-1">
           {mine.map(({ a, i }) => (
             <li key={a.path} className="flex items-center justify-between gap-2 rounded border border-border bg-secondary/50 px-2 py-1 text-xs">
