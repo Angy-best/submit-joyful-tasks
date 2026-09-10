@@ -730,7 +730,10 @@ function OrderPage() {
               />
             )}
             <div className="border-t border-border pt-3">
-              <div className="flex justify-between pt-2 text-lg font-display"><span>Total</span><span>{formatUsd(price)}</span></div>
+              <div className="flex justify-between pt-2 text-lg font-display">
+                <span>Total</span>
+                <span>{isUploading ? "Calculating…" : price > 0 ? formatUsd(price) : "—"}</span>
+              </div>
             </div>
             {sizeError && <p className="text-xs text-destructive">{sizeError}</p>}
             <div className="text-xs text-muted-foreground">
