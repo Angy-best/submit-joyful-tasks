@@ -914,22 +914,43 @@ function FieldInput(props: {
   const isPdfPagesUpload =
     props.usesUploadedPages && (f === "document_upload" || f === "file_upload" || f === "spreadsheet_upload");
   const accept = isPdfPagesUpload ? ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" : (UPLOAD_ACCEPT[f] ?? "");
-  const hasFile = mine.length > 0;
+  const maxFiles = props.maxFiles ?? 1;
+  const isBrandAssets = slug === "social-graphic-design" && f === "image_upload";
+  const canAddMore = mine.length < maxFiles;
   return (
     <div>
-      <Label>{label}</Label>
-      {!hasFile && (
+      <div className="flex flex-wrap items-center gap-2">
+        <Label>{label}</Label>
+        {props.uploading && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+            Uploading
+          </span>
+        )}
+      </div>
+      {isBrandAssets && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          Upload your logo, brand guidelines, fonts, colours, or other assets you would like us to use. Up to {maxFiles} files.
+        </p>
+      )}
+      {canAddMore && (
         <input
           type="file"
           accept={accept}
-          onChange={(e) => { const file = e.target.files?.[0]; if (file) props.onUpload(f, file); e.currentTarget.value = ""; }}
-          className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium"
+          multiple={maxFiles > 1}
+          disabled={props.uploading}
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []).slice(0, maxFiles - mine.length);
+            files.forEach((file) => props.onUpload(f, file));
+            e.currentTarget.value = "";
+          }}
+          className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium disabled:opacity-50"
         />
       )}
-      {isPdfPagesUpload && !hasFile && (
+      {isPdfPagesUpload && canAddMore && (
         <p className="mt-1 text-xs text-muted-foreground">Upload a PDF or Word file.</p>
       )}
-      {props.uploading && <p className="mt-1 text-xs text-muted-foreground">Uploading…</p>}
+      {props.uploading && <p className="mt-1 text-xs text-muted-foreground">Uploading, the price updates when this finishes.</p>}
+
 
       {hasFile && (
         <ul className="mt-2 space-y-1">
