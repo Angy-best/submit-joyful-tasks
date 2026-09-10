@@ -952,7 +952,7 @@ function FieldInput(props: {
       {props.uploading && <p className="mt-1 text-xs text-muted-foreground">Uploading, the price updates when this finishes.</p>}
 
 
-      {hasFile && (
+      {mine.length > 0 && (
         <ul className="mt-2 space-y-1">
           {mine.map(({ a, i }) => (
             <li key={a.path} className="flex items-center justify-between gap-2 rounded border border-border bg-secondary/50 px-2 py-1 text-xs">
