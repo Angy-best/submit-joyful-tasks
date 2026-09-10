@@ -270,6 +270,7 @@ function OrderPage() {
   const [confirmPay, setConfirmPay] = useState(false);
   const previewCouponFn = useServerFn(previewCoupon);
   const hydrated = useRef(false);
+  const uidRef = useRef<string | null>(null);
   const extrasSpec = EXTRAS[slug] ?? [];
 
   // Load tax config
