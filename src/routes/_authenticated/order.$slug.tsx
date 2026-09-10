@@ -257,7 +257,8 @@ function OrderPage() {
   const [length, setLength] = useState<number>(0);
   
   const [attachments, setAttachments] = useState<Attachment[]>([]);
-  const [uploading, setUploading] = useState<FieldKey | null>(null);
+  const [uploadingFields, setUploadingFields] = useState<FieldKey[]>([]);
+  const isUploading = uploadingFields.length > 0;
   const [busy, setBusy] = useState(false);
   const [extras, setExtras] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<PreviewFile | null>(null);
