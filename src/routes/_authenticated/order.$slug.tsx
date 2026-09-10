@@ -412,6 +412,25 @@ function OrderPage() {
   const sizeError = service ? maxSizeError(service.slug, quantity) : null;
   const expected = service ? addBusinessDays(new Date(), deliveryDays) : null;
 
+  // Everything the order still needs before it can be paid for. The pay button
+  // stays inactive while this has entries, while a file is still uploading, or
+  // while the price has not been worked out yet.
+  const missing = useMemo(() => {
+    const out: string[] = [];
+    for (const f of required) {
+      if (f === "task_title" && !title.trim()) out.push(FIELD_LABEL.task_title);
+      if (f === "brief_instructions" && !brief.trim()) out.push(FIELD_LABEL.brief_instructions);
+      if (f === "input_text" && !richTextToPlain(inputText).trim()) out.push(FIELD_LABEL.input_text);
+      if (f === "length" && !(length > 0) && model !== "per_minute" && !usesUploadedPages) out.push("Length");
+      if (f === "dimensions_px" && !(Number(extras.dimension_height) > 0 && Number(extras.dimension_width) > 0)) out.push("Dimensions");
+      if (UPLOAD_FIELDS.has(f) && !attachments.some((a) => a.field === f)) out.push(FIELD_LABEL[f]);
+    }
+    for (const e of extrasSpec) if (e.required && !extras[e.key]) out.push(e.label);
+    return out;
+  }, [required, extrasSpec, title, brief, inputText, length, extras, attachments, model, usesUploadedPages]);
+
+  const readyToPay = missing.length === 0 && !isUploading && price > 0 && !sizeError && agreeOrder;
+
   async function applyCoupon() {
     if (!service || !couponInput.trim()) return;
     setCouponBusy(true);
