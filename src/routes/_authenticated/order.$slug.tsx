@@ -352,7 +352,13 @@ function OrderPage() {
   const quantity = useMemo(() => {
     if (!service) return 0;
     if (model === "per_project") return 1;
-    if (model === "per_minute") return detectedMinutes > 0 ? detectedMinutes : (hasLengthField ? Math.max(0, Math.round(length || 0)) : 1);
+    if (model === "per_minute") {
+      // When the task is priced from an uploaded audio or video file, the detected
+      // length is the only source of truth. Deleting the file must clear the price.
+      const uploadDriven = required.some((f) => UPLOAD_FIELDS.has(f)) || attachments.length > 0;
+      if (uploadDriven) return detectedMinutes;
+      return hasLengthField ? Math.max(0, Math.round(length || 0)) : 1;
+    }
     if (usesUploadedPages) return detectedPages;
     if (model === "per_word") {
       // If length is a required field, it is authoritative for pricing.
