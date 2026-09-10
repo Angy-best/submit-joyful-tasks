@@ -373,7 +373,7 @@ function OrderPage() {
     // unit price is charged once as a flat fee.
     if (!hasLengthField) return 1;
     return Math.max(0, Math.round(length || 0));
-  }, [service, model, inputText, length, detectedMinutes, detectedPages, usesUploadedPages, lengthRequired, hasLengthField]);
+  }, [service, model, inputText, length, detectedMinutes, detectedPages, usesUploadedPages, lengthRequired, hasLengthField, attachments, required]);
 
 
 
