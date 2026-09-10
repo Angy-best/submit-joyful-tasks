@@ -824,7 +824,7 @@ function FieldInput(props: {
   // Custom labels per (slug, field)
   const customLabel =
     (slug === "social-graphic-design" && f === "image_upload")
-      ? "Please upload your brand assets like logo"
+      ? "Brand assets"
       : (f === "length"
           ? (props.model === "per_slide" ? "Number of slides"
             : props.model === "per_page" ? "Number of pages"
