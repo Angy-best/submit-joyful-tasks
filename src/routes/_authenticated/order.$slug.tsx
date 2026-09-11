@@ -21,6 +21,7 @@ import { COUNTRIES } from "@/lib/countries";
 import { FilePreviewDialog, type PreviewFile } from "@/components/FilePreviewDialog";
 import { RichTextEditor, richTextToPlain } from "@/components/RichTextEditor";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
+import { Upload as TusUpload } from "tus-js-client";
 
 import { saveDraft, deleteDraft, getDraft } from "@/lib/drafts";
 import {
@@ -28,50 +29,79 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-// Per-slug extra selection fields (dropdowns) rendered alongside standard fields.
-type ExtraSpec = { key: string; label: string; required: boolean; options: string[] };
+// Per-service selection fields rendered directly after the brief.
+type ExtraSpec = { key: string; label: string; required: boolean; options: string[]; resetKeys?: string[] };
 const TRANSLATION_PAIR: ExtraSpec[] = [
   { key: "source_language", label: "Translate from", required: true, options: LANGUAGES },
   { key: "target_language", label: "Translate to", required: true, options: LANGUAGES },
 ];
-const VIDEO_LANGUAGES = LANGUAGES.map((l) => `${l} Video`);
-const SUBTITLE_LANGUAGES = LANGUAGES.map((l) => `${l} subtitles`);
+const VIDEO_LANGUAGES = LANGUAGES.map((language) => `${language} Video`);
+const SUBTITLE_LANGUAGES = LANGUAGES.map((language) => `${language} subtitles`);
+const SOCIAL_PLATFORMS = ["Instagram", "Facebook", "LinkedIn", "X (Twitter)", "Pinterest", "YouTube"];
+const GRAPHIC_FORMATS: Record<string, string[]> = {
+  Instagram: ["Post | Square | 1080 × 1080 px", "Post | Portrait | 1080 × 1350 px", "Post | Landscape | 1080 × 566 px", "Carousel | 1080 × 1080 px", "Story | 1080 × 1920 px", "Reel | 1080 × 1920 px", "Reel Cover | 1080 × 1920 px", "Custom field"],
+  Facebook: ["Post | Square | 1080 × 1080 px", "Post | Portrait | 1080 × 1350 px", "Post | Landscape | 1200 × 630 px", "Story | 1080 × 1920 px", "Cover/Banner | 1640 × 856 px", "Event Cover | 1920 × 1005 px", "Custom field"],
+  LinkedIn: ["Post | Square | 1200 × 1200 px", "Post | Landscape | 1200 × 627 px", "Post | Portrait | 1080 × 1350 px", "Article Cover | 1200 × 644 px", "Company Banner | 1128 × 191 px", "Personal Profile Banner | 1584 × 396 px", "Custom field"],
+  Pinterest: ["Standard Pin | 1000 × 1500 px", "Square Pin | 1000 × 1000 px", "Long Pin | 1000 × 2100 px", "Idea Pin | 1080 × 1920 px", "Custom field"],
+  "X (Twitter)": ["Post | Landscape | 1600 × 900 px", "Post | Square | 1080 × 1080 px", "Post | Portrait | 1080 × 1350 px", "Header/Banner | 1500 × 500 px", "Custom field"],
+  YouTube: ["Video Thumbnail | 1280 × 720 px", "Community Post | 1080 × 1080 px", "Shorts Thumbnail | 1080 × 1920 px", "Channel Banner | 2560 × 1440 px", "Custom field"],
+};
+const CAPTION_FORMATS: Record<string, string[]> = {
+  Instagram: ["Post", "Carousel", "Story", "Reel"], Facebook: ["Post", "Story", "Reel"],
+  LinkedIn: ["Post", "Article", "Document/Carousel"], "X (Twitter)": ["Post", "Thread"],
+  Pinterest: ["Pin", "Video Pin"], YouTube: ["Video", "Shorts", "Community Post"],
+};
+const AD_FORMATS: Record<string, string[]> = {
+  Instagram: ["Single Image Ad", "Video Ad", "Carousel Ad", "Story Ad", "Reel Ad"],
+  Facebook: ["Single Image Ad", "Video Ad", "Carousel Ad", "Story Ad", "Reel Ad"],
+  LinkedIn: ["Single Image Ad", "Carousel Ad", "Video Ad", "Document Ad", "Text Ad"],
+  "X (Twitter)": ["Promoted Post", "Image Ad", "Video Ad", "Carousel Ad"],
+  Pinterest: ["Standard Pin Ad", "Video Ad", "Carousel Ad", "Shopping Ad"],
+  YouTube: ["Skippable In-stream Ad", "Non-skippable In-stream Ad", "In-feed Video Ad", "Shorts Ad"],
+  TikTok: ["In-feed Ad", "Spark Ad", "TopView Ad", "Video Shopping Ad"],
+  "Google Ads": ["Search Ad", "Display Ad", "Performance Max"],
+};
+const SIZE_SPECS: Record<string, ExtraSpec> = {
+  "presentation-design": { key: "output_size", label: "Dimensions", required: true, options: ["Widescreen 16:9 (1920 × 1080 px)", "Standard 4:3 (1024 × 768 px)", "Custom (in px)"] },
+  "ebook-formatting": { key: "output_size", label: "Dimensions", required: true, options: ["6 × 9in | Standard", "5.5 × 8.5in", "A5 | 148 × 210mm", "US Letter | 8.5 × 11in", "Square | 8 × 5in", "Custom Size"] },
+  "proposal-doc-creation": { key: "output_size", label: "Dimensions", required: true, options: ["A4 | 210 × 297mm", "US Letter | 8.5 × 11in", "A5 | 148 × 210mm", "US Legal | 8.5 × 14in", "Custom Size"] },
+  businesscarddesign: { key: "output_size", label: "Dimensions", required: true, options: ["US/Canada | 3.5 × 2in", "UK/Europe | 85 × 55mm", "Custom Size"] },
+  "business-card-design": { key: "output_size", label: "Dimensions", required: true, options: ["US/Canada | 3.5 × 2in", "UK/Europe | 85 × 55mm", "Custom Size"] },
+  "tattoo-design": { key: "output_size", label: "Tattoo size", required: true, options: ["Small", "Medium", "Large", "Custom Size"] },
+};
 
-const EXTRAS: Record<string, ExtraSpec[]> = {
-  "text-translation": TRANSLATION_PAIR,
-  "translation": TRANSLATION_PAIR,
-  "audio-translation": TRANSLATION_PAIR,
-  "document-translation": TRANSLATION_PAIR,
-  "proofread-translated-document": TRANSLATION_PAIR,
-  "audio-transcription": [
-    { key: "audio_language", label: "Audio language", required: true, options: LANGUAGES },
-  ],
-  "Transcription": [
-    { key: "audio_language", label: "Audio language", required: true, options: LANGUAGES },
-  ],
-  "subtitling": [
+function extraSpecsFor(slug: string, values: Record<string, string>): ExtraSpec[] {
+  if (["text-translation", "translation", "audio-translation", "document-translation", "proofread-translated-document"].includes(slug)) return TRANSLATION_PAIR;
+  if (["audio-transcription", "Transcription"].includes(slug)) return [{ key: "audio_language", label: "Audio language", required: true, options: LANGUAGES }];
+  if (slug === "subtitling") return [
     { key: "video_language", label: "Video language", required: true, options: VIDEO_LANGUAGES },
     { key: "subtitle_language", label: "Desired subtitled language", required: true, options: SUBTITLE_LANGUAGES },
-  ],
-  "social-caption-hashtags": [
-    { key: "platform_type", label: "Type of platform", required: true, options: ["Instagram","LinkedIn","TikTok","Facebook","X"] },
-    { key: "post_format", label: "Post format", required: true, options: ["Post","Story","Carousel","Reel","Video","Thread"] },
-  ],
-  "social-captions": [
-    { key: "platform_type", label: "Type of platform", required: true, options: ["Instagram","LinkedIn","TikTok","Facebook","X"] },
-    { key: "post_format", label: "Post format", required: true, options: ["Post","Story","Carousel","Reel","Video","Thread"] },
-  ],
-  "ad-campaign-copy": [
-    { key: "ad_platform", label: "Ad platform", required: true, options: ["Meta ads","Instagram ads","Facebook ads","Google ads","TikTok ads"] },
-  ],
-  "content-strategy-plan": [
-    { key: "platform", label: "Platform", required: true, options: ["Instagram","TikTok","Threads","X"] },
-    { key: "country_focus", label: "Country of focus", required: true, options: ["Global audience", ...COUNTRIES.map((c) => c.name)] },
-  ],
-  "human-tts": [
-    { key: "voice_gender", label: "Voice", required: true, options: ["Male","Female"] },
-  ],
-};
+  ];
+  if (["social-caption-hashtags", "social-captions"].includes(slug)) return [
+    { key: "platform_type", label: "Platform", required: true, options: SOCIAL_PLATFORMS, resetKeys: ["post_format"] },
+    { key: "post_format", label: "Post format", required: true, options: CAPTION_FORMATS[values.platform_type] ?? [] },
+  ];
+  if (slug === "ad-campaign-copy") return [
+    { key: "ad_platform", label: "Platform", required: true, options: [...SOCIAL_PLATFORMS, "TikTok", "Google Ads"], resetKeys: ["ad_format"] },
+    { key: "ad_format", label: "Ad format", required: true, options: AD_FORMATS[values.ad_platform] ?? [] },
+  ];
+  if (slug === "social-graphic-design") return [
+    { key: "graphic_platform", label: "Platform", required: true, options: SOCIAL_PLATFORMS, resetKeys: ["graphic_format", "dimension_width", "dimension_height"] },
+    { key: "graphic_format", label: "Format and dimensions", required: true, options: GRAPHIC_FORMATS[values.graphic_platform] ?? [], resetKeys: ["dimension_width", "dimension_height"] },
+  ];
+  if (slug === "content-strategy-plan") return [
+    { key: "plan_duration", label: "Plan duration", required: true, options: ["1 month plan", "2 months plan", "3 months plan", "4 months plan", "5 months plan", "6 months plan"] },
+    { key: "platform", label: "Platform", required: true, options: ["Instagram", "TikTok", "Threads", "X (Twitter)"] },
+    { key: "country_focus", label: "Country of focus", required: true, options: ["Global audience", ...COUNTRIES.map((country) => country.name)] },
+  ];
+  if (slug === "human-tts") return [{ key: "voice_gender", label: "Voice", required: true, options: ["Male", "Female"] }];
+  return SIZE_SPECS[slug] ? [SIZE_SPECS[slug]] : [];
+}
+
+function needsCustomSize(slug: string, values: Record<string, string>) {
+  if (slug === "social-graphic-design") return values.graphic_format === "Custom field";
+  return Boolean(SIZE_SPECS[slug] && values.output_size.toLowerCase().startsWith("custom"));
+}
 
 export const Route = createFileRoute("/_authenticated/order/$slug")({
   head: ({ params }) => {
@@ -147,22 +177,39 @@ const UPLOAD_FIELDS = new Set<FieldKey>([
 
 type Attachment = { field: FieldKey; path: string; name: string; size: number; mime: string; durationMinutes?: number; pageCount?: number };
 
-async function detectDurationMinutes(file: File, kind: "audio" | "video"): Promise<number | undefined> {
-  return new Promise((resolve) => {
-    try {
-      const el = document.createElement(kind);
-      el.preload = "metadata";
-      const url = URL.createObjectURL(file);
-      el.src = url;
-      const cleanup = () => URL.revokeObjectURL(url);
-      el.onloadedmetadata = () => {
-        const secs = el.duration;
-        cleanup();
-        if (!isFinite(secs) || secs <= 0) return resolve(undefined);
-        resolve(Math.ceil(secs / 60));
-      };
-      el.onerror = () => { cleanup(); resolve(undefined); };
-    } catch { resolve(undefined); }
+async function detectDurationMinutes(file: File, kind: "audio" | "video"): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const element = document.createElement(kind);
+    const url = URL.createObjectURL(file);
+    let settled = false;
+    const finish = (seconds?: number) => {
+      if (settled) return;
+      if (seconds && Number.isFinite(seconds) && seconds > 0) {
+        settled = true;
+        window.clearTimeout(timeout);
+        URL.revokeObjectURL(url);
+        resolve(Math.ceil(seconds / 60));
+      }
+    };
+    const fail = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      URL.revokeObjectURL(url);
+      reject(new Error(`We could not read this ${kind}'s duration. Please use a standard MP3, M4A, MP4, MOV, or WebM file and try again.`));
+    };
+    const timeout = window.setTimeout(fail, 20000);
+    element.preload = "metadata";
+    element.onloadedmetadata = () => {
+      if (Number.isFinite(element.duration)) return finish(element.duration);
+      // Some mobile-recorded media reports Infinity until the browser seeks.
+      element.currentTime = Number.MAX_SAFE_INTEGER;
+    };
+    element.ondurationchange = () => finish(element.duration);
+    element.ontimeupdate = () => finish(element.duration);
+    element.onerror = fail;
+    element.src = url;
+    element.load();
   });
 }
 
@@ -271,7 +318,7 @@ function OrderPage() {
   const previewCouponFn = useServerFn(previewCoupon);
   const hydrated = useRef(false);
   const uidRef = useRef<string | null>(null);
-  const extrasSpec = EXTRAS[slug] ?? [];
+  const extrasSpec = useMemo(() => extraSpecsFor(slug, extras), [slug, extras]);
 
   // Load tax config
   const { data: taxConfig } = useQuery({
@@ -412,6 +459,10 @@ function OrderPage() {
   const sizeError = service ? maxSizeError(service.slug, quantity) : null;
   const expected = service ? addBusinessDays(new Date(), deliveryDays) : null;
 
+  const customSizeNeeded = needsCustomSize(slug, extras);
+  const hasCustomSize = Number(extras.dimension_height) > 0 && Number(extras.dimension_width) > 0;
+  const presetDimensionsSelected = slug === "social-graphic-design" ? Boolean(extras.graphic_format) : Boolean(SIZE_SPECS[slug] && extras.output_size);
+
   // Everything the order still needs before it can be paid for. The pay button
   // stays inactive while this has entries, while a file is still uploading, or
   // while the price has not been worked out yet.
@@ -422,12 +473,13 @@ function OrderPage() {
       if (f === "brief_instructions" && !brief.trim()) out.push(FIELD_LABEL.brief_instructions);
       if (f === "input_text" && !richTextToPlain(inputText).trim()) out.push(FIELD_LABEL.input_text);
       if (f === "length" && !(length > 0) && model !== "per_minute" && !usesUploadedPages) out.push("Length");
-      if (f === "dimensions_px" && !(Number(extras.dimension_height) > 0 && Number(extras.dimension_width) > 0)) out.push("Dimensions");
+      if (f === "dimensions_px" && !(presetDimensionsSelected && (!customSizeNeeded || hasCustomSize)) && !hasCustomSize) out.push("Dimensions");
       if (UPLOAD_FIELDS.has(f) && !attachments.some((a) => a.field === f)) out.push(FIELD_LABEL[f]);
     }
     for (const e of extrasSpec) if (e.required && !extras[e.key]) out.push(e.label);
+    if (customSizeNeeded && !hasCustomSize) out.push("Custom dimensions");
     return out;
-  }, [required, extrasSpec, title, brief, inputText, length, extras, attachments, model, usesUploadedPages]);
+  }, [required, extrasSpec, title, brief, inputText, length, extras, attachments, model, usesUploadedPages, presetDimensionsSelected, customSizeNeeded, hasCustomSize]);
 
   const readyToPay = missing.length === 0 && !isUploading && price > 0 && !sizeError && agreeOrder;
 
@@ -458,19 +510,44 @@ function OrderPage() {
     } finally { setCouponBusy(false); }
   }
 
-  // Brand assets on the graphic design task is the only field that takes more
-  // than one file. Everywhere else a field holds exactly one file.
-  function maxFilesFor(field: FieldKey) {
-    return service?.slug === "social-graphic-design" && field === "image_upload" ? 5 : 1;
+  function fieldDeterminesPrice(field: FieldKey) {
+    return (model === "per_minute" && (field === "audio_upload" || field === "video_upload"))
+      || (usesUploadedPages && PAGE_COUNT_FIELDS.has(field));
   }
 
-  async function currentUserId() {
-    if (uidRef.current) return uidRef.current;
-    const { data } = await supabase.auth.getSession();
-    const uid = data.session?.user?.id;
-    if (!uid) throw new Error("Not signed in");
-    uidRef.current = uid;
-    return uid;
+  function maxFilesFor(field: FieldKey) {
+    return fieldDeterminesPrice(field) ? 1 : 5;
+  }
+
+  async function uploadToStorage(file: File, path: string, accessToken: string) {
+    const resumableThreshold = 6 * 1024 * 1024;
+    if (file.size < resumableThreshold) {
+      const { error } = await supabase.storage.from("order-uploads").upload(path, file, {
+        upsert: false, cacheControl: "3600", contentType: file.type || undefined,
+      });
+      if (error) throw error;
+      return;
+    }
+    const projectUrl = import.meta.env.VITE_SUPABASE_URL;
+    const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
+    if (!projectUrl || !publishableKey) throw new Error("Upload service is unavailable");
+    await new Promise<void>((resolve, reject) => {
+      const transfer = new TusUpload(file, {
+        endpoint: `${projectUrl}/storage/v1/upload/resumable`,
+        retryDelays: [0, 1000, 3000, 5000],
+        chunkSize: 6 * 1024 * 1024,
+        uploadDataDuringCreation: true,
+        removeFingerprintOnSuccess: true,
+        headers: { authorization: `Bearer ${accessToken}`, apikey: publishableKey },
+        metadata: { bucketName: "order-uploads", objectName: path, contentType: file.type || "application/octet-stream", cacheControl: "3600" },
+        onError: reject,
+        onSuccess: () => resolve(),
+      });
+      transfer.findPreviousUploads().then((previous) => {
+        if (previous[0]) transfer.resumeFromPreviousUpload(previous[0]);
+        transfer.start();
+      }).catch(reject);
+    });
   }
 
   async function upload(field: FieldKey, file: File, replaceIndex?: number) {
@@ -504,18 +581,18 @@ function OrderPage() {
         return {};
       })();
 
-      const uid = await currentUserId();
+      const { data: auth } = await supabase.auth.getSession();
+      const session = auth.session;
+      if (!session?.user?.id || !session.access_token) throw new Error("Not signed in");
+      uidRef.current = session.user.id;
       const safe = file.name.replace(/[^\w.\-]+/g, "_");
-      const path = `${uid}/${service.slug}/${Date.now()}-${safe}`;
+      const path = `${session.user.id}/${service.slug}/${Date.now()}-${crypto.randomUUID()}-${safe}`;
 
-      // Reading the file and sending it run at the same time, so the price check
-      // never waits for the network and the upload never waits for the check.
+      // Metadata reading and transfer happen together. A priced attachment is
+      // committed only when both have succeeded.
       const [meta] = await Promise.all([
         detect,
-        supabase.storage
-          .from("order-uploads")
-          .upload(path, file, { upsert: false, cacheControl: "3600", contentType: file.type || undefined })
-          .then(({ error }) => { if (error) throw error; }),
+        uploadToStorage(file, path, session.access_token),
       ]);
 
       setAttachments((current) => [
@@ -550,14 +627,17 @@ function OrderPage() {
 
   async function submit() {
     if (!service) return;
+    if (isUploading) return toast.error("Wait for all uploads to finish");
+    if (!agreeOrder) return toast.error("Agree to the Order Policies and Terms to continue");
+    if (missing.length > 0) return toast.error(`Still needed: ${missing.join(", ")}`);
     // Enforce required fields.
     for (const f of required) {
       if (f === "task_title" && !title.trim()) return toast.error("Task title is required");
       if (f === "brief_instructions" && !brief.trim()) return toast.error("Brief instructions are required");
       if (f === "input_text" && !richTextToPlain(inputText).trim()) return toast.error("Input text is required");
       if (f === "length" && !(length > 0) && model !== "per_minute" && !usesUploadedPages) return toast.error("Please enter a length / quantity");
-      if (f === "dimensions_px" && !(Number(extras.dimension_height) > 0 && Number(extras.dimension_width) > 0)) {
-        return toast.error("Please enter both height and width in pixels");
+      if (f === "dimensions_px" && !(presetDimensionsSelected && (!customSizeNeeded || hasCustomSize)) && !hasCustomSize) {
+        return toast.error("Please select or enter dimensions");
       }
       if (UPLOAD_FIELDS.has(f) && !attachments.some((a) => a.field === f)) {
         return toast.error(`${FIELD_LABEL[f]} is required`);
@@ -641,6 +721,7 @@ function OrderPage() {
               <FieldInput
                 field={f}
                 slug={service.slug}
+                category={service.category}
                 required={isReq(f)}
                 model={model}
                 title={title} setTitle={setTitle}
@@ -660,37 +741,14 @@ function OrderPage() {
                 onPreview={previewAttachment}
                 uploading={uploadingFields.includes(f)}
               />
-              {/* Selection fields sit directly under the brief description. */}
-              {f === "brief_instructions" && extrasSpec.map((e) => (
-                <div key={e.key}>
-                  <Label htmlFor={`x_${e.key}`}>{e.label}{e.required ? " *" : ""}</Label>
-                  <select
-                    id={`x_${e.key}`}
-                    value={extras[e.key] ?? ""}
-                    onChange={(ev) => setExtras((x) => ({ ...x, [e.key]: ev.target.value }))}
-                    className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                  >
-                    <option value="">Select {e.label.toLowerCase()}…</option>
-                    {e.options.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
-                  </select>
-                </div>
-              ))}
+              {f === "brief_instructions" && (
+                <ExtraFields specs={extrasSpec} values={extras} setValues={setExtras} slug={slug} />
+              )}
             </div>
           ))}
-          {!allFields.includes("brief_instructions") && extrasSpec.map((e) => (
-            <div key={e.key}>
-              <Label htmlFor={`x_${e.key}`}>{e.label}{e.required ? " *" : ""}</Label>
-              <select
-                id={`x_${e.key}`}
-                value={extras[e.key] ?? ""}
-                onChange={(ev) => setExtras((x) => ({ ...x, [e.key]: ev.target.value }))}
-                className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              >
-                <option value="">Select {e.label.toLowerCase()}…</option>
-                {e.options.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
-              </select>
-            </div>
-          ))}
+          {!allFields.includes("brief_instructions") && (
+            <ExtraFields specs={extrasSpec} values={extras} setValues={setExtras} slug={slug} />
+          )}
 
 
         </Card>
@@ -797,12 +855,59 @@ function OrderPage() {
   );
 }
 
+function ExtraFields({ specs, values, setValues, slug }: {
+  specs: ExtraSpec[];
+  values: Record<string, string>;
+  setValues: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  slug: string;
+}) {
+  const custom = needsCustomSize(slug, values);
+  const setDimension = (key: string, value: string) => setValues((current) => ({ ...current, [key]: value }));
+  return (
+    <>
+      {specs.map((spec) => (
+        <div key={spec.key}>
+          <Label htmlFor={`x_${spec.key}`}>{spec.label}{spec.required ? " *" : ""}</Label>
+          <select
+            id={`x_${spec.key}`}
+            value={values[spec.key] ?? ""}
+            onChange={(event) => setValues((current) => {
+              const next = { ...current, [spec.key]: event.target.value };
+              for (const key of spec.resetKeys ?? []) delete next[key];
+              return next;
+            })}
+            className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+          >
+            <option value="">Select {spec.label.toLowerCase()}…</option>
+            {spec.options.map((option) => <option key={option} value={option}>{option}</option>)}
+          </select>
+        </div>
+      ))}
+      {custom && (
+        <div>
+          <Label>Custom dimensions *</Label>
+          <div className="mt-1 grid gap-3 sm:grid-cols-2">
+            <div>
+              <Label htmlFor={`custom_width_${slug}`} className="text-xs text-muted-foreground">Width</Label>
+              <Input id={`custom_width_${slug}`} type="number" min={1} value={values.dimension_width ?? ""} onChange={(event) => setDimension("dimension_width", event.target.value)} />
+            </div>
+            <div>
+              <Label htmlFor={`custom_height_${slug}`} className="text-xs text-muted-foreground">Height</Label>
+              <Input id={`custom_height_${slug}`} type="number" min={1} value={values.dimension_height ?? ""} onChange={(event) => setDimension("dimension_height", event.target.value)} />
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 function Remaining(_props: { text: string; min: number }) {
   return null;
 }
 
 function FieldInput(props: {
-  field: FieldKey; slug: string; required: boolean; model: PricingModel;
+  field: FieldKey; slug: string; category: string; required: boolean; model: PricingModel;
   title: string; setTitle: (v: string) => void;
   brief: string; setBrief: (v: string) => void;
   inputText: string; setInputText: (v: string) => void;
@@ -829,7 +934,8 @@ function FieldInput(props: {
           ? (props.model === "per_slide" ? "Number of slides"
             : props.model === "per_page" ? "Number of pages"
             : props.model === "per_email" ? "Number of emails"
-            : props.model === "per_design" ? "Number of designs"
+            : props.model === "per_design"
+              ? (props.category.includes("Art") && !["brand-identity-design", "businesscarddesign", "business-card-design"].includes(slug) ? "Number of Design Concepts" : "Number of designs")
             : "Length")
           : FIELD_LABEL[f]);
   const label = customLabel + (required ? " *" : " (optional)");
@@ -889,6 +995,7 @@ function FieldInput(props: {
       </div>
     );
   }
+  if (f === "dimensions_px" && (slug === "social-graphic-design" || SIZE_SPECS[slug])) return null;
   if (f === "dimensions_px") {
     const set = (k: string, v: string) => props.setExtras((x: any) => ({ ...x, [k]: v }));
     return (
@@ -949,8 +1056,6 @@ function FieldInput(props: {
       {isPdfPagesUpload && canAddMore && (
         <p className="mt-1 text-xs text-muted-foreground">Upload a PDF or Word file.</p>
       )}
-      {props.uploading && <p className="mt-1 text-xs text-muted-foreground">Uploading, the price updates when this finishes.</p>}
-
 
       {mine.length > 0 && (
         <ul className="mt-2 space-y-1">
