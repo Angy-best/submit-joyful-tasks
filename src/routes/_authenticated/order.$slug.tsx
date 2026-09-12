@@ -65,6 +65,7 @@ const SIZE_SPECS: Record<string, ExtraSpec> = {
   "presentation-design": { key: "output_size", label: "Dimensions", required: true, options: ["Widescreen 16:9 (1920 × 1080 px)", "Standard 4:3 (1024 × 768 px)", "Custom (in px)"] },
   "ebook-formatting": { key: "output_size", label: "Dimensions", required: true, options: ["6 × 9in | Standard", "5.5 × 8.5in", "A5 | 148 × 210mm", "US Letter | 8.5 × 11in", "Square | 8 × 5in", "Custom Size"] },
   "proposal-doc-creation": { key: "output_size", label: "Dimensions", required: true, options: ["A4 | 210 × 297mm", "US Letter | 8.5 × 11in", "A5 | 148 × 210mm", "US Legal | 8.5 × 14in", "Custom Size"] },
+  "document-formatting": { key: "output_size", label: "Dimensions", required: true, options: ["A4 | 210 × 297mm", "US Letter | 8.5 × 11in", "A5 | 148 × 210mm", "US Legal | 8.5 × 14in", "Custom Size"] },
   businesscarddesign: { key: "output_size", label: "Dimensions", required: true, options: ["US/Canada | 3.5 × 2in", "UK/Europe | 85 × 55mm", "Custom Size"] },
   "business-card-design": { key: "output_size", label: "Dimensions", required: true, options: ["US/Canada | 3.5 × 2in", "UK/Europe | 85 × 55mm", "Custom Size"] },
   "tattoo-design": { key: "output_size", label: "Tattoo size", required: true, options: ["Small", "Medium", "Large", "Custom Size"] },
@@ -72,7 +73,7 @@ const SIZE_SPECS: Record<string, ExtraSpec> = {
 
 function extraSpecsFor(slug: string, values: Record<string, string>): ExtraSpec[] {
   if (["text-translation", "translation", "audio-translation", "document-translation", "proofread-translated-document"].includes(slug)) return TRANSLATION_PAIR;
-  if (["audio-transcription", "Transcription"].includes(slug)) return [{ key: "audio_language", label: "Audio language", required: true, options: LANGUAGES }];
+  if (["audio-transcription", "transcription"].includes(slug)) return [{ key: "audio_language", label: "Audio language", required: true, options: LANGUAGES }];
   if (slug === "subtitling") return [
     { key: "video_language", label: "Video language", required: true, options: VIDEO_LANGUAGES },
     { key: "subtitle_language", label: "Desired subtitled language", required: true, options: SUBTITLE_LANGUAGES },
@@ -100,7 +101,7 @@ function extraSpecsFor(slug: string, values: Record<string, string>): ExtraSpec[
 
 function needsCustomSize(slug: string, values: Record<string, string>) {
   if (slug === "social-graphic-design") return values.graphic_format === "Custom field";
-  return Boolean(SIZE_SPECS[slug] && values.output_size.toLowerCase().startsWith("custom"));
+  return Boolean(SIZE_SPECS[slug] && (values.output_size ?? "").toLowerCase().startsWith("custom"));
 }
 
 export const Route = createFileRoute("/_authenticated/order/$slug")({
@@ -570,8 +571,8 @@ function OrderPage() {
     setUploadingFields((current) => [...current, field]);
     try {
       const detect = (async () => {
-        if (field === "audio_upload") return { durationMinutes: await detectDurationMinutes(file, "audio") };
-        if (field === "video_upload") return { durationMinutes: await detectDurationMinutes(file, "video") };
+        if (fieldDeterminesPrice(field) && field === "audio_upload") return { durationMinutes: await detectDurationMinutes(file, "audio") };
+        if (fieldDeterminesPrice(field) && field === "video_upload") return { durationMinutes: await detectDurationMinutes(file, "video") };
         if (
           UPLOADED_PAGES_SLUGS.has(service.slug) &&
           (field === "document_upload" || field === "file_upload" || field === "spreadsheet_upload")
@@ -590,10 +591,16 @@ function OrderPage() {
 
       // Metadata reading and transfer happen together. A priced attachment is
       // committed only when both have succeeded.
-      const [meta] = await Promise.all([
+      const [metadataResult, uploadResult] = await Promise.allSettled([
         detect,
         uploadToStorage(file, path, session.access_token),
       ]);
+      if (uploadResult.status === "rejected") throw uploadResult.reason;
+      if (metadataResult.status === "rejected") {
+        await supabase.storage.from("order-uploads").remove([path]);
+        throw metadataResult.reason;
+      }
+      const meta = metadataResult.value;
 
       setAttachments((current) => [
         ...current,
@@ -820,11 +827,9 @@ function OrderPage() {
                   ? `Pay ${formatUsd(price)} & submit`
                   : "Pay & submit"}
           </Button>
-          {!busy && !readyToPay && (
+          {!busy && !readyToPay && !isUploading && (
             <p className="text-xs text-muted-foreground">
-              {isUploading
-                ? "Your file is still uploading. The price will update once it finishes."
-                : missing.length > 0
+              {missing.length > 0
                   ? `Still needed: ${missing.join(", ")}.`
                   : sizeError
                     ? sizeError
