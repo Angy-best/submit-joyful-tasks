@@ -1,3 +1,4 @@
+import { calculationFields, deliverySchema } from "@/lib/service-rules";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -579,6 +580,8 @@ const UpsertServiceInput = z.object({
   pricing_model: z.enum(["per_word","per_minute","per_slide","per_page","per_email","per_design","per_project"]),
   unit_price: z.number().nonnegative(),
   delivery_days: z.number().int().positive(),
+  calculation_field: z.enum(calculationFields),
+  delivery_config: deliverySchema,
   active: z.boolean().default(true),
   description: z.string().optional().default(""),
   required_fields: z.array(z.enum(FIELD_KEYS)).optional(),
