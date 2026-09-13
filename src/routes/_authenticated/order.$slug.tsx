@@ -1,3 +1,4 @@
+import { sourceFor, serviceQuantity, serviceDays, serviceSizeError, selectedPages } from "@/lib/service-rules";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -307,6 +308,7 @@ function OrderPage() {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [uploadingFields, setUploadingFields] = useState<FieldKey[]>([]);
   const isUploading = uploadingFields.length > 0;
+  const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
   const [extras, setExtras] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<PreviewFile | null>(null);
@@ -381,48 +383,11 @@ function OrderPage() {
   }, [service?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const isReq = (k: FieldKey) => required.includes(k);
 
-  // For per_minute services, sum detected durations from all uploaded audio/video attachments (rounded up per file already).
-  const detectedMinutes = useMemo(() => {
-    if (model !== "per_minute") return 0;
-    return attachments.reduce((sum, a) => sum + (a.durationMinutes ?? 0), 0);
-  }, [attachments, model]);
-
-  // For services priced per uploaded page: sum the detected page count of every uploaded document.
-  const usesUploadedPages = !!service && UPLOADED_PAGES_SLUGS.has(service.slug);
-  const PAGE_COUNT_FIELDS = new Set<FieldKey>(["document_upload", "file_upload", "spreadsheet_upload"]);
-  const detectedPages = useMemo(() => {
-    if (!usesUploadedPages) return 0;
-    return attachments.reduce((sum, a) => sum + (PAGE_COUNT_FIELDS.has(a.field) ? (a.pageCount ?? 0) : 0), 0);
-  }, [attachments, usesUploadedPages]); // eslint-disable-line react-hooks/exhaustive-deps
-
-
-  const lengthRequired = required.includes("length" as FieldKey);
-  const hasLengthField = allFields.includes("length" as FieldKey);
-  const quantity = useMemo(() => {
-    if (!service) return 0;
-    if (model === "per_project") return 1;
-    if (model === "per_minute") {
-      // When the task is priced from an uploaded audio or video file, the detected
-      // length is the only source of truth. Deleting the file must clear the price.
-      const uploadDriven = required.some((f) => UPLOAD_FIELDS.has(f)) || attachments.length > 0;
-      if (uploadDriven) return detectedMinutes;
-      return hasLengthField ? Math.max(0, Math.round(length || 0)) : 1;
-    }
-    if (usesUploadedPages) return detectedPages;
-    if (model === "per_word") {
-      // If length is a required field, it is authoritative for pricing.
-      if (lengthRequired) return Math.max(0, Math.round(length || 0));
-      const w = countWords(richTextToPlain(inputText));
-      if (w > 0) return w;
-      if (!hasLengthField) return 1;
-      return Math.max(0, Math.round(length || 0));
-    }
-    // per_page / per_slide / per_email / per_design: the customer supplies the amount
-    // through the Length field. When the task has no Length field configured, the
-    // unit price is charged once as a flat fee.
-    if (!hasLengthField) return 1;
-    return Math.max(0, Math.round(length || 0));
-  }, [service, model, inputText, length, detectedMinutes, detectedPages, usesUploadedPages, lengthRequired, hasLengthField, attachments, required]);
+  const pricingSource = service ? sourceFor(service) : 'fixed';
+  const usesUploadedPages = ['document_upload','file_upload','spreadsheet_upload'].includes(pricingSource);
+  const quantity = service ? serviceQuantity(service, {length, inputText: richTextToPlain(inputText), extras, attachments}) : 0;
+  const detectedMinutes = ['audio_upload','video_upload'].includes(pricingSource) ? quantity : 0;
+  const detectedPages = usesUploadedPages ? quantity : 0;
 
 
 
@@ -456,8 +421,8 @@ function OrderPage() {
   const price = Math.max(0, Math.round((taxable + taxAmount) * 100) / 100);
   const balance = Number(profile?.wallet_balance ?? 0);
   const canAfford = price > 0 && balance >= price;
-  const deliveryDays = service ? deliveryDaysFor(service.slug, quantity, service.delivery_days) : 0;
-  const sizeError = service ? maxSizeError(service.slug, quantity) : null;
+  const deliveryDays = service ? serviceDays(service, quantity) : 0;
+  const sizeError = service ? serviceSizeError(service, quantity) : null;
   const expected = service ? addBusinessDays(new Date(), deliveryDays) : null;
 
   const customSizeNeeded = needsCustomSize(slug, extras);
@@ -482,7 +447,7 @@ function OrderPage() {
     return out;
   }, [required, extrasSpec, title, brief, inputText, length, extras, attachments, model, usesUploadedPages, presetDimensionsSelected, customSizeNeeded, hasCustomSize]);
 
-  const readyToPay = missing.length === 0 && !isUploading && price > 0 && !sizeError && agreeOrder;
+  const readyToPay = quantity > 0 && missing.length === 0 && !isUploading && price > 0 && !sizeError && agreeOrder;
 
   async function applyCoupon() {
     if (!service || !couponInput.trim()) return;
@@ -512,23 +477,14 @@ function OrderPage() {
   }
 
   function fieldDeterminesPrice(field: FieldKey) {
-    return (model === "per_minute" && (field === "audio_upload" || field === "video_upload"))
-      || (usesUploadedPages && PAGE_COUNT_FIELDS.has(field));
+    return field === pricingSource;
   }
 
   function maxFilesFor(field: FieldKey) {
     return fieldDeterminesPrice(field) ? 1 : 5;
   }
 
-  async function uploadToStorage(file: File, path: string, accessToken: string) {
-    const resumableThreshold = 6 * 1024 * 1024;
-    if (file.size < resumableThreshold) {
-      const { error } = await supabase.storage.from("order-uploads").upload(path, file, {
-        upsert: false, cacheControl: "3600", contentType: file.type || undefined,
-      });
-      if (error) throw error;
-      return;
-    }
+  async function uploadToStorage(file: File, path: string, accessToken: string, onProgress: (value: number) => void) {
     const projectUrl = import.meta.env.VITE_SUPABASE_URL;
     const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
     if (!projectUrl || !publishableKey) throw new Error("Upload service is unavailable");
@@ -541,6 +497,7 @@ function OrderPage() {
         removeFingerprintOnSuccess: true,
         headers: { authorization: `Bearer ${accessToken}`, apikey: publishableKey },
         metadata: { bucketName: "order-uploads", objectName: path, contentType: file.type || "application/octet-stream", cacheControl: "3600" },
+        onProgress: (sent, total) => onProgress(total ? Math.floor(sent / total * 100) : 0),
         onError: reject,
         onSuccess: () => resolve(),
       });
@@ -568,13 +525,14 @@ function OrderPage() {
       return;
     }
 
+    setUploadProgress(current => ({...current, [field]: 0}));
     setUploadingFields((current) => [...current, field]);
     try {
       const detect = (async () => {
         if (fieldDeterminesPrice(field) && field === "audio_upload") return { durationMinutes: await detectDurationMinutes(file, "audio") };
         if (fieldDeterminesPrice(field) && field === "video_upload") return { durationMinutes: await detectDurationMinutes(file, "video") };
         if (
-          UPLOADED_PAGES_SLUGS.has(service.slug) &&
+          fieldDeterminesPrice(field) && usesUploadedPages &&
           (field === "document_upload" || field === "file_upload" || field === "spreadsheet_upload")
         ) {
           return { pageCount: await detectDocumentPageCount(file) };
@@ -593,7 +551,7 @@ function OrderPage() {
       // committed only when both have succeeded.
       const [metadataResult, uploadResult] = await Promise.allSettled([
         detect,
-        uploadToStorage(file, path, session.access_token),
+        uploadToStorage(file, path, session.access_token, value => setUploadProgress(current => ({...current, [field]: value}))),
       ]);
       if (uploadResult.status === "rejected") throw uploadResult.reason;
       if (metadataResult.status === "rejected") {
@@ -672,6 +630,7 @@ function OrderPage() {
     if (Number(extras.dimension_height) > 0 || Number(extras.dimension_width) > 0) {
       prefixLines.push(`Dimensions: ${extras.dimension_width || "?"} x ${extras.dimension_height || "?"} px (width x height)`);
     }
+    if (pricingSource === "pages_selected") prefixLines.push(`Pages: ${selectedPages(extras.pages_selected).join(", ")}`);
     const extrasPrefix = prefixLines.join("\n");
     const finalBrief = extrasPrefix ? `${extrasPrefix}\n\n${brief}` : brief;
 
@@ -682,6 +641,7 @@ function OrderPage() {
         serviceId: service.id,
         title: title.trim(),
         brief: finalBrief,
+        extras,
         inputText,
         length: length || undefined,
         quantity: model === "per_project" ? 1 : quantity,
@@ -747,14 +707,15 @@ function OrderPage() {
                 onReplace={replaceAttachment}
                 onPreview={previewAttachment}
                 uploading={uploadingFields.includes(f)}
+                progress={uploadProgress[f] ?? 0}
               />
               {f === "brief_instructions" && (
-                <ExtraFields specs={extrasSpec} values={extras} setValues={setExtras} slug={slug} />
+                <><ExtraFields specs={extrasSpec} values={extras} setValues={setExtras} slug={slug} />{pricingSource === "pages_selected" && <PageChoices value={extras.pages_selected} onChange={value => setExtras(current => ({...current, pages_selected:value}))} />}</>
               )}
             </div>
           ))}
           {!allFields.includes("brief_instructions") && (
-            <ExtraFields specs={extrasSpec} values={extras} setValues={setExtras} slug={slug} />
+            <><ExtraFields specs={extrasSpec} values={extras} setValues={setExtras} slug={slug} />{pricingSource === "pages_selected" && <PageChoices value={extras.pages_selected} onChange={value => setExtras(current => ({...current, pages_selected:value}))} />}</>
           )}
 
 
@@ -928,6 +889,7 @@ function FieldInput(props: {
   onReplace: (idx: number, file: File) => void;
   onPreview: (a: Attachment) => void;
   uploading: boolean;
+  progress: number;
 }) {
 
   const { field: f, required, slug } = props;
@@ -1035,10 +997,11 @@ function FieldInput(props: {
         <Label>{label}</Label>
         {props.uploading && (
           <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
-            Uploading
+            Uploading {props.progress}%
           </span>
         )}
       </div>
+      {props.uploading && <progress aria-label="Upload progress" className="mt-2 w-full accent-primary" max={100} value={props.progress} />}
       {isBrandAssets && (
         <p className="mt-1 text-xs text-muted-foreground">
           Upload your logo, brand guidelines, fonts, colours, or other assets you would like us to use. Up to {maxFiles} files.
@@ -1092,4 +1055,14 @@ function FieldInput(props: {
 
 function Row({ k, v }: { k: string; v: React.ReactNode }) {
   return <div className="flex justify-between text-sm"><span className="text-muted-foreground">{k}</span><span>{v}</span></div>;
+}
+
+function PageChoices({value,onChange}:{value?:string;onChange:(v:string)=>void}) {
+ const chosen=selectedPages(value);
+ const [options,setOptions]=useState(['Home page','About page','Services page','Pricing page','Contact page','Product page']);
+ const all=[...new Set([...options,...chosen])];
+ return <div className="space-y-2"><Label>Page *</Label>{all.map((name,i)=><div className="flex items-center gap-2" key={i}>
+ <input type="checkbox" aria-label={`Select ${name}`} checked={chosen.includes(name)} onChange={e=>onChange(JSON.stringify(e.target.checked?[...chosen,name]:chosen.filter(n=>n!==name)))} />
+ <Input aria-label="Page name" value={name} onChange={e=>{const next=e.target.value;setOptions(all.map((n,j)=>j===i?next:n));if(chosen.includes(name))onChange(JSON.stringify(chosen.map(n=>n===name?next:n)));}} />
+ </div>)}<Button variant="outline" type="button" onClick={()=>setOptions([...all,`Custom page ${all.length-5}`])}>Add page</Button></div>;
 }

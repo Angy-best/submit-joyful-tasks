@@ -1,0 +1,1 @@
+ALTER TABLE public.services ADD COLUMN calculation_field text, ADD COLUMN delivery_config jsonb;

@@ -1,3 +1,4 @@
+import { serviceQuantity, serviceDays, serviceSizeError, sourceFor } from "@/lib/service-rules";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -28,6 +29,8 @@ async function notifyAdmin(subject: string, html: string) {
 }
 
 const AttachmentSchema = z.object({
+  durationMinutes: z.number().positive().optional(),
+  pageCount: z.number().int().positive().optional(),
   field: z.string().min(1).max(40),
   path: z.string().min(1).max(500),
   name: z.string().min(1).max(300),
@@ -42,6 +45,7 @@ const CreateOrderInput = z.object({
   inputText: z.string().max(200000).optional().default(""),
   length: z.number().nonnegative().optional(),
   quantity: z.number().nonnegative(),
+  extras: z.record(z.string(), z.string()).optional(),
   attachments: z.array(AttachmentSchema).max(20).optional().default([]),
   couponCode: z.string().trim().max(60).optional().nullable(),
 });
@@ -67,7 +71,12 @@ export const createOrder = createServerFn({ method: "POST" })
 
 
 
-    const subtotal = computePrice(service.pricing_model as any, Number(service.unit_price), data.quantity);
+    const quantity = serviceQuantity(service, data);
+    if (!(quantity > 0)) throw new Error("Complete the pricing field before submitting");
+    for (const field of service.required_fields ?? []) {
+      if (field.endsWith("_upload") && !data.attachments.some(a => a.field === field)) throw new Error("Required upload missing");
+    }
+    const subtotal = computePrice(service.pricing_model as any, Number(service.unit_price), quantity);
     if (subtotal <= 0) throw new Error("Order price must be greater than zero");
 
     // Coupon
@@ -122,9 +131,9 @@ export const createOrder = createServerFn({ method: "POST" })
     const balance = Number(profile.wallet_balance);
     if (balance < price) throw new Error("Insufficient wallet balance");
 
-    const sizeError = maxSizeError(service.slug, data.quantity);
+    const sizeError = serviceSizeError(service, quantity);
     if (sizeError) throw new Error(sizeError);
-    const deliveryDays = deliveryDaysFor(service.slug, data.quantity, service.delivery_days);
+    const deliveryDays = serviceDays(service, quantity);
     const expected = addBusinessDays(new Date(), deliveryDays);
     const { data: order, error: oErr } = await supabase
       .from("orders")
@@ -136,7 +145,7 @@ export const createOrder = createServerFn({ method: "POST" })
         category: service.category,
         pricing_model: service.pricing_model,
         unit_price: service.unit_price,
-        quantity: data.quantity,
+        quantity: quantity,
         price,
         subtotal,
         discount_amount: discount,
@@ -188,7 +197,7 @@ export const createOrder = createServerFn({ method: "POST" })
         `Order ID: #${order.order_code}\n` +
         `Service: ${service.name}\n` +
         `Title: ${data.title}\n` +
-        `Quantity: ${Number(data.quantity).toLocaleString()}\n` +
+        `Quantity: ${Number(quantity).toLocaleString()}\n` +
         `Total paid: $${price.toFixed(2)}\n` +
         `Expected delivery: ${expected.toLocaleString()}\n\n` +
         `Tap "Download receipt" below to save a PDF copy.`,
