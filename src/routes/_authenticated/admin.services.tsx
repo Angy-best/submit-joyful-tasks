@@ -1,3 +1,5 @@
+import { ServiceDeliveryEditor } from "@/components/ServiceDeliveryEditor";
+import { sourceFor, configFor } from "@/lib/service-rules";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -17,6 +19,7 @@ import { useMemo, useState } from "react";
 import { Plus, Trash2, Pencil } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/services")({
+  head: () => ({meta: [{title:"Services and Pricing | Submit Tasks"},{name:"description",content:"Manage Submit Tasks pricing and delivery schedules."},{property:"og:title",content:"Services and Pricing | Submit Tasks"},{property:"og:description",content:"Manage service pricing and delivery schedules."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary"}]}),
   component: AdminServices,
 });
 
@@ -122,6 +125,7 @@ function AdminServices() {
       await upsert({ data: {
         id: form.id, category: form.category, name: form.name, slug,
         pricing_model: form.pricing_model, unit_price: Number(form.unit_price),
+        calculation_field: sourceFor(form) as any, delivery_config: configFor(form),
         delivery_days: Number(form.delivery_days), active: !!form.active, description: form.description ?? "",
         required_fields: Array.isArray(form.required_fields) ? form.required_fields : [],
         optional_fields: Array.isArray(form.optional_fields) ? form.optional_fields : [],
@@ -271,7 +275,7 @@ function EditForm({ form, setForm, categories, onSave, onCancel, onDelete }: any
         </select>
       </div>
       <div><Label>Price</Label><Input type="number" step="0.01" value={form.unit_price ?? 0} onChange={(e) => setForm({...form, unit_price: e.target.value})} /></div>
-      <div><Label>Days</Label><Input type="number" value={form.delivery_days ?? 1} onChange={(e) => setForm({...form, delivery_days: e.target.value})} /></div>
+      <ServiceDeliveryEditor form={form} setForm={setForm} />
       <div><Label>Slug</Label><Input value={form.slug ?? ""} onChange={(e) => setForm({...form, slug: e.target.value})} placeholder="auto from name" /></div>
       <div className="md:col-span-4"><Label>Description</Label><Input value={form.description ?? ""} onChange={(e) => setForm({...form, description: e.target.value})} /></div>
       <label className="flex items-end gap-2 text-sm"><input type="checkbox" checked={!!form.active} onChange={(e) => setForm({...form, active: e.target.checked})} /> Active</label>
