@@ -895,8 +895,10 @@ export type Database = {
       services: {
         Row: {
           active: boolean
+          calculation_field: string | null
           category: string
           created_at: string
+          delivery_config: Json | null
           delivery_days: number
           description: string | null
           id: string
@@ -913,8 +915,10 @@ export type Database = {
         }
         Insert: {
           active?: boolean
+          calculation_field?: string | null
           category: string
           created_at?: string
+          delivery_config?: Json | null
           delivery_days: number
           description?: string | null
           id?: string
@@ -931,8 +935,10 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          calculation_field?: string | null
           category?: string
           created_at?: string
+          delivery_config?: Json | null
           delivery_days?: number
           description?: string | null
           id?: string
