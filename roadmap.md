@@ -1,4 +1,4 @@
-- [ ] Single-source pricing and service pricing updates
-- [ ] Upload progress
-- [ ] Admin delivery controls and stored rules
-- [ ] Verification
+- [x] Single-source pricing and service pricing updates
+- [x] Upload progress
+- [x] Admin delivery controls and stored rules
+- [x] Verification: shared-rule tests and Website Copywriting browser checks
