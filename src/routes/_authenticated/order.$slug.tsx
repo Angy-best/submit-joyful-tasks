@@ -677,7 +677,7 @@ function OrderPage() {
           <p className="mt-2 text-muted-foreground max-w-xl">{service.description}</p>
         </div>
         <div className="text-right text-sm">
-          <p className="inline-flex items-center gap-1 text-muted-foreground"><Clock className="h-3 w-3" /> {deliveryDays} day delivery</p>
+          <p className="inline-flex items-center gap-1 text-muted-foreground"><Clock className="h-3 w-3" /> {deliveryDays} days standard delivery</p>
         </div>
       </div>
 
@@ -763,7 +763,7 @@ function OrderPage() {
             </div>
             {sizeError && <p className="text-xs text-destructive">{sizeError}</p>}
             <div className="text-xs text-muted-foreground">
-              Delivery: {deliveryDays} days · Expected {formatLongDate(expected)}
+              Delivery: {deliveryDays} days standard delivery · Expected {formatLongDate(expected)}
             </div>
           </Card>
           <Card className={`p-4 text-sm flex items-center justify-between ${canAfford ? "" : "border-destructive/60"}`}>

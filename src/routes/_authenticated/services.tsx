@@ -151,7 +151,7 @@ function ServicesPage() {
                     <p className="font-medium">{s.name}</p>
                     <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{s.description}</p>
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
-                      <span className="inline-flex items-center gap-1 text-muted-foreground text-xs"><Clock className="h-3 w-3" />{s.delivery_days} day delivery</span>
+                      <span className="inline-flex items-center gap-1 text-muted-foreground text-xs"><Clock className="h-3 w-3" />{s.delivery_days} days standard delivery</span>
 
                     </div>
 
