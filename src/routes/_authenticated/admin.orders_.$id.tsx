@@ -89,6 +89,16 @@ function AdminOrderDetail() {
   const listRevs = useServerFn(listOrderRevisions);
   const submitRev = useServerFn(adminSubmitRevision);
   const { data: revisions } = useQuery({ queryKey: ["admin-order-revisions", id], queryFn: () => listRevs({ data: { orderId: id } }) });
+  // Used only to mark which attached file is the compulsory one for this task.
+  const serviceId = (data as any)?.order?.service_id as string | undefined;
+  const { data: orderService } = useQuery({
+    queryKey: ["admin-order-service", serviceId],
+    enabled: !!serviceId,
+    queryFn: async () => {
+      const { data: row } = await supabase.from("services").select("*").eq("id", serviceId!).maybeSingle();
+      return row;
+    },
+  });
 
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
