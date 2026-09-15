@@ -10,7 +10,8 @@ export const deliverySchema = z.object({
   if (v.mode !== 'dynamic') return;
   let next = 1;
   for (const t of v.tiers) { if(t.from !== next || t.to < t.from) ctx.addIssue({code:'custom',message:'Delivery ranges must be consecutive and non-overlapping'}); next=t.to+1; }
-  if(!v.tiers.length || (v.max && next-1 < v.max)) ctx.addIssue({code:'custom',message:'Delivery ranges must cover the maximum order size'});
+  // Only the opening ranges are stored. Anything larger follows the same pattern.
+  if(!v.tiers.length) ctx.addIssue({code:'custom',message:'Add at least one delivery range'});
 });
 export type DeliveryConfig = z.infer<typeof deliverySchema>;
 type Service = {slug:string; pricing_model:string; required_fields?:string[]; calculation_field?:string|null; delivery_days:number; delivery_config?:unknown};
@@ -52,5 +53,10 @@ export function serviceQuantity(s:Service, input:{length?:number;inputText?:stri
  if(files.length!==1) return 0;
  return source==='audio_upload'||source==='video_upload' ? files[0].durationMinutes||0 : files[0].pageCount||0;
 }
-export function serviceDays(s:Service,q:number) {const c=configFor(s); return c.mode==='fixed'?c.days:c.mode==='special'?c.days*q:c.tiers.find(t=>q>=t.from&&q<=t.to)?.days||c.days;}
+export function serviceDays(s:Service,q:number) {
+ const c=configFor(s);
+ if(c.mode==='fixed') return c.days;
+ if(c.mode==='special') return c.days*q;
+ return c.tiers.find(t=>q>=t.from&&q<=t.to)?.days ?? extrapolateDays(c.tiers,q,c.days);
+}
 export function serviceSizeError(s:Service,q:number) {const c=configFor(s);return c.max&&q>c.max?`Maximum order size is ${c.max} ${c.unit}`:null;}
