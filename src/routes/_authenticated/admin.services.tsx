@@ -275,12 +275,17 @@ function EditForm({ form, setForm, categories, onSave, onCancel, onDelete }: any
         </select>
       </div>
       <div><Label>Price</Label><Input type="number" step="0.01" value={form.unit_price ?? 0} onChange={(e) => setForm({...form, unit_price: e.target.value})} /></div>
-      <ServiceDeliveryEditor form={form} setForm={setForm} />
       <div><Label>Slug</Label><Input value={form.slug ?? ""} onChange={(e) => setForm({...form, slug: e.target.value})} placeholder="auto from name" /></div>
       <div className="md:col-span-4"><Label>Description</Label><Input value={form.description ?? ""} onChange={(e) => setForm({...form, description: e.target.value})} /></div>
       <label className="flex items-end gap-2 text-sm"><input type="checkbox" checked={!!form.active} onChange={(e) => setForm({...form, active: e.target.checked})} /> Active</label>
       <div className="md:col-span-6">
         <FieldsManager form={form} setForm={setForm} />
+      </div>
+      <div className="md:col-span-6 rounded-md border border-border p-3">
+        <Label className="text-sm">Delivery settings</Label>
+        <div className="mt-2 grid gap-2 md:grid-cols-6">
+          <ServiceDeliveryEditor form={form} setForm={setForm} />
+        </div>
       </div>
       <div className="flex items-end gap-2 flex-wrap md:col-span-6">
         <Button size="sm" onClick={onSave}>Save</Button>
