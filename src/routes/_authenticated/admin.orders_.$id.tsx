@@ -180,6 +180,7 @@ function AdminOrderDetail() {
   const o = data.order;
   const p = data.profile;
   const attachments: any[] = Array.isArray(o.attachments) ? o.attachments : [];
+  const attachmentGroups = groupAttachments(attachments, orderService ? sourceFor(orderService as any) : null);
   const completedFiles: any[] = Array.isArray((o as any).completed_files) ? (o as any).completed_files : [];
   const model = o.pricing_model as PricingModel;
   const isCompleted = (o.status as string) === "completed";
