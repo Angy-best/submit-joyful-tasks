@@ -18,6 +18,8 @@ import { preparePdfDownload, saveDownloadUrl } from "@/lib/pdf-download";
 import { ArrowLeft, RefreshCcw, Download, File as FileIcon, Paperclip, Trash2, AlertTriangle, Star } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { submitTaskReview } from "@/lib/task-reviews.functions";
+import { groupAttachments } from "@/lib/attachment-groups";
+import { sourceFor } from "@/lib/service-rules";
 
 function statusTone(status: string) {
   if (status === "completed") return "bg-green-500/15 text-green-600 dark:text-green-400";
@@ -74,6 +76,15 @@ function OrderDetail() {
   const { data: revisions } = useQuery({
     queryKey: ["order-revisions", id],
     queryFn: () => listRevisions({ data: { orderId: id } }),
+  });
+  // Used only to mark which attached file is the compulsory one for this task.
+  const { data: orderService } = useQuery({
+    queryKey: ["order-service", (order as any)?.service_id],
+    enabled: !!(order as any)?.service_id,
+    queryFn: async () => {
+      const { data } = await supabase.from("services").select("*").eq("id", (order as any).service_id).maybeSingle();
+      return data;
+    },
   });
 
   async function uploadTo(file: File): Promise<Attach | null> {
