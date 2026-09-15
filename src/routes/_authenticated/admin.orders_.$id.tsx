@@ -14,6 +14,8 @@ import { RichTextView, RichTextEditor, richTextToPlain, sanitizeRichText } from 
 import { generateDeliverablePdf } from "@/lib/deliverable";
 import { preparePdfDownload, saveDownloadUrl } from "@/lib/pdf-download";
 import { ArrowLeft, Download, File as FileIcon, Paperclip, Trash2, RefreshCcw, XCircle, Copy } from "lucide-react";
+import { groupAttachments } from "@/lib/attachment-groups";
+import { sourceFor } from "@/lib/service-rules";
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -268,22 +270,31 @@ function AdminOrderDetail() {
           <Card className="p-5">
             <h3 className="font-display text-lg mb-3">Customer attachments</h3>
             {attachments.length === 0 && <p className="text-sm text-muted-foreground">None.</p>}
-            <ul className="space-y-2">
-              {attachments.map((a, i) => (
-                <li key={i} className="grid grid-cols-1 gap-3 rounded-md border border-border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    <div className="min-w-0 flex-1">
-                      <p className="overflow-wrap-anywhere text-sm">{a.name}</p>
-                      <p className="overflow-wrap-anywhere text-xs text-muted-foreground">{a.mime ?? "file"}{a.size ? ` · ${(a.size / 1024).toFixed(0)} KB` : ""}</p>
-                    </div>
-                  </div>
-                  <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => download(a.path, a.name)}>
-                    <Download className="h-4 w-4 mr-1" /> Download
-                  </Button>
-                </li>
+            <div className="space-y-4">
+              {attachmentGroups.map((group) => (
+                <div key={group.field}>
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                    {group.isMain ? `Main file * · ${group.label}` : group.label}
+                  </p>
+                  <ul className="mt-1 space-y-2">
+                    {group.items.map((a: any, i: number) => (
+                      <li key={i} className="grid grid-cols-1 gap-3 rounded-md border border-border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                        <div className="flex min-w-0 items-start gap-3">
+                          <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                          <div className="min-w-0 flex-1">
+                            <p className="overflow-wrap-anywhere text-sm">{a.name}</p>
+                            <p className="overflow-wrap-anywhere text-xs text-muted-foreground">{a.mime ?? "file"}{a.size ? ` · ${(a.size / 1024).toFixed(0)} KB` : ""}</p>
+                          </div>
+                        </div>
+                        <Button size="sm" variant="outline" className="justify-self-start sm:justify-self-end" onClick={() => download(a.path, a.name)}>
+                          <Download className="h-4 w-4 mr-1" /> Download
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ))}
-            </ul>
+            </div>
           </Card>
 
           {/* Revision requests — newest first, on top */}
