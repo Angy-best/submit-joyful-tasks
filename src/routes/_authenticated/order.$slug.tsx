@@ -484,17 +484,34 @@ function OrderPage() {
     return fieldDeterminesPrice(field) ? 1 : 5;
   }
 
+  // Files go straight to storage. Nothing is read, converted or compressed first,
+  // and the file itself never passes through the app server or the database.
   async function uploadToStorage(file: File, path: string, accessToken: string, onProgress: (value: number) => void) {
     const projectUrl = import.meta.env.VITE_SUPABASE_URL;
     const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
     if (!projectUrl || !publishableKey) throw new Error("Upload service is unavailable");
+
+    // Small files: one direct request is quicker than opening a resumable session.
+    if (file.size <= 6 * 1024 * 1024) {
+      onProgress(10);
+      const { error } = await supabase.storage
+        .from("order-uploads")
+        .upload(path, file, { upsert: false, contentType: file.type || "application/octet-stream" });
+      if (error) throw error;
+      onProgress(100);
+      return;
+    }
+
+    // Long audio and video: resumable transfer in 6 MB parts, retried on a drop.
+    // Storage streams each part, so hour-long media never loads fully into memory.
     await new Promise<void>((resolve, reject) => {
       const transfer = new TusUpload(file, {
         endpoint: `${projectUrl}/storage/v1/upload/resumable`,
-        retryDelays: [0, 1000, 3000, 5000],
+        retryDelays: [0, 1000, 3000, 5000, 10000, 20000],
         chunkSize: 6 * 1024 * 1024,
         uploadDataDuringCreation: true,
         removeFingerprintOnSuccess: true,
+        storeFingerprintForResuming: true,
         headers: { authorization: `Bearer ${accessToken}`, apikey: publishableKey },
         metadata: { bucketName: "order-uploads", objectName: path, contentType: file.type || "application/octet-stream", cacheControl: "3600" },
         onProgress: (sent, total) => onProgress(total ? Math.floor(sent / total * 100) : 0),

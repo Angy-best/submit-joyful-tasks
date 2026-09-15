@@ -18,6 +18,8 @@ import { preparePdfDownload, saveDownloadUrl } from "@/lib/pdf-download";
 import { ArrowLeft, RefreshCcw, Download, File as FileIcon, Paperclip, Trash2, AlertTriangle, Star } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { submitTaskReview } from "@/lib/task-reviews.functions";
+import { groupAttachments } from "@/lib/attachment-groups";
+import { sourceFor } from "@/lib/service-rules";
 
 function statusTone(status: string) {
   if (status === "completed") return "bg-green-500/15 text-green-600 dark:text-green-400";
@@ -75,6 +77,15 @@ function OrderDetail() {
     queryKey: ["order-revisions", id],
     queryFn: () => listRevisions({ data: { orderId: id } }),
   });
+  // Used only to mark which attached file is the compulsory one for this task.
+  const { data: orderService } = useQuery({
+    queryKey: ["order-service", (order as any)?.service_id],
+    enabled: !!(order as any)?.service_id,
+    queryFn: async () => {
+      const { data } = await supabase.from("services").select("*").eq("id", (order as any).service_id).maybeSingle();
+      return data;
+    },
+  });
 
   async function uploadTo(file: File): Promise<Attach | null> {
     const { data: auth } = await supabase.auth.getUser();
@@ -127,6 +138,7 @@ function OrderDetail() {
   if (!order) return <AppShell><p>Loading…</p></AppShell>;
   const model = order.pricing_model as PricingModel;
   const deliverables: any[] = Array.isArray((order as any).completed_files) ? (order as any).completed_files : [];
+  const attachmentGroups = groupAttachments((order as any).attachments, orderService ? sourceFor(orderService as any) : null);
   const revs = revisions ?? [];
   const used = order.revision_count ?? 0;
   const MAX = 3, FREE = 1, WINDOW_DAYS = 7;
@@ -347,6 +359,37 @@ function OrderDetail() {
             )}
 
           </Card>
+
+          {attachmentGroups.length > 0 && (
+            <Card className="p-5">
+              <h3 className="font-display text-lg">Files you sent</h3>
+              <p className="text-sm text-muted-foreground">Everything you attached to this task, listed by category.</p>
+              <div className="mt-3 space-y-4">
+                {attachmentGroups.map((group) => (
+                  <div key={group.field}>
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                      {group.label}{group.isMain ? " *" : ""}
+                    </p>
+                    <ul className="mt-1 space-y-1">
+                      {group.items.map((f: any, i: number) => (
+                        <li key={i} className="flex min-w-0 items-start gap-2 rounded-md border border-border p-2 text-sm">
+                          <FileIcon className="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground" />
+                          <span className="min-w-0 flex-1 overflow-wrap-anywhere">
+                            {f.name}
+                            <span className="text-xs text-muted-foreground">
+                              {f.size ? ` · ${(f.size / 1024).toFixed(0)} KB` : ""}
+                              {f.durationMinutes ? ` · ${f.durationMinutes} min` : ""}
+                              {f.pageCount ? ` · ${f.pageCount} page${f.pageCount === 1 ? "" : "s"}` : ""}
+                            </span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
 
           {(orderMessages ?? []).length > 0 && (
             <Card className="p-5">

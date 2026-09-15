@@ -10,7 +10,8 @@ export const deliverySchema = z.object({
   if (v.mode !== 'dynamic') return;
   let next = 1;
   for (const t of v.tiers) { if(t.from !== next || t.to < t.from) ctx.addIssue({code:'custom',message:'Delivery ranges must be consecutive and non-overlapping'}); next=t.to+1; }
-  if(!v.tiers.length || (v.max && next-1 < v.max)) ctx.addIssue({code:'custom',message:'Delivery ranges must cover the maximum order size'});
+  // Only the opening ranges are stored. Anything larger follows the same pattern.
+  if(!v.tiers.length) ctx.addIssue({code:'custom',message:'Add at least one delivery range'});
 });
 export type DeliveryConfig = z.infer<typeof deliverySchema>;
 type Service = {slug:string; pricing_model:string; required_fields?:string[]; calculation_field?:string|null; delivery_days:number; delivery_config?:unknown};
@@ -22,11 +23,23 @@ export function sourceFor(s: Service): string {
  if(s.pricing_model==='per_word' && !s.required_fields?.includes('length')) return 'input_text';
  return s.required_fields?.includes('length') ? 'length' : 'fixed';
 }
+// Only the first few ranges are stored. They set the pattern (range size and the
+// days step) and everything above the last range follows that same pattern.
+export const TIER_PREVIEW_COUNT = 5;
 export function configFor(s: Service): DeliveryConfig {
  const parsed=deliverySchema.safeParse(s.delivery_config); if(parsed.success) return parsed.data;
  const r=DELIVERY_RULES[s.slug];
  if(!r) return {mode:'fixed',unit:'pages',days:s.delivery_days,max:null,tiers:[]};
- return {mode:'dynamic',unit:r.unit,days:r.baseDays,max:r.max,tiers:Array.from({length:Math.ceil(r.max/r.step)},(_,i)=>({from:i*r.step+1,to:Math.min((i+1)*r.step,r.max),days:r.baseDays+i*r.incrementDays}))};
+ const count=Math.min(TIER_PREVIEW_COUNT,Math.ceil(r.max/r.step));
+ return {mode:'dynamic',unit:r.unit,days:r.baseDays,max:r.max,tiers:Array.from({length:count},(_,i)=>({from:i*r.step+1,to:Math.min((i+1)*r.step,r.max),days:r.baseDays+i*r.incrementDays}))};
+}
+/** Days for a quantity past the last stored range, by continuing its pattern. */
+function extrapolateDays(tiers:DeliveryConfig['tiers'],q:number,fallback:number):number {
+ const last=tiers.at(-1); if(!last) return fallback;
+ const previous=tiers.at(-2);
+ const size=Math.max(1,last.to-last.from+1);
+ const step=previous?Math.max(1,last.days-previous.days):Math.max(1,last.days);
+ return last.days+Math.ceil((q-last.to)/size)*step;
 }
 export function selectedPages(raw?:string): string[] { try {const a=JSON.parse(raw||'[]'); return Array.isArray(a)? [...new Set(a.filter((v:unknown)=>typeof v==='string'&&v.trim()).map((v:string)=>v.trim()))] as string[]:[];} catch{return [];} }
 export function serviceQuantity(s:Service, input:{length?:number;inputText?:string;extras?:Record<string,string>;attachments?:{field:string;durationMinutes?:number;pageCount?:number}[]}):number {
@@ -40,5 +53,10 @@ export function serviceQuantity(s:Service, input:{length?:number;inputText?:stri
  if(files.length!==1) return 0;
  return source==='audio_upload'||source==='video_upload' ? files[0].durationMinutes||0 : files[0].pageCount||0;
 }
-export function serviceDays(s:Service,q:number) {const c=configFor(s); return c.mode==='fixed'?c.days:c.mode==='special'?c.days*q:c.tiers.find(t=>q>=t.from&&q<=t.to)?.days||c.days;}
+export function serviceDays(s:Service,q:number) {
+ const c=configFor(s);
+ if(c.mode==='fixed') return c.days;
+ if(c.mode==='special') return c.days*q;
+ return c.tiers.find(t=>q>=t.from&&q<=t.to)?.days ?? extrapolateDays(c.tiers,q,c.days);
+}
 export function serviceSizeError(s:Service,q:number) {const c=configFor(s);return c.max&&q>c.max?`Maximum order size is ${c.max} ${c.unit}`:null;}
