@@ -78,7 +78,7 @@ export function PricingTableDialog({ trigger }: { trigger: React.ReactNode }) {
         </div>
         {isLoading && <p className="text-sm text-muted-foreground">Loading pricing…</p>}
         {!isLoading && grouped.length === 0 && (
-          <p className="text-sm text-muted-foreground">No active services.</p>
+          <p className="text-sm text-muted-foreground">{search ? "No services match your search." : "No active services."}</p>
         )}
         <div className="space-y-6">
           {grouped.map(([category, rows]) => (

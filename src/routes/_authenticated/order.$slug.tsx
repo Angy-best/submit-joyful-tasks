@@ -516,6 +516,7 @@ function OrderPage() {
     // Long audio and video: resumable transfer in 6 MB parts, retried on a drop.
     // Storage streams each part, so hour-long media never loads fully into memory.
     await new Promise<void>((resolve, reject) => {
+      let cancelled = false;
       const transfer = new TusUpload(file, {
         endpoint: `${projectUrl}/storage/v1/upload/resumable`,
         retryDelays: [0, 1000, 3000, 5000, 10000, 20000],
@@ -527,9 +528,15 @@ function OrderPage() {
         metadata: { bucketName: "order-uploads", objectName: path, contentType: file.type || "application/octet-stream", cacheControl: "3600" },
         onProgress: (sent, total) => onProgress(total ? Math.floor(sent / total * 100) : 0),
         onError: reject,
-        onSuccess: () => resolve(),
+        onSuccess: () => { if (!cancelled) resolve(); },
       });
-      activeUploads.current[field] = { abort: () => { void transfer.abort(true); }, path };
+      activeUploads.current[field] = {
+        abort: () => {
+          cancelled = true;
+          void transfer.abort(true).finally(() => reject(new Error("UPLOAD_CANCELLED")));
+        },
+        path,
+      };
       transfer.findPreviousUploads().then((previous) => {
         if (previous[0]) transfer.resumeFromPreviousUpload(previous[0]);
         transfer.start();

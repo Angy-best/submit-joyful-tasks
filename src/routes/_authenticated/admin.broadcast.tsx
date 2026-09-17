@@ -45,6 +45,7 @@ function MessageBroadcastCard() {
   const [color, setColor] = useState("#3b82f6");
   const [ctaLabel, setCtaLabel] = useState("");
   const [ctaHref, setCtaHref] = useState("");
+  const [userUrl, setUserUrl] = useState("");
   const [files, setFiles] = useState<Attachment[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -72,11 +73,11 @@ function MessageBroadcastCard() {
         target, user_ids: target === "specific" ? selected : undefined,
         subject: subject || undefined, body,
         category: category || undefined, color: color || undefined,
-        cta_label: ctaLabel || undefined, cta_href: ctaHref || undefined,
+        cta_label: ctaLabel || undefined, cta_href: userUrl.trim() || ctaHref || undefined,
         files: files.length > 0 ? files : undefined,
       } });
       toast.success(`Sent to ${res.sent} user${res.sent === 1 ? "" : "s"}`);
-      setSubject(""); setBody(""); setCtaLabel(""); setCtaHref(""); setCategory(""); setSelected([]); setFiles([]);
+      setSubject(""); setBody(""); setCtaLabel(""); setCtaHref(""); setUserUrl(""); setCategory(""); setSelected([]); setFiles([]);
     } catch (err: any) { toast.error(err?.message ?? "Could not send"); }
     finally { setBusy(false); }
   }
@@ -144,6 +145,17 @@ function MessageBroadcastCard() {
               ]}
             />
           </div>
+        </div>
+        <div>
+          <Label htmlFor="message-user-url">User URL (optional)</Label>
+          <Input
+            id="message-user-url"
+            type="url"
+            value={userUrl}
+            onChange={(event) => setUserUrl(event.target.value)}
+            placeholder="https://example.com/page"
+          />
+          <p className="mt-1 text-xs text-muted-foreground">When entered, this replaces the selected button destination.</p>
         </div>
         <div>
           <Label>Attachments (optional)</Label>
