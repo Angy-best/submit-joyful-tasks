@@ -27,6 +27,7 @@ function WalletPage() {
   const loadOptions = useServerFn(getTopupOptions);
   const begin = useServerFn(startTopup);
   const [selected, setSelected] = useState<number | null>(null);
+  const [customAmount, setCustomAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const [agreeWallet, setAgreeWallet] = useState(false);
 
@@ -85,10 +86,6 @@ function WalletPage() {
         payment_options: "card,banktransfer,ussd",
         customer: res.customer,
         meta: res.meta,
-        customizations: {
-          title: "Submit Tasks",
-          description: `Wallet top-up ${formatUsd(res.amount)}`,
-        },
         callback: async (payload: any) => {
           try { (window as any).FlutterwaveCheckout?.close?.(); } catch { /* ignore */ }
           try { payload?.close?.(); } catch { /* ignore */ }
@@ -116,8 +113,16 @@ function WalletPage() {
     <AddFundsForm
       testMode={Boolean(topupOptions?.testMode)}
       options={topupOptions?.options ?? []}
+      min={Number(topupOptions?.min ?? 5)}
+      max={Number(topupOptions?.max ?? 7000)}
       selected={selected}
-      setSelected={setSelected}
+      setSelected={(value) => { setSelected(value); setCustomAmount(""); }}
+      customAmount={customAmount}
+      setCustomAmount={(value) => {
+        setCustomAmount(value);
+        const amount = Number(value);
+        setSelected(Number.isFinite(amount) && amount > 0 ? amount : null);
+      }}
       busy={busy}
       handleAdd={handleAdd}
       agree={agreeWallet}
@@ -177,10 +182,12 @@ function loadFlutterwaveInline(): Promise<void> {
 
 
 
-function AddFundsForm({ options, testMode, selected, setSelected, busy, handleAdd, agree, setAgree }: {
+function AddFundsForm({ options, min, max, testMode, selected, setSelected, customAmount, setCustomAmount, busy, handleAdd, agree, setAgree }: {
   options: { amount: number; available: boolean }[];
+  min: number; max: number;
   testMode?: boolean;
   selected: number | null; setSelected: (v: number) => void;
+  customAmount: string; setCustomAmount: (v: string) => void;
   busy: boolean; handleAdd: () => void;
   agree: boolean; setAgree: (v: boolean) => void;
 }) {
@@ -213,6 +220,23 @@ function AddFundsForm({ options, testMode, selected, setSelected, busy, handleAd
 
             ))}
           </div>
+        </div>
+
+        <div>
+          <Label htmlFor="custom-wallet-amount">Or enter an amount (USD)</Label>
+          <Input
+            id="custom-wallet-amount"
+            type="number"
+            inputMode="decimal"
+            min={min}
+            max={max}
+            step="0.01"
+            value={customAmount}
+            onChange={(event) => setCustomAmount(event.target.value)}
+            placeholder={`${formatUsd(min)} to ${formatUsd(max)}`}
+            className="mt-2"
+          />
+          <p className="mt-1 text-xs text-muted-foreground">Minimum {formatUsd(min)}, maximum {formatUsd(max)}.</p>
         </div>
 
         {selected ? (

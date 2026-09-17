@@ -1,7 +1,6 @@
-// Fixed wallet top-up amounts, charged through Flutterwave Inline.
-// There is deliberately no free-entry amount. Payment flows are rehearsed with
-// test mode instead of a small live amount.
-export const TOPUP_AMOUNTS = [5, 10, 25, 50, 100, 250, 500] as const;
+// Suggested wallet top-up amounts. Users may also enter any amount within the
+// administrator's configured minimum and maximum.
+export const TOPUP_AMOUNTS = [5, 10, 25, 50, 100, 250, 500, 750, 1000] as const;
 
 export const TOPUP_CURRENCY = "USD";
 
