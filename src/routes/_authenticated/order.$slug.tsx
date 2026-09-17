@@ -309,6 +309,7 @@ function OrderPage() {
   const [uploadingFields, setUploadingFields] = useState<FieldKey[]>([]);
   const isUploading = uploadingFields.length > 0;
   const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
+  const activeUploads = useRef<Partial<Record<FieldKey, { abort: () => void; path: string }>>>({});
   const [busy, setBusy] = useState(false);
   const [extras, setExtras] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<PreviewFile | null>(null);
@@ -486,25 +487,36 @@ function OrderPage() {
 
   // Files go straight to storage. Nothing is read, converted or compressed first,
   // and the file itself never passes through the app server or the database.
-  async function uploadToStorage(file: File, path: string, accessToken: string, onProgress: (value: number) => void) {
+  async function uploadToStorage(file: File, path: string, accessToken: string, field: FieldKey, onProgress: (value: number) => void) {
     const projectUrl = import.meta.env.VITE_SUPABASE_URL;
     const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
     if (!projectUrl || !publishableKey) throw new Error("Upload service is unavailable");
 
     // Small files: one direct request is quicker than opening a resumable session.
     if (file.size <= 6 * 1024 * 1024) {
-      onProgress(10);
-      const { error } = await supabase.storage
-        .from("order-uploads")
-        .upload(path, file, { upsert: false, contentType: file.type || "application/octet-stream" });
-      if (error) throw error;
-      onProgress(100);
+      await new Promise<void>((resolve, reject) => {
+        const request = new XMLHttpRequest();
+        activeUploads.current[field] = { abort: () => request.abort(), path };
+        request.open("POST", `${projectUrl}/storage/v1/object/order-uploads/${path.split("/").map(encodeURIComponent).join("/")}`);
+        request.setRequestHeader("authorization", `Bearer ${accessToken}`);
+        request.setRequestHeader("apikey", publishableKey);
+        request.setRequestHeader("content-type", file.type || "application/octet-stream");
+        request.setRequestHeader("x-upsert", "false");
+        request.upload.onprogress = (event) => onProgress(event.lengthComputable ? Math.floor(event.loaded / event.total * 100) : 0);
+        request.onload = () => request.status >= 200 && request.status < 300
+          ? resolve()
+          : reject(new Error("Upload failed. Please try again."));
+        request.onerror = () => reject(new Error("Upload failed. Please try again."));
+        request.onabort = () => reject(new Error("UPLOAD_CANCELLED"));
+        request.send(file);
+      });
       return;
     }
 
     // Long audio and video: resumable transfer in 6 MB parts, retried on a drop.
     // Storage streams each part, so hour-long media never loads fully into memory.
     await new Promise<void>((resolve, reject) => {
+      let cancelled = false;
       const transfer = new TusUpload(file, {
         endpoint: `${projectUrl}/storage/v1/upload/resumable`,
         retryDelays: [0, 1000, 3000, 5000, 10000, 20000],
@@ -516,8 +528,15 @@ function OrderPage() {
         metadata: { bucketName: "order-uploads", objectName: path, contentType: file.type || "application/octet-stream", cacheControl: "3600" },
         onProgress: (sent, total) => onProgress(total ? Math.floor(sent / total * 100) : 0),
         onError: reject,
-        onSuccess: () => resolve(),
+        onSuccess: () => { if (!cancelled) resolve(); },
       });
+      activeUploads.current[field] = {
+        abort: () => {
+          cancelled = true;
+          void transfer.abort(true).finally(() => reject(new Error("UPLOAD_CANCELLED")));
+        },
+        path,
+      };
       transfer.findPreviousUploads().then((previous) => {
         if (previous[0]) transfer.resumeFromPreviousUpload(previous[0]);
         transfer.start();
@@ -568,7 +587,7 @@ function OrderPage() {
       // committed only when both have succeeded.
       const [metadataResult, uploadResult] = await Promise.allSettled([
         detect,
-        uploadToStorage(file, path, session.access_token, value => setUploadProgress(current => ({...current, [field]: value}))),
+        uploadToStorage(file, path, session.access_token, field, value => setUploadProgress(current => ({...current, [field]: value}))),
       ]);
       if (uploadResult.status === "rejected") throw uploadResult.reason;
       if (metadataResult.status === "rejected") {
@@ -582,8 +601,14 @@ function OrderPage() {
         { field, path, name: file.name, size: file.size, mime: file.type || "", ...meta },
       ]);
     } catch (e: any) {
-      toast.error(e?.message ?? "Upload failed");
+      if (e?.message !== "UPLOAD_CANCELLED") toast.error(e?.message ?? "Upload failed");
     } finally {
+      delete activeUploads.current[field];
+      setUploadProgress((current) => {
+        const next = { ...current };
+        delete next[field];
+        return next;
+      });
       setUploadingFields((current) => {
         const next = [...current];
         const at = next.indexOf(field);
@@ -592,6 +617,20 @@ function OrderPage() {
       });
       if (previousPath) supabase.storage.from("order-uploads").remove([previousPath]).catch(() => {});
     }
+  }
+
+  async function cancelUpload(field: FieldKey) {
+    const active = activeUploads.current[field];
+    if (!active) return;
+    active.abort();
+    delete activeUploads.current[field];
+    setUploadingFields((current) => current.filter((value) => value !== field));
+    setUploadProgress((current) => {
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+    await supabase.storage.from("order-uploads").remove([active.path]).catch(() => {});
   }
 
   async function removeAttachment(idx: number) {
@@ -687,14 +726,12 @@ function OrderPage() {
       <Button variant="ghost" size="sm" onClick={() => navigate({ to: "/services" })} className="mb-3 -ml-2 gap-1">
         <ArrowLeft className="h-4 w-4" /> Back to services
       </Button>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 sm:flex sm:flex-wrap sm:justify-between">
+        <div className="min-w-0">
           <p className="text-xs uppercase tracking-wide text-muted-foreground">{service.category}</p>
-          <h1 className="font-display text-4xl">{service.name}</h1>
-          <p className="mt-2 text-muted-foreground max-w-xl">{service.description}</p>
-        </div>
-        <div className="text-right text-sm">
-          <p className="inline-flex items-center gap-1 text-muted-foreground"><Clock className="h-3 w-3" /> {deliveryDays} days standard delivery</p>
+          <h1 className="break-words font-display text-4xl">{service.name}</h1>
+          <p className="mt-2 max-w-xl text-muted-foreground">{service.description}</p>
+          <p className="mt-2 inline-flex items-center gap-1 text-sm text-muted-foreground"><Clock className="h-3 w-3" /> {service.delivery_days} {service.delivery_days === 1 ? "day" : "days"} standard delivery</p>
         </div>
       </div>
 
@@ -725,6 +762,7 @@ function OrderPage() {
                 onPreview={previewAttachment}
                 uploading={uploadingFields.includes(f)}
                 progress={uploadProgress[f] ?? 0}
+                onCancelUpload={cancelUpload}
               />
               {f === "brief_instructions" && (
                 <><ExtraFields specs={extrasSpec} values={extras} setValues={setExtras} slug={slug} />{pricingSource === "pages_selected" && <PageChoices value={extras.pages_selected} onChange={value => setExtras(current => ({...current, pages_selected:value}))} />}</>
@@ -780,7 +818,7 @@ function OrderPage() {
             </div>
             {sizeError && <p className="text-xs text-destructive">{sizeError}</p>}
             <div className="text-xs text-muted-foreground">
-              Delivery: {deliveryDays} days standard delivery · Expected {formatLongDate(expected)}
+              Delivery: {deliveryDays} {deliveryDays === 1 ? "day" : "days"} delivery · Expected {formatLongDate(expected)}
             </div>
           </Card>
           <Card className={`p-4 text-sm flex items-center justify-between ${canAfford ? "" : "border-destructive/60"}`}>
@@ -907,6 +945,7 @@ function FieldInput(props: {
   onPreview: (a: Attachment) => void;
   uploading: boolean;
   progress: number;
+  onCancelUpload: (field: FieldKey) => void;
 }) {
 
   const { field: f, required, slug } = props;
@@ -1010,12 +1049,13 @@ function FieldInput(props: {
   const canAddMore = mine.length < maxFiles;
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:flex-wrap">
         <Label>{label}</Label>
         {props.uploading && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
-            Uploading {props.progress}%
-          </span>
+          <div className="flex shrink-0 items-center gap-1">
+            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">Uploading {props.progress}%</span>
+            <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => props.onCancelUpload(f)} aria-label="Cancel upload" title="Cancel upload"><X className="h-4 w-4" /></Button>
+          </div>
         )}
       </div>
       {props.uploading && <progress aria-label="Upload progress" className="mt-2 w-full accent-primary" max={100} value={props.progress} />}
@@ -1030,9 +1070,9 @@ function FieldInput(props: {
           accept={accept}
           multiple={maxFiles > 1}
           disabled={props.uploading}
-          onChange={(e) => {
+          onChange={async (e) => {
             const files = Array.from(e.target.files ?? []).slice(0, maxFiles - mine.length);
-            files.forEach((file) => props.onUpload(f, file));
+            for (const file of files) await props.onUpload(f, file);
             e.currentTarget.value = "";
           }}
           className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium disabled:opacity-50"
@@ -1045,9 +1085,9 @@ function FieldInput(props: {
       {mine.length > 0 && (
         <ul className="mt-2 space-y-1">
           {mine.map(({ a, i }) => (
-            <li key={a.path} className="flex items-center justify-between gap-2 rounded border border-border bg-secondary/50 px-2 py-1 text-xs">
-              <span className="break-words min-w-0 flex-1">{a.name} <span className="text-muted-foreground">· {(a.size / 1024).toFixed(0)} KB{a.durationMinutes ? ` · ${a.durationMinutes} min` : ""}{a.pageCount ? ` · ${a.pageCount} page${a.pageCount === 1 ? "" : "s"}` : ""}</span></span>
-              <div className="flex shrink-0 items-center gap-2">
+            <li key={a.path} className="grid min-w-0 grid-cols-1 gap-2 rounded border border-border bg-secondary/50 px-2 py-2 text-xs sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+              <span className="min-w-0 overflow-wrap-anywhere">{a.name} <span className="text-muted-foreground">· {(a.size / 1024).toFixed(0)} KB{a.durationMinutes ? ` · ${a.durationMinutes} min` : ""}{a.pageCount ? ` · ${a.pageCount} page${a.pageCount === 1 ? "" : "s"}` : ""}</span></span>
+              <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
                 <button type="button" onClick={() => props.onPreview(a)} className="inline-flex items-center gap-1 text-primary hover:underline" aria-label="Preview file">
                   <Eye className="h-3 w-3" /> Preview
                 </button>

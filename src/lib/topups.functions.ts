@@ -15,12 +15,22 @@ export const getTopupOptions = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { getFlutterwaveKeys } = await import("@/lib/flutterwave.server");
     const { publicKey, testMode } = await getFlutterwaveKeys(supabaseAdmin);
+    const { data: limitsRow } = await supabaseAdmin
+      .from("app_settings")
+      .select("value")
+      .eq("key", "wallet_limits")
+      .maybeSingle();
+    const limits = (limitsRow as any)?.value ?? { min: 5, max: 7000 };
+    const min = Math.max(0, Number(limits.min) || 0);
+    const max = Math.max(min, Number(limits.max) || min);
     return {
       currency: TOPUP_CURRENCY,
       publicKey,
       testMode,
       configured: Boolean(publicKey),
-      options: TOPUP_AMOUNTS.map((a) => ({ amount: a, available: Boolean(publicKey) })),
+      min,
+      max,
+      options: TOPUP_AMOUNTS.map((a) => ({ amount: a, available: Boolean(publicKey) && a >= min && a <= max })),
     };
   });
 
@@ -29,11 +39,22 @@ export const startTopup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ amount: z.number() }).parse(i))
   .handler(async ({ data, context }) => {
-    if (!(TOPUP_AMOUNTS as readonly number[]).includes(data.amount)) throw new Error("Unsupported amount");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { getFlutterwaveKeys } = await import("@/lib/flutterwave.server");
     const { publicKey, testMode } = await getFlutterwaveKeys(supabaseAdmin);
     if (!publicKey) throw new Error("Payments are not configured yet. Please contact support.");
+
+    const { data: limitsRow } = await supabaseAdmin
+      .from("app_settings")
+      .select("value")
+      .eq("key", "wallet_limits")
+      .maybeSingle();
+    const limits = (limitsRow as any)?.value ?? { min: 5, max: 7000 };
+    const min = Math.max(0, Number(limits.min) || 0);
+    const max = Math.max(min, Number(limits.max) || min);
+    if (!Number.isFinite(data.amount) || data.amount < min || data.amount > max) {
+      throw new Error(`Enter an amount between $${min.toLocaleString()} and $${max.toLocaleString()}`);
+    }
 
 
 
@@ -78,7 +99,6 @@ export const startTopup = createServerFn({ method: "POST" })
         purpose: "Wallet Funding for creative, digital and professional services.",
         user_id: context.userId,
         wallet_id: (profile as any)?.user_code ?? "",
-        platform: "Signal Connect Africa",
         timestamp: new Date().toISOString(),
       },
     };

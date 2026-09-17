@@ -63,6 +63,7 @@ function ServicesPage() {
     const filtered = q
       ? deduped.filter(s =>
           (s.name ?? "").toLowerCase().includes(q) ||
+          (s.category ?? "").toLowerCase().includes(q) ||
           (s.description ?? "").toLowerCase().includes(q)
         )
       : deduped;
@@ -132,7 +133,7 @@ function ServicesPage() {
         <Input
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder="Search tasks by title or description…"
+          placeholder="Search by task, category, or description…"
           className="pl-9"
         />
       </div>

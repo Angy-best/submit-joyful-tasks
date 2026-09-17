@@ -185,6 +185,8 @@ function AdminOrderDetail() {
   const model = o.pricing_model as PricingModel;
   const isCompleted = (o.status as string) === "completed";
   const isRejected = (o.status as string) === "rejected";
+  const isCancelled = (o.status as string) === "cancelled";
+  const isClosed = isRejected || isCancelled;
   
 
   async function submitReject() {
@@ -213,7 +215,7 @@ function AdminOrderDetail() {
           <p className="break-words text-sm font-mono text-muted-foreground">{o.order_code}</p>
         </div>
         <div className="flex items-center gap-2">
-          {(o.status as string) !== "rejected" && !isCompleted && (
+          {!isClosed && !isCompleted && (
             <Button variant="destructive" size="sm" onClick={() => setRejectConfirmOpen(true)}>
               <XCircle className="h-4 w-4 mr-1" /> Reject order
             </Button>
@@ -356,7 +358,7 @@ function AdminOrderDetail() {
                         )}
                         <p className="mt-2 text-xs text-muted-foreground">Delivered {new Date(r.admin_replied_at).toLocaleString()}</p>
                       </>
-                    ) : !isRejected ? (
+                    ) : !isClosed ? (
                       <RevisionSubmitForm
                         orderId={id}
                         revisionId={r.id}
@@ -371,7 +373,7 @@ function AdminOrderDetail() {
           )}
 
           {/* Previously submitted deliverables — shown alongside pending/delivered revisions so admin can see original context */}
-          {!isCompleted && !isRejected && (revisions ?? []).length > 0 && (completedFiles.length > 0 || (Array.isArray(data.messages) && data.messages.some((m: any) => m.is_admin))) && (
+          {!isCompleted && !isClosed && (revisions ?? []).length > 0 && (completedFiles.length > 0 || (Array.isArray(data.messages) && data.messages.some((m: any) => m.is_admin))) && (
             <Card className="p-5">
               <h3 className="font-display text-lg">Previously submitted</h3>
               <p className="text-sm text-muted-foreground">Original delivery for reference.</p>
@@ -411,12 +413,12 @@ function AdminOrderDetail() {
 
 
 
-          {isRejected ? (
+          {isClosed ? (
             <Card className="p-5 select-none opacity-90">
-              <div className="inline-block rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-medium text-red-600 dark:text-red-400">Rejected</div>
-              <h3 className="mt-2 font-display text-lg">Order rejected</h3>
-              <p className="text-sm text-muted-foreground">This order was rejected and the customer refunded. It is now read-only, no further actions can be taken.</p>
-              {(o as any).rejection_reason && (
+              <div className="inline-block rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-medium text-red-600 dark:text-red-400">{isCancelled ? "Cancelled" : "Rejected"}</div>
+              <h3 className="mt-2 font-display text-lg">Order {isCancelled ? "cancelled" : "rejected"}</h3>
+              <p className="text-sm text-muted-foreground">This order is read-only. No files, messages, attachments, or revisions can be sent.</p>
+              {isRejected && (o as any).rejection_reason && (
                 <div className="mt-3 rounded-md border border-red-500/30 bg-red-500/10 p-3">
                   <p className="text-xs uppercase tracking-wide text-red-600 dark:text-red-400">Reason</p>
                   <p className="mt-1 whitespace-pre-line break-words text-sm">{(o as any).rejection_reason}</p>

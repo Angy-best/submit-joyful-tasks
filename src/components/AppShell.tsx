@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { LayoutDashboard, Wallet, ShoppingBag, MessagesSquare, Settings, LifeBuoy, LogOut, Menu, ShieldCheck, Sparkles, Bell } from "lucide-react";
+import { LayoutDashboard, Wallet, ShoppingBag, MessagesSquare, Settings, LifeBuoy, LogOut, Menu, ShieldCheck, CircleArrowRight, Bell } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -34,7 +34,7 @@ export function useProfile() {
 
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/services", label: "Order Now", icon: Sparkles },
+  { to: "/services", label: "Order Now", icon: CircleArrowRight },
   { to: "/orders", label: "My Orders", icon: ShoppingBag },
   { to: "/wallet", label: "Wallet", icon: Wallet },
   { to: "/messages", label: "Messages", icon: MessagesSquare },

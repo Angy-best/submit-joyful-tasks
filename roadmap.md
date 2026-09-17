@@ -1,4 +1,9 @@
-- [x] Single-source pricing and service pricing updates
-- [x] Upload progress
-- [x] Admin delivery controls and stored rules
-- [x] Verification: shared-rule tests and Website Copywriting browser checks
+- [ ] Correct standard and calculated delivery labels
+- [ ] Add cancellable, mobile-safe task uploads
+- [ ] Make cancelled orders read-only for users and admins
+- [ ] Add optional user URL to admin messages
+- [ ] Update Terms copy and Order Now icon
+- [ ] Add Services and Pricing search
+- [ ] Add custom wallet amounts, enforce limits, and add presets
+- [ ] Remove checkout branding where Flutterwave permits
+- [ ] Verify app behavior and build health

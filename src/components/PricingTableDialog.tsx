@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Search } from "lucide-react";
 import { PRICING_LABEL, formatUsd, UPLOADED_PAGES_SLUGS, type PricingModel } from "@/lib/pricing";
 
 type ServiceRow = {
@@ -12,6 +14,7 @@ type ServiceRow = {
   slug: string;
   pricing_model: PricingModel;
   unit_price: number;
+  description: string | null;
 };
 
 
@@ -35,6 +38,7 @@ function priceLabel(s: ServiceRow) {
 
 export function PricingTableDialog({ trigger }: { trigger: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
 
   const { data, isLoading } = useQuery({
     queryKey: ["pricing-table"],
@@ -42,7 +46,7 @@ export function PricingTableDialog({ trigger }: { trigger: React.ReactNode }) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("services")
-        .select("id,name,category,slug,pricing_model,unit_price")
+        .select("id,name,category,slug,pricing_model,unit_price,description")
         .eq("active", true)
         .order("category")
         .order("name");
@@ -53,11 +57,13 @@ export function PricingTableDialog({ trigger }: { trigger: React.ReactNode }) {
 
   const grouped = useMemo(() => {
     const g: Record<string, ServiceRow[]> = {};
+    const q = search.trim().toLowerCase();
     for (const s of data ?? []) {
+      if (q && ![s.name, s.category, s.description].some((value) => String(value ?? "").toLowerCase().includes(q))) continue;
       (g[s.category] ||= []).push(s);
     }
     return Object.entries(g).sort(([a], [b]) => a.localeCompare(b));
-  }, [data]);
+  }, [data, search]);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -66,9 +72,13 @@ export function PricingTableDialog({ trigger }: { trigger: React.ReactNode }) {
         <DialogHeader>
           <DialogTitle className="font-display text-2xl">Pricing</DialogTitle>
         </DialogHeader>
+        <div className="relative min-w-0">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by task, category, or description…" className="pl-9" aria-label="Search pricing" />
+        </div>
         {isLoading && <p className="text-sm text-muted-foreground">Loading pricing…</p>}
         {!isLoading && grouped.length === 0 && (
-          <p className="text-sm text-muted-foreground">No active services.</p>
+          <p className="text-sm text-muted-foreground">{search ? "No services match your search." : "No active services."}</p>
         )}
         <div className="space-y-6">
           {grouped.map(([category, rows]) => (

@@ -436,6 +436,8 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
     await assertAdmin(context.supabase, context.userId);
     const { data: order } = await context.supabase.from("orders").select("id, user_id, order_code, service_name, status, completed_files").eq("id", data.orderId).maybeSingle();
     if (!order) throw new Error("Order not found");
+    if ((order.status as string) === "cancelled") throw new Error("Cancelled orders are read-only");
+    if ((order.status as string) === "rejected") throw new Error("Rejected orders are read-only");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: recipient } = await supabaseAdmin.from("profiles").select("status").eq("id", order.user_id).maybeSingle();
     const rStatus = (recipient as any)?.status ?? "active";
@@ -524,6 +526,8 @@ export const adminSubmitRevision = createServerFn({ method: "POST" })
     const { data: rev } = await supabaseAdmin.from("revisions").select("id, order_id, admin_replied_at, user_id").eq("id", data.revisionId).maybeSingle();
     if (!rev) throw new Error("Revision not found");
     if ((rev as any).admin_replied_at) throw new Error("Revision already submitted");
+    const { data: revisionOrder } = await supabaseAdmin.from("orders").select("status").eq("id", (rev as any).order_id).maybeSingle();
+    if (["cancelled", "rejected"].includes(String((revisionOrder as any)?.status ?? ""))) throw new Error("This order is read-only");
     if (!data.message?.trim() && (data.files?.length ?? 0) === 0) throw new Error("Add a message or file");
     const { error: uErr } = await supabaseAdmin.from("revisions").update({
       admin_message: data.message?.trim() || null,

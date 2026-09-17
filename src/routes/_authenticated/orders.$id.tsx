@@ -362,8 +362,7 @@ function OrderDetail() {
 
           {attachmentGroups.length > 0 && (
             <Card className="p-5">
-              <h3 className="font-display text-lg">Files you sent</h3>
-              <p className="text-sm text-muted-foreground">Everything you attached to this task, listed by category.</p>
+              <h3 className="font-display text-lg">Files</h3>
               <div className="mt-3 space-y-4">
                 {attachmentGroups.map((group) => (
                   <div key={group.field}>

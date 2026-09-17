@@ -104,6 +104,7 @@ const terms: LegalDoc = {
     { type: "h", text: "24. Contact" },
     { type: "p", text: "Questions regarding these Terms may be directed to Submit Tasks through the contact information provided within the platform." },
     { type: "p", text: "By creating an account or continuing to use Submit Tasks, you acknowledge that you have read, understood, and agreed to these Terms and Conditions." },
+    { type: "p", text: "By agreeing to the Terms and Conditions, you also agree to the applicable policies linked below." },
   ],
 };
 
