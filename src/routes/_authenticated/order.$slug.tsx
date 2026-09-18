@@ -483,7 +483,7 @@ function OrderPage() {
   }
 
   function maxFilesFor(field: FieldKey) {
-    return fieldDeterminesPrice(field) ? 1 : 5;
+    return slug === "social-graphic-design" && field === "image_upload" ? 5 : 1;
   }
 
   // Files go straight to storage. Nothing is read, converted or compressed first,

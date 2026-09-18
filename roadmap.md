@@ -6,4 +6,4 @@
 - [x] Add Services and Pricing search
 - [x] Add custom wallet amounts, enforce limits, and add presets
 - [x] Remove checkout branding where Flutterwave permits
-- [ ] Verify app behavior and build health
+- [x] Verify app behavior and build health
