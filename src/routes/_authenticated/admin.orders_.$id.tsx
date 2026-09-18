@@ -103,6 +103,7 @@ function AdminOrderDetail() {
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [bodyFile, setBodyFile] = useState("");
+  const [customerUrl, setCustomerUrl] = useState("");
   const [category, setCategory] = useState("");
   const [color, setColor] = useState("#3b82f6");
   const [adminFiles, setAdminFiles] = useState<AdminFile[]>([]);
@@ -165,9 +166,9 @@ function AdminOrderDetail() {
     if (!body.trim() && adminFiles.length === 0 && !hasBodyFile) { toast.error("Add a message, a body file, or attach a file"); return; }
     setSending(true);
     try {
-      await send({ data: { orderId: id, subject: subject || undefined, body: body || "(submitted)", bodyFile: hasBodyFile ? sanitizeRichText(bodyFile) : undefined, category: category || undefined, color: color || undefined, files: adminFiles } });
+      await send({ data: { orderId: id, subject: subject || undefined, body: body || "(submitted)", customerUrl: customerUrl.trim() || undefined, bodyFile: hasBodyFile ? sanitizeRichText(bodyFile) : undefined, category: category || undefined, color: color || undefined, files: adminFiles } });
       toast.success(adminFiles.length > 0 || hasBodyFile ? "Task submitted" : "Message sent");
-      setSubject(""); setBody(""); setBodyFile(""); setCategory(""); setAdminFiles([]);
+      setSubject(""); setBody(""); setBodyFile(""); setCustomerUrl(""); setCategory(""); setAdminFiles([]);
       qc.invalidateQueries({ queryKey: ["admin-order", id] });
     } catch (err: any) { toast.error(err?.message ?? "Failed"); }
     finally { setSending(false); }
@@ -498,6 +499,11 @@ function AdminOrderDetail() {
               <div>
                 <Label>Message</Label>
                 <Textarea rows={5} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Notes for the customer (optional if files or a body file are added)…" />
+              </div>
+
+              <div>
+                <Label htmlFor="customer-url">Customer URL (optional)</Label>
+                <Input id="customer-url" type="url" value={customerUrl} onChange={(event) => setCustomerUrl(event.target.value)} placeholder="https://example.com/page" />
               </div>
 
               <div>

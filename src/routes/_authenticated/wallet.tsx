@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { AppShell, useProfile } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatUsd } from "@/lib/pricing";
@@ -70,6 +71,9 @@ function WalletPage() {
 
   async function handleAdd() {
     if (!selected) { toast.error("Select an amount"); return; }
+    const min = Number(topupOptions?.min ?? 5);
+    const max = Number(topupOptions?.max ?? 7000);
+    if (selected < min || selected > max) { toast.error(`Enter an amount between ${formatUsd(min)} and ${formatUsd(max)}`); return; }
     if (!agreeWallet) { toast.error("Please agree to the Wallet Terms and Payment Terms"); return; }
     setBusy(true);
     try {
@@ -191,6 +195,7 @@ function AddFundsForm({ options, min, max, testMode, selected, setSelected, cust
   busy: boolean; handleAdd: () => void;
   agree: boolean; setAgree: (v: boolean) => void;
 }) {
+  const amountValid = selected !== null && selected >= min && selected <= max;
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
@@ -249,7 +254,7 @@ function AddFundsForm({ options, min, max, testMode, selected, setSelected, cust
         <AgreeCheckbox id="agree-wallet" checked={agree} onChange={setAgree}>
           I understand and agree to the <PolicyLink slug="wallet-terms" label="Wallet Terms & Conditions and Payment Terms" />.
         </AgreeCheckbox>
-        <Button className="w-full" onClick={handleAdd} disabled={busy || !agree || !selected}>
+        <Button className="w-full" onClick={handleAdd} disabled={busy || !agree || !amountValid}>
           {busy ? "Opening payment…" : `Add Money${selected ? ` ${formatUsd(selected)}` : ""}`}
         </Button>
       </div>
