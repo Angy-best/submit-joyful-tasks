@@ -426,6 +426,7 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
       orderId: z.string().uuid(),
       subject: z.string().max(200).optional(),
       body: z.string().min(1),
+      customerUrl: z.string().url().max(2000).optional(),
       bodyFile: z.string().max(200000).optional(),
       category: z.string().max(60).optional(),
       color: z.string().max(20).optional(),
@@ -445,7 +446,8 @@ export const adminSendOrderMessage = createServerFn({ method: "POST" })
       throw new Error(`Cannot submit: user is ${rStatus}`);
     }
     // Task chat message stays inside the order thread; no inbox notification for plain chat.
-    await supabaseAdmin.from("messages").insert({ order_id: order.id, sender_id: context.userId, is_admin: true, body: data.body });
+    const messageBody = data.customerUrl ? `${data.body}\n\n${data.customerUrl}` : data.body;
+    await supabaseAdmin.from("messages").insert({ order_id: order.id, sender_id: context.userId, is_admin: true, body: messageBody });
 
     const bodyFile = (data.bodyFile ?? "").trim();
     const hasFiles = (data.files?.length ?? 0) > 0;

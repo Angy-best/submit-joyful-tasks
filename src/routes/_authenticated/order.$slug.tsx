@@ -423,6 +423,7 @@ function OrderPage() {
   const balance = Number(profile?.wallet_balance ?? 0);
   const canAfford = price > 0 && balance >= price;
   const deliveryDays = service ? serviceDays(service, quantity) : 0;
+  const standardDeliveryDays = service && Number(service.delivery_days) > 0 ? Number(service.delivery_days) : 3;
   const sizeError = service ? serviceSizeError(service, quantity) : null;
   const expected = service ? addBusinessDays(new Date(), deliveryDays) : null;
 
@@ -731,7 +732,7 @@ function OrderPage() {
           <p className="text-xs uppercase tracking-wide text-muted-foreground">{service.category}</p>
           <h1 className="break-words font-display text-4xl">{service.name}</h1>
           <p className="mt-2 max-w-xl text-muted-foreground">{service.description}</p>
-          <p className="mt-2 inline-flex items-center gap-1 text-sm text-muted-foreground"><Clock className="h-3 w-3" /> {service.delivery_days} {service.delivery_days === 1 ? "day" : "days"} standard delivery</p>
+          <p className="mt-2 inline-flex items-center gap-1 text-sm text-muted-foreground"><Clock className="h-3 w-3" /> {standardDeliveryDays} {standardDeliveryDays === 1 ? "day" : "days"} standard delivery</p>
         </div>
       </div>
 
