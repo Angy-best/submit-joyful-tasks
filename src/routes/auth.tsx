@@ -111,21 +111,35 @@ function AuthPage() {
     setBusy(true);
     const email = String(fd.get("email") ?? "").trim();
     const pw = String(fd.get("password") ?? "");
-    const access = await checkAccess();
-    if (access.blocked) {
-      toast.error("Sign-in from this network has been blocked. Please contact support.");
+    try {
+      const access = await checkAccess();
+      if (access.blocked) {
+        toast.error("Sign-in from this network has been blocked. Please contact support.");
+        return;
+      }
+      const { error } = await supabase.auth.signInWithPassword({ email, password: pw });
+      if (error) {
+        const unavailable = error.status === 0 || /failed to fetch|network|fetcherror|temporarily unavailable/i.test(`${error.name} ${error.message}`);
+        if (unavailable) {
+          toast.error("Sign-in is temporarily unavailable. Your password has not been rejected. Please try again shortly.");
+          return;
+        }
+        await reportFailure({ data: { email } }).catch(() => null);
+        toast.error("Incorrect email or password.");
+        return;
+      }
+      toast.success("Welcome back");
+      navigate({ to: "/dashboard", replace: true });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (/failed to fetch|network|fetcherror|temporarily unavailable/i.test(message)) {
+        toast.error("Sign-in is temporarily unavailable. Your password has not been rejected. Please try again shortly.");
+      } else {
+        toast.error("Sign-in could not be completed. Please try again.");
+      }
+    } finally {
       setBusy(false);
-      return;
     }
-    const { error } = await supabase.auth.signInWithPassword({ email, password: pw });
-    if (error) {
-      await reportFailure({ data: { email } }).catch(() => null);
-      toast.error("Incorrect email or password.");
-      setBusy(false);
-      return;
-    }
-    toast.success("Welcome back");
-    navigate({ to: "/dashboard", replace: true });
   }
 
   async function handleSignup(fd: FormData) {
