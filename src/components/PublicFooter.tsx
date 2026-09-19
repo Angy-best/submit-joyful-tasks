@@ -18,8 +18,8 @@ const SERVICE_LINKS = [
 export function PublicFooter() {
   return (
     <footer className="border-t border-border/60 bg-background">
-      <div className="mx-auto grid max-w-6xl gap-10 px-6 py-14 md:grid-cols-[1.2fr_1fr_1fr_1fr]">
-        <div>
+      <div className="mx-auto grid max-w-6xl gap-10 px-6 py-14 text-center md:grid-cols-[1.2fr_1fr_1fr_1fr] md:py-14 md:text-left">
+        <div className="flex flex-col items-center md:items-start">
           <div className="flex items-center gap-2.5">
             <LogoMark className="h-9 w-9" />
             <span className="text-2xl font-bold tracking-tight text-foreground">Submit Tasks</span>
@@ -27,7 +27,7 @@ export function PublicFooter() {
           <p className="mt-3 text-sm text-muted-foreground">Real people. Real work. Real results.</p>
         </div>
 
-        <nav aria-label="Company">
+        <nav aria-label="Company" className="flex flex-col items-center md:items-start">
           <h3 className="font-display text-lg font-semibold text-primary">Company</h3>
           <ul className="mt-4 space-y-3 text-sm">
             {COMPANY_LINKS.map((l) => (
@@ -40,7 +40,7 @@ export function PublicFooter() {
           </ul>
         </nav>
 
-        <nav aria-label="Services">
+        <nav aria-label="Services" className="flex flex-col items-center md:items-start">
           <h3 className="font-display text-lg font-semibold text-primary">Services</h3>
           <ul className="mt-4 space-y-3 text-sm">
             {SERVICE_LINKS.map((l) => (
@@ -53,7 +53,7 @@ export function PublicFooter() {
           </ul>
         </nav>
 
-        <nav aria-label="Legal">
+        <nav aria-label="Legal" className="flex flex-col items-center md:items-start">
           <h3 className="font-display text-lg font-semibold text-primary">Legal</h3>
           <ul className="mt-4 space-y-3 text-sm">
             {LANDING_LEGAL_ORDER.map((slug) => {
@@ -71,7 +71,7 @@ export function PublicFooter() {
       </div>
 
       <div className="border-t border-border/60">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-5 text-sm text-muted-foreground">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-6 py-5 text-sm text-muted-foreground sm:flex-row sm:flex-wrap">
           <span>© {new Date().getFullYear()} Submit Tasks</span>
           <span className="flex items-center gap-1.5">
             <LogoMark className="h-4 w-4" />
