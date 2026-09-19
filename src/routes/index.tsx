@@ -77,7 +77,7 @@ function Landing() {
         </div>
 
         {(reviews?.length ?? 0) > 0 && (
-          <div className="mt-24">
+          <div id="reviews" className="mt-24">
             <h2 className="font-display text-4xl text-center">What our users are saying</h2>
             <div className="mt-10 grid gap-6 md:grid-cols-3">
               {reviews!.map((r: any) => {
@@ -107,7 +107,7 @@ function Landing() {
         )}
 
         {(faqs?.length ?? 0) > 0 && (
-          <div className="mt-24">
+          <div id="faqs" className="mt-24">
             <h2 className="font-display text-4xl text-center">Frequently asked questions</h2>
             <div className="mx-auto mt-10 max-w-3xl space-y-3">
               {faqs!.map((f: any) => (
