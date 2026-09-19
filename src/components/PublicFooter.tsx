@@ -27,7 +27,7 @@ export function PublicFooter() {
           <p className="mt-3 text-sm text-muted-foreground">Real people. Real work. Real results.</p>
         </div>
 
-        <nav aria-label="Company">
+        <nav aria-label="Company" className="flex flex-col items-center md:items-start">
           <h3 className="font-display text-lg font-semibold text-primary">Company</h3>
           <ul className="mt-4 space-y-3 text-sm">
             {COMPANY_LINKS.map((l) => (
@@ -40,7 +40,7 @@ export function PublicFooter() {
           </ul>
         </nav>
 
-        <nav aria-label="Services">
+        <nav aria-label="Services" className="flex flex-col items-center md:items-start">
           <h3 className="font-display text-lg font-semibold text-primary">Services</h3>
           <ul className="mt-4 space-y-3 text-sm">
             {SERVICE_LINKS.map((l) => (
@@ -53,7 +53,7 @@ export function PublicFooter() {
           </ul>
         </nav>
 
-        <nav aria-label="Legal">
+        <nav aria-label="Legal" className="flex flex-col items-center md:items-start">
           <h3 className="font-display text-lg font-semibold text-primary">Legal</h3>
           <ul className="mt-4 space-y-3 text-sm">
             {LANDING_LEGAL_ORDER.map((slug) => {
