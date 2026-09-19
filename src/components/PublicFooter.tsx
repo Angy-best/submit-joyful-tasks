@@ -18,8 +18,8 @@ const SERVICE_LINKS = [
 export function PublicFooter() {
   return (
     <footer className="border-t border-border/60 bg-background">
-      <div className="mx-auto grid max-w-6xl gap-10 px-6 py-14 md:grid-cols-[1.2fr_1fr_1fr_1fr]">
-        <div>
+      <div className="mx-auto grid max-w-6xl gap-10 px-6 py-14 text-center md:grid-cols-[1.2fr_1fr_1fr_1fr] md:py-14 md:text-left">
+        <div className="flex flex-col items-center md:items-start">
           <div className="flex items-center gap-2.5">
             <LogoMark className="h-9 w-9" />
             <span className="text-2xl font-bold tracking-tight text-foreground">Submit Tasks</span>
