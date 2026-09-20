@@ -127,9 +127,9 @@ function AboutPage() {
 
         {/* Hero artwork: portrait on mobile, landscape on desktop */}
         <picture>
-          <source media="(min-width: 768px)" srcSet={aboutDesktop} />
+          <source media="(min-width: 768px)" srcSet={aboutDesktop.url} />
           <img
-            src={aboutMobile}
+            src={aboutMobile.url}
             alt="About Submit Tasks artwork on a red clipboard"
             className="mt-12 w-full rounded-3xl border border-border"
             loading="eager"
