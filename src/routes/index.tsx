@@ -69,7 +69,7 @@ function Landing() {
             { icon: CheckCircle2, title: "Multiple Revisions Available", body: "Not quite right? Request up to three revisions on any completed order." },
           ].map(({ icon: Icon, title, body }) => (
             <div key={title} className="rounded-2xl border border-border bg-card p-6">
-              <Icon className="h-6 w-6 text-accent" />
+              <Icon className="h-6 w-6 text-primary" />
               <h3 className="mt-4 font-display text-2xl">{title}</h3>
               <p className="mt-2 text-sm text-muted-foreground">{body}</p>
             </div>
