@@ -96,7 +96,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
                 )}>
                 <Icon className={cn("h-5 w-5", active && "text-primary")} />
-                <span className="flex-1">{label}</span>
+                <span className={cn("flex-1", active && "text-primary")}>{label}</span>
                 {showBadge && (
                   <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1.5 py-0.5 text-xs font-semibold text-white">
                     {unread > 99 ? "99+" : unread}
