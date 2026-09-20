@@ -7,6 +7,8 @@ import { PublicFooter } from "@/components/PublicFooter";
 import { listPublicReviews } from "@/lib/reviews.functions";
 import { listVisibleFaqs } from "@/lib/faqs.functions";
 import { listPublicServices } from "@/lib/public-services.functions";
+import aboutMobile from "@/assets/about-mobile.png.asset.json";
+import aboutDesktop from "@/assets/about-desktop.png.asset.json";
 
 export const Route = createFileRoute("/about")({
   head: () => ({
@@ -122,6 +124,17 @@ function AboutPage() {
             the work begins immediately.
           </p>
         </section>
+
+        {/* Hero artwork: portrait on mobile, landscape on desktop */}
+        <picture>
+          <source media="(min-width: 768px)" srcSet={aboutDesktop.url} />
+          <img
+            src={aboutMobile.url}
+            alt="About Submit Tasks artwork on a red clipboard"
+            className="mt-12 w-full rounded-3xl border border-border"
+            loading="eager"
+          />
+        </picture>
 
         {/* Mission and vision */}
         <section className="mt-20 grid gap-6 md:grid-cols-2">
