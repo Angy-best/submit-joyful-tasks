@@ -72,7 +72,7 @@ export function PublicFooter() {
 
       <div className="border-t border-border/60">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-3 px-6 py-5 text-sm text-muted-foreground sm:flex-row sm:items-center sm:flex-wrap">
-          <span>© {new Date().getFullYear()} Submit Tasks</span>
+          <span>© 2026 Submit Tasks. All rights reserved.</span>
           <span className="flex items-center gap-1.5">
             <LogoMark className="h-4 w-4" />
             <span className="font-medium text-foreground">Submit Tasks</span>
@@ -80,7 +80,6 @@ export function PublicFooter() {
         </div>
       </div>
 
-      <div className="h-3 w-full bg-primary" aria-hidden="true" />
     </footer>
   );
 }

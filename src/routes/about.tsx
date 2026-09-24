@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Star } from "lucide-react";
 import { PublicNav } from "@/components/PublicNav";
 import { PublicFooter } from "@/components/PublicFooter";
@@ -8,7 +9,7 @@ import { listPublicReviews } from "@/lib/reviews.functions";
 import { listVisibleFaqs } from "@/lib/faqs.functions";
 import { listPublicServices } from "@/lib/public-services.functions";
 import aboutMobile from "@/assets/about-mobile.png.asset.json";
-import aboutDesktop from "@/assets/about-desktop.png.asset.json";
+import aboutDesktop from "@/assets/about-desktop-2026.png.asset.json";
 
 export const Route = createFileRoute("/about")({
   head: () => ({
@@ -85,6 +86,43 @@ const DIFFERENCES = [
   { t: "Simple revisions", b: "If something needs changing, you have a clear revision process instead of an awkward conversation." },
 ];
 
+const IMPACT = [
+  { value: "500+", label: "Verified Experts" },
+  { value: "10K+", label: "Tasks Completed" },
+  { value: "4.8/5", label: "Average Rating" },
+] as const;
+
+function AboutArtwork() {
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const imageRef = useRef<HTMLImageElement>(null);
+
+  useEffect(() => {
+    const image = imageRef.current;
+    if (!image?.complete) return;
+    if (image.naturalWidth > 0) setLoaded(true);
+    else setFailed(true);
+  }, []);
+
+  if (failed) return null;
+
+  return (
+    <picture className="mt-12 block">
+      <source media="(min-width: 768px)" srcSet={aboutDesktop.url} />
+      <img
+        ref={imageRef}
+        src={aboutMobile.url}
+        alt=""
+        aria-hidden="true"
+        onLoad={() => setLoaded(true)}
+        onError={() => setFailed(true)}
+        className={loaded ? "block w-full rounded-3xl border border-border" : "invisible block w-full"}
+        loading="eager"
+      />
+    </picture>
+  );
+}
+
 function AboutPage() {
   const reviewsFn = useServerFn(listPublicReviews);
   const faqsFn = useServerFn(listVisibleFaqs);
@@ -126,15 +164,7 @@ function AboutPage() {
         </section>
 
         {/* Hero artwork: portrait on mobile, landscape on desktop */}
-        <picture>
-          <source media="(min-width: 768px)" srcSet={aboutDesktop.url} />
-          <img
-            src={aboutMobile.url}
-            alt="About Submit Tasks artwork on a red clipboard"
-            className="mt-12 w-full rounded-3xl border border-border"
-            loading="eager"
-          />
-        </picture>
+        <AboutArtwork />
 
         {/* Mission and vision */}
         <section className="mt-20 grid gap-6 md:grid-cols-2">
@@ -154,6 +184,18 @@ function AboutPage() {
               We are building a single platform where professional tasks of all kinds can be submitted, managed and
               delivered with confidence, making quality work easier to access wherever you are in the world.
             </p>
+          </div>
+        </section>
+
+        {/* Platform impact */}
+        <section aria-label="Submit Tasks in numbers" className="mt-16 border-y border-border py-10 md:mt-20 md:py-12">
+          <div className="grid grid-cols-3 divide-x divide-border">
+            {IMPACT.map((item) => (
+              <div key={item.label} className="px-3 text-center sm:px-6">
+                <p className="font-display text-2xl font-semibold text-primary sm:text-4xl">{item.value}</p>
+                <p className="mx-auto mt-2 max-w-28 text-xs leading-relaxed text-muted-foreground sm:text-sm">{item.label}</p>
+              </div>
+            ))}
           </div>
         </section>
 
