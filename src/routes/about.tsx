@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Star } from "lucide-react";
 import { PublicNav } from "@/components/PublicNav";
 import { PublicFooter } from "@/components/PublicFooter";
@@ -95,6 +95,14 @@ const IMPACT = [
 function AboutArtwork() {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  const imageRef = useRef<HTMLImageElement>(null);
+
+  useEffect(() => {
+    const image = imageRef.current;
+    if (!image?.complete) return;
+    if (image.naturalWidth > 0) setLoaded(true);
+    else setFailed(true);
+  }, []);
 
   if (failed) return null;
 
@@ -102,6 +110,7 @@ function AboutArtwork() {
     <picture className="mt-12 block">
       <source media="(min-width: 768px)" srcSet={aboutDesktop.url} />
       <img
+        ref={imageRef}
         src={aboutMobile.url}
         alt=""
         aria-hidden="true"
