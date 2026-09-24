@@ -89,7 +89,7 @@ const DIFFERENCES = [
 const IMPACT = [
   { value: "500+", label: "Verified Experts" },
   { value: "10K+", label: "Tasks Completed" },
-  { value: "4.8/5", label: "Average Rating" },
+  { value: "4.9/5", label: "Average Rating" },
 ] as const;
 
 function AboutArtwork() {

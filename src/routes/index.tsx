@@ -1,5 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, CheckCircle2, Clock, Wallet, Star } from "lucide-react";
+import {
+  ArrowRight,
+  Clock3,
+  Headphones,
+  ReceiptText,
+  RefreshCw,
+  ShieldCheck,
+  Star,
+  Users,
+  Zap,
+} from "lucide-react";
 import { LogoMark } from "@/components/Logo";
 
 import { PublicNav } from "@/components/PublicNav";
@@ -19,6 +29,7 @@ export const Route = createFileRoute("/")({
       { property: "og:description", content: "Order writing, translation, design, research, audio and video work. Wallet-first checkout, fixed delivery windows and one free revision." },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://submit-joyful-tasks.lovable.app/" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [{ rel: "canonical", href: "https://submit-joyful-tasks.lovable.app/" }],
   }),
@@ -36,54 +47,89 @@ function Landing() {
       <PublicNav />
 
 
-      <section className="mx-auto max-w-6xl px-6 py-24">
-        <div className="mx-auto max-w-3xl text-center">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-3 py-1 text-xs text-muted-foreground">
-            <LogoMark className="h-3.5 w-3.5 opacity-60" color="var(--foreground)" cutoutColor="var(--secondary)" /> Get quality work from real people, right on time.
-          </span>
+      <main>
+        <section className="mx-auto flex min-h-[600px] max-w-6xl items-center px-6 py-16 md:min-h-[540px] md:justify-center md:py-20">
+          <div className="max-w-3xl text-left md:text-center">
+            <h1 className="font-display text-6xl leading-[1.04] md:text-7xl lg:text-8xl">
+              Submit any <span className="text-primary">task.</span>
+              <span className="mt-2 block text-4xl font-medium md:text-6xl">Get expert work back.</span>
+            </h1>
+            <p className="mt-7 max-w-2xl text-lg leading-relaxed text-muted-foreground md:mx-auto">
+              Writing, translation, design, research, audio, video and more.<br className="hidden md:block" />
+              Pay from your wallet, track every order, request a revision,<br className="hidden md:block" />
+              all in one clean workspace.
+            </p>
 
-          <h1 className="mt-6 font-display text-6xl leading-[1.05] tracking-tight md:text-7xl">
-            Submit any task. <br />
-            <em className="text-accent">Get expert work back.</em>
-          </h1>
-          <p className="mt-6 text-lg text-muted-foreground">
-            Writing, translation, design, research, audio, video and more. Pay from your wallet,
-            track every order, request a revision, all in one clean workspace.
-          </p>
-
-          <div className="mt-10 flex flex-wrap justify-center gap-3">
-            <Link to="/auth" search={{ mode: "signup" }} className="inline-flex items-center gap-1.5 rounded-md bg-primary px-6 py-3 font-medium text-primary-foreground hover:bg-primary/90">
-              Create your account <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link to="/auth" className="inline-flex items-center rounded-md border border-border bg-card px-6 py-3 font-medium hover:bg-secondary">
-              Sign in
-            </Link>
-          </div>
-        </div>
-
-        <h2 className="mt-24 font-display text-4xl text-center">How Submit Tasks works</h2>
-        <div className="mt-10 grid gap-6 md:grid-cols-3">
-          {[
-            { icon: Wallet, title: "Wallet-first checkout", body: "Top up once, then order services in one click. No forms per checkout." },
-            { icon: Clock, title: "Fixed delivery windows", body: "Every service has a set delivery time, which you can see before you buy." },
-            { icon: CheckCircle2, title: "Multiple Revisions Available", body: "Not quite right? Request up to three revisions on any completed order." },
-          ].map(({ icon: Icon, title, body }) => (
-            <div key={title} className="rounded-2xl border border-border bg-card p-6">
-              <Icon className="h-6 w-6 text-primary" />
-              <h3 className="mt-4 font-display text-2xl">{title}</h3>
-              <p className="mt-2 text-sm text-muted-foreground">{body}</p>
+            <div className="mt-9 grid gap-3 sm:flex md:justify-center">
+              <Link to="/auth" search={{ mode: "signup" }} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-primary px-7 py-3 font-medium text-primary-foreground transition-colors hover:bg-primary/90">
+                Create your account <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link to="/auth" className="inline-flex min-h-12 items-center justify-center rounded-md border border-border bg-card px-7 py-3 font-medium transition-colors hover:bg-secondary">
+                Sign in
+              </Link>
             </div>
-          ))}
-        </div>
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-6xl px-6 py-16 md:py-20">
+          <div className="text-center">
+            <p className="text-xs font-bold uppercase text-primary">Why choose us</p>
+            <h2 className="mt-3 font-display text-4xl leading-tight md:text-5xl">
+              Why choose <span className="text-primary">Submit Tasks?</span>
+            </h2>
+            <p className="mt-3 text-muted-foreground">Built for people who need quality, speed and reliability.</p>
+          </div>
+
+          <div className="mt-12 grid gap-12 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
+            {[
+              { icon: Users, title: "Skilled Professionals", body: "Work with verified experts across multiple categories." },
+              { icon: Zap, title: "Fast & Reliable", body: "Get your work done quickly, with consistent quality." },
+              { icon: ShieldCheck, title: "Secure & Flexible", body: "Safe payments and easy order management." },
+              { icon: Headphones, title: "Always Here", body: "Our support team is ready when you need us." },
+            ].map(({ icon: Icon, title, body }) => (
+              <div key={title} className="text-center">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-accent">
+                  <Icon className="h-7 w-7 text-primary" strokeWidth={2.25} />
+                </div>
+                <h3 className="mt-5 text-lg font-semibold">{title}</h3>
+                <p className="mx-auto mt-2 max-w-56 text-sm leading-relaxed text-muted-foreground">{body}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-6xl px-6 py-16 md:py-20">
+          <div className="text-center">
+            <p className="text-xs font-bold uppercase text-primary">How it works</p>
+            <h2 className="mt-3 font-display text-4xl leading-tight md:text-5xl">How Submit Tasks works</h2>
+            <p className="mt-3 text-muted-foreground">Simple steps. Big results.</p>
+          </div>
+
+          <div className="mt-10 grid gap-5 md:grid-cols-3">
+            {[
+              { n: "01", icon: ReceiptText, title: "Wallet-first checkout", body: "Top up once. Then order services in one click. No form, no extra steps." },
+              { n: "02", icon: Clock3, title: "Fixed delivery windows", body: "Every service has a set delivery time, which you can see before you buy." },
+              { n: "03", icon: RefreshCw, title: "Multiple Revisions Available", body: "Not quite right? Request up to three revisions on any completed order." },
+            ].map(({ n, icon: Icon, title, body }) => (
+              <div key={title} className="grid min-h-44 grid-cols-[auto_1fr] gap-x-4 rounded-lg border border-border bg-card p-6">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-xs font-bold text-primary">{n}</span>
+                <div>
+                  <Icon className="h-7 w-7 text-primary" strokeWidth={2.25} />
+                  <h3 className="mt-4 text-base font-semibold">{title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{body}</p>
+                </div>
+              </div>
+            ))}
+          </div>
 
         {(reviews?.length ?? 0) > 0 && (
-          <div id="reviews" className="mt-24">
+          <section id="reviews" className="mt-24">
             <h2 className="font-display text-4xl text-center">What our users are saying</h2>
             <div className="mt-10 grid gap-6 md:grid-cols-3">
-              {reviews!.map((r: any) => {
+              {reviews?.map((r: any) => {
                 const rating = Number(r.rating) || 0;
                 return (
-                <div key={r.id} className="rounded-2xl border border-border bg-card p-6">
+                <div key={r.id} className="rounded-lg border border-border bg-card p-6">
                   {rating > 0 && (
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex gap-0.5">
@@ -103,15 +149,15 @@ function Landing() {
               })}
 
             </div>
-          </div>
+          </section>
         )}
 
         {(faqs?.length ?? 0) > 0 && (
-          <div id="faqs" className="mt-24">
+          <section id="faqs" className="mt-24">
             <h2 className="font-display text-4xl text-center">Frequently asked questions</h2>
             <div className="mx-auto mt-10 max-w-3xl space-y-3">
-              {faqs!.map((f: any) => (
-                <details key={f.id} className="group rounded-xl border border-border bg-card p-5">
+              {faqs?.map((f: any) => (
+                <details key={f.id} className="group rounded-lg border border-border bg-card p-5">
                   <summary className="cursor-pointer list-none font-medium flex items-center justify-between gap-3">
                     <span>{f.question}</span>
                     <span className="text-muted-foreground group-open:rotate-45 transition-transform">+</span>
@@ -120,9 +166,30 @@ function Landing() {
                 </details>
               ))}
             </div>
-          </div>
+          </section>
         )}
-      </section>
+
+        <section className="mx-auto max-w-6xl px-6 pb-20 pt-24 md:pb-28 md:pt-32">
+          <div className="mx-auto max-w-xl text-center">
+            <LogoMark className="mx-auto h-16 w-16" />
+            <p className="mt-2 text-2xl font-bold">Submit <span className="text-primary">Tasks</span></p>
+            <h2 className="mt-8 font-display text-4xl leading-tight md:text-5xl">
+              Ready to get<br />your <span className="text-primary">task</span> done?
+            </h2>
+            <p className="mx-auto mt-4 max-w-md text-lg leading-relaxed text-muted-foreground">
+              Join thousands of happy users and experience a simpler, smarter way to get work done.
+            </p>
+            <div className="mx-auto mt-8 grid max-w-sm gap-3">
+              <Link to="/auth" search={{ mode: "signup" }} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-primary px-7 py-3 font-medium text-primary-foreground transition-colors hover:bg-primary/90">
+                Create your account <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link to="/auth" className="inline-flex min-h-12 items-center justify-center rounded-md border border-border bg-card px-7 py-3 font-medium transition-colors hover:bg-secondary">
+                Sign in
+              </Link>
+            </div>
+          </div>
+        </section>
+      </main>
 
       <PublicFooter />
 
