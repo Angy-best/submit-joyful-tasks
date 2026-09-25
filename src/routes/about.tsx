@@ -302,7 +302,7 @@ function AboutPage() {
               <div key={r.t} className="flex h-full flex-col rounded-2xl border border-border bg-card p-7">
                 <h3 className="font-display text-xl leading-snug text-primary">{r.t}</h3>
                 <p className="mt-2 text-sm font-medium text-foreground">{r.s}</p>
-                <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{r.b}</p>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{r.b}</p>
               </div>
             ))}
           </div>
