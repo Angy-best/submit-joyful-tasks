@@ -148,18 +148,35 @@ function AboutPage() {
         {/* 1. Hero */}
         <section className="mx-auto max-w-3xl">
           <h1 className="font-display text-5xl leading-[1.05] tracking-tight md:text-6xl">
-            About Submit Tasks
+            About Submit <span className="text-primary">Tasks</span>
           </h1>
+          <svg
+            viewBox="0 0 320 14"
+            fill="none"
+            aria-hidden="true"
+            preserveAspectRatio="none"
+            className="mt-3 block h-3.5 w-72 max-w-full text-primary md:w-96"
+          >
+            <path
+              d="M4 10.5 C 58 4.5, 118 3, 172 6 C 216 8.5, 262 9, 316 4.5"
+              stroke="currentColor"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+            />
+          </svg>
           <p className="mt-6 text-lg text-muted-foreground">
-            Submit Tasks is a professional services platform that makes it easy to get work done. Choose the service
-            you need, see the price upfront, submit your task and receive completed work from a vetted professional.
-            It is a full-service platform serving businesses, individuals, brands, and creators across the USA, the UK,
-            and the rest of the world.
+            Submit Tasks is a professional services platform that makes it easy to get work done. Writing, translation,
+            design, research, audio, video and more are available as ready to order services, each with a fixed price
+            and delivery window you can see before you pay. Choose the service you need, describe your task, pay from
+            your wallet and receive completed work from a professional. Submit Tasks serves businesses, individuals,
+            brands and creators across the USA, the UK and the rest of the world.
           </p>
-          <p className="mt-4 text-muted-foreground">
-            You do not request a booking, pay a booking fee, send inquiries, wait for a quote, schedule a discovery
-            call, or spend days negotiating a price. You see the service, you see the price, you submit your task, and
-            the work begins immediately.
+          <p className="mt-4 text-lg text-muted-foreground">
+            There are no booking requests, booking fees, inquiries, quotes, discovery calls or days spent negotiating a
+            price. You see the service, see the price, submit your task and the work begins. Submit Tasks then assigns
+            your task to a professional with the right skills, who works on it based on your instructions and the
+            requirements of the service. We manage the assignment and keep the process organised, while the professional
+            focuses on completing your work and delivering it to you before the stipulated deadline.
           </p>
         </section>
 
@@ -200,23 +217,6 @@ function AboutPage() {
         </section>
 
 
-        {/* 2. What is Submit Tasks */}
-        <section className="mt-24">
-          <h2 className="font-display text-4xl">What is Submit Tasks?</h2>
-          <div className="mt-6 grid gap-6 md:grid-cols-2">
-            <p className="text-muted-foreground">
-              Submit Tasks is an online service platform for getting professional work completed on demand. Writing,
-              translation, design, research, audio, video and more sit on the platform as ready to order services, each
-              one with a fixed price and a fixed delivery window that you can see before you pay.
-            </p>
-            <p className="text-muted-foreground">
-              You choose a service, describe what you need, pay from your wallet and receive the finished work inside
-              your account. Behind that simple flow, Submit Tasks connects your task to a professional with the right
-              skill for it, manages the assignment and checks the work against the requirements of that service before
-              it reaches you.
-            </p>
-          </div>
-        </section>
 
         {/* 3. Why we built it */}
         <section className="mt-24 rounded-3xl border border-border bg-card p-8 md:p-12">
@@ -255,10 +255,6 @@ function AboutPage() {
         {/* 5. Who is it for */}
         <section className="mt-24">
           <h2 className="font-display text-4xl">Who is Submit Tasks for?</h2>
-          <p className="mt-4 max-w-3xl text-muted-foreground">
-            If you have work that needs to be done well and you would rather not hire, interview or onboard anyone to
-            get it done, Submit Tasks is built for you.
-          </p>
           <div className="mt-10 grid gap-6 md:grid-cols-3">
             {AUDIENCE.map((a) => (
               <div key={a.t} className="rounded-2xl border border-border bg-card p-6">
@@ -301,7 +297,7 @@ function AboutPage() {
             {ROLES.map((r) => (
               <div key={r.t} className="flex h-full flex-col rounded-2xl border border-border bg-card p-7">
                 <h3 className="font-display text-xl leading-snug text-primary">{r.t}</h3>
-                <p className="mt-2 text-sm font-medium text-foreground">{r.s}</p>
+                <p className="mt-2 text-xl font-medium text-foreground">{r.s}</p>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{r.b}</p>
               </div>
             ))}
@@ -359,6 +355,26 @@ function AboutPage() {
           </div>
         </section>
 
+
+        {/* Why we built Submit Tasks */}
+        <section className="mt-24 rounded-3xl border border-border bg-card p-8 md:p-12">
+          <h2 className="font-display text-4xl">Why we built Submit Tasks</h2>
+          <p className="mt-6 text-lg">
+            Finding the right person for a task should not require endless searching, comparing profiles, negotiating
+            prices and managing freelancers.
+          </p>
+          <p className="mt-4 text-muted-foreground">
+            That is the problem we kept seeing. A simple piece of work would turn into hours of scrolling through
+            profiles, sending messages, waiting for replies, explaining the same brief again and again, and hoping the
+            person you finally picked would deliver. For many people the task itself was small. The process around it
+            was the expensive part.
+          </p>
+          <p className="mt-4 text-muted-foreground">
+            Submit Tasks was built to remove that process. Instead of hiring someone, you submit a task. We take care of
+            finding, assigning and managing the professional, so you can go from "I need this done" to "It is being
+            worked on" in a couple of days.
+          </p>
+        </section>
 
         {/* 10. Final CTA */}
         <section className="mt-24 text-center">
