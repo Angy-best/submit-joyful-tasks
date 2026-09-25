@@ -48,7 +48,7 @@ function Landing() {
 
 
       <main>
-        <section className="mx-auto flex min-h-[600px] max-w-6xl items-center px-6 py-16 md:min-h-[540px] md:justify-center md:py-20">
+        <section className="mx-auto flex min-h-[600px] max-w-6xl items-center px-6 pb-8 pt-16 md:min-h-[540px] md:justify-center md:pb-10 md:pt-20">
           <div className="max-w-3xl text-left md:text-center">
             <h1 className="font-display text-6xl leading-[1.04] md:text-7xl lg:text-8xl">
               Submit <span className="block md:inline">any <span className="text-primary">task.</span></span>
@@ -71,7 +71,7 @@ function Landing() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-6xl px-6 py-16 md:py-20">
+        <section className="mx-auto max-w-6xl px-6 pb-16 pt-8 md:pb-10 md:pt-6">
           <div className="text-center">
             <p className="text-xs font-bold uppercase text-primary">Why choose us</p>
             <h2 className="mt-3 font-display text-4xl leading-tight md:text-5xl">
@@ -98,7 +98,7 @@ function Landing() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-6xl px-6 py-16 md:py-20">
+        <section className="mx-auto max-w-6xl px-6 pb-16 pt-16 md:pb-20 md:pt-8">
           <div className="text-center">
             <p className="text-xs font-bold uppercase text-primary">How it works</p>
             <h2 className="mt-3 font-display text-4xl leading-tight md:text-5xl">How Submit Tasks works</h2>

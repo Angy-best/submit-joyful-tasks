@@ -146,7 +146,7 @@ function AboutPage() {
 
       <main className="mx-auto max-w-6xl px-6 py-20">
         {/* 1. Hero */}
-        <section className="mx-auto max-w-3xl text-center">
+        <section className="mx-auto max-w-3xl">
           <h1 className="font-display text-5xl leading-[1.05] tracking-tight md:text-6xl">
             About Submit Tasks
           </h1>
@@ -297,16 +297,12 @@ function AboutPage() {
         {/* 7a. Why Submit Tasks, the six roles */}
         <section className="mt-24">
           <h2 className="font-display text-4xl">Why Submit Tasks?</h2>
-          <p className="mt-4 max-w-3xl text-muted-foreground">
-            When you submit a task, you are not just buying a service. You are handing over the whole process that
-            normally sits around getting work done.
-          </p>
           <div className="mt-10 grid items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {ROLES.map((r) => (
               <div key={r.t} className="flex h-full flex-col rounded-2xl border border-border bg-card p-7">
                 <h3 className="font-display text-xl leading-snug text-primary">{r.t}</h3>
                 <p className="mt-2 text-sm font-medium text-foreground">{r.s}</p>
-                <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{r.b}</p>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{r.b}</p>
               </div>
             ))}
           </div>
