@@ -51,12 +51,12 @@ function Landing() {
         <section className="mx-auto flex min-h-[600px] max-w-6xl items-center px-6 py-16 md:min-h-[540px] md:justify-center md:py-20">
           <div className="max-w-3xl text-left md:text-center">
             <h1 className="font-display text-6xl leading-[1.04] md:text-7xl lg:text-8xl">
-              Submit any <span className="text-primary">task.</span>
+              Submit <span className="block md:inline">any <span className="text-primary">task.</span></span>
               <span className="mt-2 block text-4xl font-medium md:text-6xl">Get expert work back.</span>
             </h1>
             <p className="mt-7 max-w-2xl text-lg leading-relaxed text-muted-foreground md:mx-auto">
-              Writing, translation, design, research, audio, video and more.<br className="hidden md:block" />
-              Pay from your wallet, track every order, request a revision,<br className="hidden md:block" />
+              Writing, translation, design, research, audio, video and more.{" "}<br className="hidden md:block" />
+              Pay from your wallet, track every order, request a revision,{" "}<br className="hidden md:block" />
               all in one clean workspace.
             </p>
 
@@ -121,6 +121,7 @@ function Landing() {
               </div>
             ))}
           </div>
+        </section>
 
         {(reviews?.length ?? 0) > 0 && (
           <section id="reviews" className="mt-24">

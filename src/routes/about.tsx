@@ -89,7 +89,7 @@ const DIFFERENCES = [
 const IMPACT = [
   { value: "500+", label: "Verified Experts" },
   { value: "10K+", label: "Tasks Completed" },
-  { value: "4.9/5", label: "Average Rating" },
+  { value: "4.9/5", label: "Average\nRating" },
 ] as const;
 
 function AboutArtwork() {
@@ -193,7 +193,7 @@ function AboutPage() {
             {IMPACT.map((item) => (
               <div key={item.label} className="px-3 text-center sm:px-6">
                 <p className="font-display text-2xl font-semibold text-primary sm:text-4xl">{item.value}</p>
-                <p className="mx-auto mt-2 max-w-28 text-xs leading-relaxed text-muted-foreground sm:text-sm">{item.label}</p>
+                <p className="mx-auto mt-2 max-w-28 whitespace-pre-line text-xs leading-relaxed text-muted-foreground sm:text-sm">{item.label}</p>
               </div>
             ))}
           </div>
