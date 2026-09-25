@@ -49,7 +49,7 @@
 :root {
   --radius: 0.75rem;
   /* Submit Tasks — Red #E53935 / White #F7F7F7 / Black #333333 */
-  --background: oklch(0.98 0 0);
+  --background: oklch(1 0 0);
   --foreground: oklch(0.28 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.28 0 0);
