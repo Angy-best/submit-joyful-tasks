@@ -121,6 +121,7 @@ function Landing() {
               </div>
             ))}
           </div>
+        </section>
 
         {(reviews?.length ?? 0) > 0 && (
           <section id="reviews" className="mt-24">
