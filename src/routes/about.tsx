@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Star } from "lucide-react";
+import { ArrowRight, Check, Star, Zap } from "lucide-react";
 import { PublicNav } from "@/components/PublicNav";
 import { PublicFooter } from "@/components/PublicFooter";
 import { listPublicReviews } from "@/lib/reviews.functions";
@@ -10,6 +10,7 @@ import { listVisibleFaqs } from "@/lib/faqs.functions";
 import { listPublicServices } from "@/lib/public-services.functions";
 import aboutMobile from "@/assets/about-mobile.png.asset.json";
 import aboutDesktop from "@/assets/about-desktop-2026.png.asset.json";
+import workspaceImage from "@/assets/about-workspace.png";
 
 export const Route = createFileRoute("/about")({
   head: () => ({
@@ -148,22 +149,8 @@ function AboutPage() {
         {/* 1. Hero */}
         <section className="mx-auto max-w-3xl">
           <h1 className="font-display text-5xl leading-[1.05] tracking-tight md:text-6xl">
-            About Submit <span className="text-primary">Tasks</span>
+            About Submit <span className="inline-block border-b-4 border-primary pb-1 text-primary">Tasks</span>
           </h1>
-          <svg
-            viewBox="0 0 320 14"
-            fill="none"
-            aria-hidden="true"
-            preserveAspectRatio="none"
-            className="mt-3 block h-3.5 w-72 max-w-full text-primary md:w-[560px]"
-          >
-            <path
-              d="M4 10.5 C 58 4.5, 118 3, 172 6 C 216 8.5, 262 9, 316 4.5"
-              stroke="currentColor"
-              strokeWidth="3.5"
-              strokeLinecap="round"
-            />
-          </svg>
           <p className="mt-6 text-lg text-muted-foreground">
             Submit Tasks is a professional services platform that makes it easy to get work done. Writing, translation,
             design, research, audio, video and more are available as ready to order services, each with a fixed price
@@ -276,7 +263,7 @@ function AboutPage() {
             {ROLES.map((r) => (
               <div key={r.t} className="flex h-full flex-col rounded-2xl border border-border bg-card p-7">
                 <h3 className="font-display text-xl leading-snug text-primary">{r.t}</h3>
-                <p className="mt-2 text-xl font-medium text-foreground">{r.s}</p>
+                 <p className="mt-2 text-lg font-semibold leading-snug text-foreground">{r.s}</p>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{r.b}</p>
               </div>
             ))}
@@ -298,18 +285,36 @@ function AboutPage() {
 
 
         {/* Skip the hiring process */}
-        <section className="mt-24 rounded-3xl bg-primary p-8 text-primary-foreground md:p-12">
-          <h2 className="font-display text-4xl">Skip the hiring process. Get straight to the work.</h2>
-          <p className="mt-6 max-w-3xl text-primary-foreground/90">
-            With Submit Tasks you do not have to request a booking, pay a booking fee, schedule a discovery call or
-            spend days negotiating a price before getting started. There are no endless interviews, no lengthy
-            onboarding and no long conversations just to find someone for a task.
-          </p>
-          <p className="mt-4 max-w-3xl text-primary-foreground/90">
-            See the service. See the price. Submit your task. That is it. We handle finding and assigning the right
-            expert for your work, so you can move from "I need this done" to "It is being worked on" without the usual
-            hiring hassle. It is professional help, without the wait.
-          </p>
+        <section className="mt-24" aria-labelledby="skip-hiring-title">
+          <div className="grid items-center gap-8 lg:grid-cols-[0.88fr_1.12fr] lg:gap-6">
+            <div>
+              <p className="flex items-center gap-4 text-sm font-medium uppercase text-primary"><span className="h-0.5 w-10 bg-primary" />How it works</p>
+              <h2 id="skip-hiring-title" className="mt-6 font-display text-4xl leading-tight sm:text-5xl">
+                Skip the hiring process.<br /><span className="text-primary">Get straight to the work.</span>
+              </h2>
+              <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted-foreground">
+                With Submit Tasks you do not have to request a booking, pay a booking fee, schedule a discovery call
+                or spend days negotiating a price before getting started. There are no endless interviews, no lengthy
+                onboarding and no long conversations just to find someone for a task.
+              </p>
+            </div>
+            <div className="relative mx-auto w-full max-w-[640px] pb-5 pt-4 sm:pb-10 sm:pt-10">
+              <div aria-hidden="true" className="absolute inset-x-1 bottom-7 top-7 rounded-[50%] bg-accent sm:inset-x-5" />
+              <img src={workspaceImage} alt="Laptop and notebook ready for your work" loading="lazy" width={1200} height={900} className="relative ml-auto w-[88%] object-contain" />
+              <ul className="relative mx-auto -mt-3 grid max-w-sm gap-2 rounded-lg border border-border bg-card p-5 shadow-sm sm:absolute sm:bottom-12 sm:left-0 sm:mt-0 sm:w-56 sm:-rotate-6">
+                {["No booking fees", "No interviews", "No long wait", "Just results"].map((benefit) => (
+                  <li key={benefit} className="flex items-center gap-3 text-sm font-medium"><span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"><Check className="size-4" /></span>{benefit}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+          <div className="mt-6 flex flex-col gap-5 rounded-lg bg-accent p-6 sm:flex-row sm:items-center sm:p-8">
+            <div className="flex size-16 shrink-0 items-center justify-center rounded-lg bg-background text-primary"><Zap className="size-8" strokeWidth={1.8} /></div>
+            <div className="sm:border-l sm:border-border sm:pl-8">
+              <h3 className="font-display text-xl leading-snug sm:text-2xl">See the service. See the price.<br />Submit your task.</h3>
+              <p className="mt-2 max-w-3xl leading-relaxed text-muted-foreground">That is it. We handle finding and assigning the right expert for your work, so you can move from “I need this done” to “It is being worked on” without the usual hiring hassle. It is professional help, without the wait.</p>
+            </div>
+          </div>
         </section>
 
         {/* 8. Approach to quality */}
@@ -336,19 +341,20 @@ function AboutPage() {
 
 
         {/* Why we built Submit Tasks */}
-        <section className="mt-24 rounded-3xl border border-border bg-card p-8 md:p-12">
-          <h2 className="font-display text-4xl">Why we built Submit Tasks</h2>
-          <p className="mt-6 text-lg">
+        <section className="mt-24 rounded-lg border border-border bg-card p-6 sm:p-8 md:p-12">
+          <h2 className="flex items-start gap-4 font-display text-3xl leading-tight sm:items-center sm:text-4xl"><span aria-hidden="true" className="mt-1 h-10 w-1.5 shrink-0 rounded-full bg-primary sm:mt-0" />Why we built Submit Tasks</h2>
+          <div className="mt-7 h-px w-full bg-primary/60" />
+          <p className="mt-7 text-lg font-semibold leading-relaxed sm:text-xl">
             Finding the right person for a task should not require endless searching, comparing profiles, negotiating
             prices and managing freelancers.
           </p>
-          <p className="mt-4 text-muted-foreground">
+          <p className="mt-5 text-base leading-relaxed text-muted-foreground sm:text-lg">
             That is the problem we kept seeing. A simple piece of work would turn into hours of scrolling through
             profiles, sending messages, waiting for replies, explaining the same brief again and again, and hoping the
             person you finally picked would deliver. For many people the task itself was small. The process around it
             was the expensive part.
           </p>
-          <p className="mt-4 text-muted-foreground">
+          <p className="mt-5 text-base leading-relaxed text-muted-foreground sm:text-lg">
             Submit Tasks was built to remove that process. Instead of hiring someone, you submit a task. We take care of
             finding, assigning and managing the professional, so you can go from "I need this done" to "It is being
             worked on" in a couple of days.
