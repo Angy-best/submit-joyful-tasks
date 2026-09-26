@@ -217,8 +217,6 @@ function AboutPage() {
         </section>
 
 
-
-
         {/* 4. How it works */}
         <section className="mt-24">
           <h2 className="font-display text-4xl">How it works</h2>
