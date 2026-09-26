@@ -155,7 +155,7 @@ function AboutPage() {
             fill="none"
             aria-hidden="true"
             preserveAspectRatio="none"
-            className="mt-3 block h-3.5 w-72 max-w-full text-primary md:w-96"
+            className="mt-3 block h-3.5 w-72 max-w-full text-primary md:w-[560px]"
           >
             <path
               d="M4 10.5 C 58 4.5, 118 3, 172 6 C 216 8.5, 262 9, 316 4.5"
