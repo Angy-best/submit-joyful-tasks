@@ -2,9 +2,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, Star, Zap } from "lucide-react";
+import { ArrowRight, Check, Star } from "lucide-react";
 import { PublicNav } from "@/components/PublicNav";
 import { PublicFooter } from "@/components/PublicFooter";
+import { LogoMark } from "@/components/Logo";
 import { listPublicReviews } from "@/lib/reviews.functions";
 import { listVisibleFaqs } from "@/lib/faqs.functions";
 import { listPublicServices } from "@/lib/public-services.functions";
@@ -309,10 +310,10 @@ function AboutPage() {
             </div>
           </div>
           <div className="mt-6 flex flex-col gap-5 rounded-lg bg-accent p-6 sm:flex-row sm:items-center sm:p-8">
-            <div className="flex size-16 shrink-0 items-center justify-center rounded-lg bg-background text-primary"><Zap className="size-8" strokeWidth={1.8} /></div>
+            <div className="flex size-16 shrink-0 items-center justify-center rounded-lg bg-background"><LogoMark className="size-9" /></div>
             <div className="sm:border-l sm:border-border sm:pl-8">
               <h3 className="font-display text-xl leading-snug sm:text-2xl">See the service. See the price.<br />Submit your task.</h3>
-              <p className="mt-2 max-w-3xl leading-relaxed text-muted-foreground">That is it. We handle finding and assigning the right expert for your work, so you can move from “I need this done” to “It is being worked on” without the usual hiring hassle. It is professional help, without the wait.</p>
+              <p className="mt-2 max-w-3xl leading-relaxed text-muted-foreground">That is it. We handle finding and assigning the right expert for your work, so you can move from an unfinished task to completed work without the usual hiring hassle. It is professional help, without the wait.</p>
             </div>
           </div>
         </section>
