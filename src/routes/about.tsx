@@ -218,25 +218,6 @@ function AboutPage() {
 
 
 
-        {/* 3. Why we built it */}
-        <section className="mt-24 rounded-3xl border border-border bg-card p-8 md:p-12">
-          <h2 className="font-display text-4xl">Why we built Submit Tasks</h2>
-          <p className="mt-6 text-lg">
-            Finding the right person for a task should not require endless searching, comparing profiles, negotiating
-            prices and managing freelancers.
-          </p>
-          <p className="mt-4 text-muted-foreground">
-            That is the problem we kept seeing. A simple piece of work would turn into hours of scrolling through
-            profiles, sending messages, waiting for replies, explaining the same brief again and again, and hoping the
-            person you finally picked would deliver. For many people the task itself was small. The process around it
-            was the expensive part.
-          </p>
-          <p className="mt-4 text-muted-foreground">
-            Submit Tasks was built to remove that process. Instead of hiring someone, you submit a task. We take care of
-            finding, assigning and managing the professional, so you can go from "I need this done" to "It is being
-            worked on" in a couple of days.
-          </p>
-        </section>
 
         {/* 4. How it works */}
         <section className="mt-24">
