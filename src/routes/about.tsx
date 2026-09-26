@@ -357,8 +357,8 @@ function AboutPage() {
           </p>
           <p className="mt-5 text-base leading-relaxed text-muted-foreground sm:text-lg">
             Submit Tasks was built to remove that process. Instead of hiring someone, you submit a task. We take care of
-            finding, assigning and managing the professional, so you can go from "I need this done" to "It is being
-            worked on" in a couple of days.
+            finding, assigning and managing the right professional, so your task can move from unfinished to underway in
+            just a couple of days.
           </p>
         </section>
 
