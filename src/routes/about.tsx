@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Star } from "lucide-react";
 import { PublicNav } from "@/components/PublicNav";
 import { PublicFooter } from "@/components/PublicFooter";
+import { LogoMark } from "@/components/Logo";
 import { listPublicReviews } from "@/lib/reviews.functions";
 import { listVisibleFaqs } from "@/lib/faqs.functions";
 import { listPublicServices } from "@/lib/public-services.functions";
